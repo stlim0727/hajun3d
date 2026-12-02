@@ -267,12 +267,20 @@
     if (typeof this.persistTimeOfDay === 'function') this.persistTimeOfDay();
     const isNight = (mode === 'night');
 
-    // 1. 하늘 배경색 및 안개 색상/밀도
+    // 1. 하늘 배경색, 안개 색상/밀도 및 PBR 환경광 맵 (주간 시안 반사 차단)
     if (this.scene) {
       if (this.scene.background) this.scene.background.setHex(isNight ? 0x050a18 : 0x7ec8e3);
       if (this.scene.fog) {
         this.scene.fog.color.setHex(isNight ? 0x060d1f : 0xa3d5ed);
         this.scene.fog.density = isNight ? 0.000032 : 0.000028;
+      }
+      if (isNight && this.nightEnvMap) {
+        this.scene.environment = this.nightEnvMap;
+      } else if (!isNight && this.dayEnvMap) {
+        this.scene.environment = this.dayEnvMap;
+      }
+      if (typeof this.scene.environmentIntensity === 'number') {
+        this.scene.environmentIntensity = isNight ? 0.35 : 1.0;
       }
     }
 
@@ -285,12 +293,17 @@
     }
     if (this.ambientLight) {
       this.ambientLight.color.setHex(isNight ? 0x1e293b : 0xffffff);
-      this.ambientLight.intensity = isNight ? 0.35 : 0.28;
+      this.ambientLight.intensity = isNight ? 0.22 : 0.28;
     }
     if (this.hemiLight) {
       this.hemiLight.color.setHex(isNight ? 0x1e3a8a : 0xdff2fd);
       this.hemiLight.groundColor.setHex(isNight ? 0x020617 : 0x1e293b);
-      this.hemiLight.intensity = isNight ? 0.30 : 0.38;
+      this.hemiLight.intensity = isNight ? 0.24 : 0.38;
+    }
+
+    // 2-B. Google 3D Tiles 및 폴백 지면/수면 야간 조도 동기화
+    if (typeof this.syncGeoFallbackLighting === 'function') {
+      this.syncGeoFallbackLighting();
     }
 
     // 3. 밤하늘 별무리 (Stars)

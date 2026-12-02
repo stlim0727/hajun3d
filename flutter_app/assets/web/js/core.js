@@ -409,15 +409,22 @@ class AirplaneGame {
 
     if (geoEnabled) this.enableGeoTiles(geoParams.get('ionToken') || window.GEO_ION_TOKEN || '');
 
-    // PMREM sky environment map for realistic water/sky reflections
-    const skyScene = new THREE.Scene();
-    const skyGeo = new THREE.SphereGeometry(500, 32, 15);
-    const skyMat = new THREE.MeshBasicMaterial({ color: 0x7ec8e3, side: THREE.BackSide });
-    skyScene.add(new THREE.Mesh(skyGeo, skyMat));
+    // PMREM sky environment maps for realistic day & night PBR reflections
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const envTex = pmrem.fromScene(skyScene, 0, 0.1, 1000, { size: 256 }).texture;
+    const makeSkyEnv = (hex) => {
+      const skyScene = new THREE.Scene();
+      const skyGeo = new THREE.SphereGeometry(500, 32, 15);
+      const skyMat = new THREE.MeshBasicMaterial({ color: hex, side: THREE.BackSide });
+      skyScene.add(new THREE.Mesh(skyGeo, skyMat));
+      const tex = pmrem.fromScene(skyScene, 0, 0.1, 1000, { size: 256 }).texture;
+      skyGeo.dispose();
+      skyMat.dispose();
+      return tex;
+    };
+    this.dayEnvMap = makeSkyEnv(0x7ec8e3);
+    this.nightEnvMap = makeSkyEnv(0x0b152b);
     pmrem.dispose();
-    this.scene.environment = envTex;
+    this.scene.environment = this.timeOfDay === 'night' ? this.nightEnvMap : this.dayEnvMap;
 
     // 비행기 최상위 3D 그룹 초기화 & 씬 추가
     this.planeGroup = new THREE.Group();
@@ -557,17 +564,48 @@ class AirplaneGame {
 
   _captureGeoTilesGroup(prevChildCount) {
     this._geoTilesGroup = null;
+    this._geoFallbackPlanes = [];
     if (!this.scene || !Array.isArray(this.scene.children)) return null;
     for (let i = prevChildCount; i < this.scene.children.length; i++) {
       const child = this.scene.children[i];
       if (!child) continue;
       if (child.name === 'GeoFallbackGround' || child.name === 'GeoFallbackWater') {
         this._curveGeoFallbackPlane(child);
+        if (child.material && child.material.color && child.material.userData) {
+          if (child.material.userData._dayColorHex === undefined) {
+            child.material.userData._dayColorHex = child.material.color.getHex();
+          }
+        }
+        this._geoFallbackPlanes.push(child);
         continue;
       }
       if (!this._geoTilesGroup) this._geoTilesGroup = child;
     }
+    this.syncGeoFallbackLighting();
     return this._geoTilesGroup;
+  }
+
+  syncGeoFallbackLighting() {
+    const isNight = (this.timeOfDay === 'night');
+    if (Array.isArray(this._geoFallbackPlanes)) {
+      for (let i = 0; i < this._geoFallbackPlanes.length; i++) {
+        const plane = this._geoFallbackPlanes[i];
+        const mat = plane && plane.material;
+        if (!mat || !mat.color) continue;
+        if (isNight) {
+          mat.color.setHex(plane.name === 'GeoFallbackWater' ? 0x040d1c : 0x0a111f);
+        } else if (mat.userData && mat.userData._dayColorHex !== undefined) {
+          mat.color.setHex(mat.userData._dayColorHex);
+        }
+      }
+    }
+    if (this._geoFlattenUniforms && this._geoFlattenUniforms.uGeoDaylightTint) {
+      if (isNight) {
+        this._geoFlattenUniforms.uGeoDaylightTint.value.set(0.16, 0.20, 0.30);
+      } else {
+        this._geoFlattenUniforms.uGeoDaylightTint.value.set(1.0, 1.0, 1.0);
+      }
+    }
   }
 
   // Curve the GeoFallbackGround / GeoFallbackWater backing planes downward with Earth's
@@ -595,17 +633,23 @@ class AirplaneGame {
     mesh.geometry = curvedGeo;
   }
 
-  // GPU vertex-shader flatten for streamed 3D Tiles over Gimhae & Incheon Airport + approach corridor
-  // so real-world mountain tiles never poke through the airport aprons, runways, or final approach.
+  // GPU vertex-shader flatten + day/night tint for streamed 3D Tiles over Gimhae & Incheon Airport
+  // so real-world mountain tiles never poke through runways and unlit photogrammetry darkens at night.
   applyGeoTilesFlattenZones() {
     if (!this._geoTilesGroup || typeof THREE === 'undefined') return;
     if (!this._geoFlattenUniforms) {
       this._geoFlattenUniforms = {
-        uSceneOffset: { value: new THREE.Vector3() }
+        uSceneOffset: { value: new THREE.Vector3() },
+        uGeoDaylightTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) }
       };
     }
     if (this.scene && this.scene.position) {
       this._geoFlattenUniforms.uSceneOffset.value.copy(this.scene.position);
+    }
+    if (this.timeOfDay === 'night') {
+      this._geoFlattenUniforms.uGeoDaylightTint.value.set(0.16, 0.20, 0.30);
+    } else {
+      this._geoFlattenUniforms.uGeoDaylightTint.value.set(1.0, 1.0, 1.0);
     }
 
     this._geoFlattenFrame = (this._geoFlattenFrame || 0) + 1;
@@ -618,6 +662,7 @@ class AirplaneGame {
       mat.onBeforeCompile = (shader, renderer) => {
         if (typeof prevCompile === 'function') prevCompile(shader, renderer);
         shader.uniforms.uGeoFlattenSceneOffset = uniformsRef.uSceneOffset;
+        shader.uniforms.uGeoDaylightTint = uniformsRef.uGeoDaylightTint;
         shader.vertexShader =
           'uniform vec3 uGeoFlattenSceneOffset;\n' +
           shader.vertexShader.replace(
@@ -643,6 +688,16 @@ class AirplaneGame {
             vec4 mvPosition = viewMatrix * wpGeoFlat;
             gl_Position = projectionMatrix * mvPosition;`
           );
+        const tintChunk = 'gl_FragColor.rgb *= uGeoDaylightTint;\n';
+        if (shader.fragmentShader.includes('#include <fog_fragment>')) {
+          shader.fragmentShader =
+            'uniform vec3 uGeoDaylightTint;\n' +
+            shader.fragmentShader.replace('#include <fog_fragment>', tintChunk + '#include <fog_fragment>');
+        } else if (shader.fragmentShader.includes('#include <dithering_fragment>')) {
+          shader.fragmentShader =
+            'uniform vec3 uGeoDaylightTint;\n' +
+            shader.fragmentShader.replace('#include <dithering_fragment>', tintChunk + '#include <dithering_fragment>');
+        }
       };
       mat.userData._geoFlattenPatched = true;
       mat.needsUpdate = true;

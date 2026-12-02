@@ -663,14 +663,8 @@
       ? Math.min(1.0, Math.max(0.0, this.speedEffectIntensity))
       : DEFAULT_SPEED_EFFECT_INTENSITY;
 
-    // 1. 고속 윙팁 베이퍼 트레일 (날개 끝 응축운)
-    if (!this.isOnGround && (currentKmh > 520 || (currentKmh > 320 && Math.abs(this.roll) > 0.35))) {
-      const wingSpan = this.currentPlaneType === 'dc10' ? 24.5 : 17.5;
-      [-wingSpan, wingSpan].forEach(sideX => {
-        const tipPos = new THREE.Vector3(sideX, 0.2, 3.5).applyQuaternion(this.planeGroup.quaternion).add(this.planeGroup.position);
-        this.createVaporParticle(tipPos, currentKmh);
-      });
-    }
+    // 1. 고속/고뱅크 윙팁 베이퍼 트레일 (연속 부드러운 리본 응축운)
+    this.updateWingtipVaporTrails(dt, currentKmh);
 
     // 2. 화면 테두리 스피드 비네트 효과
     if (this.speedVignetteEl) {
@@ -691,20 +685,219 @@
     }
   },
 
+  _ensureWingtipVaporTrails() {
+    if (this._wingtipTrails) return this._wingtipTrails;
+    if (!this.scene || typeof THREE === 'undefined') return null;
+
+    if (!this._wingtipVaporTex && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 16;
+      const ctx = canvas.getContext && canvas.getContext('2d');
+      if (ctx) {
+        const img = ctx.createImageData(64, 16);
+        const data = img.data;
+        for (let y = 0; y < 16; y++) {
+          const v = y / 15;
+          const cross = Math.pow(Math.sin(Math.PI * v), 2);
+          for (let x = 0; x < 64; x++) {
+            const u = x / 63;
+            const headIn = Math.min(1.0, u / 0.08);
+            const tailOut = Math.pow(1.0 - u, 1.6);
+            const alpha = Math.round(255 * cross * headIn * tailOut);
+            const idx = (y * 64 + x) * 4;
+            data[idx] = 255;
+            data[idx + 1] = 255;
+            data[idx + 2] = 255;
+            data[idx + 3] = alpha;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+        this._wingtipVaporTex = new THREE.CanvasTexture(canvas);
+        this._wingtipVaporTex.wrapS = THREE.ClampToEdgeWrapping;
+        this._wingtipVaporTex.wrapT = THREE.ClampToEdgeWrapping;
+      }
+    }
+
+    const MAX_PTS = 40;
+    const vertsPerTrail = MAX_PTS * 4; // 2 crossed ribbon strips * 2 vertices per sample
+    const makeTrail = () => {
+      const positions = new Float32Array(vertsPerTrail * 3);
+      const uvs = new Float32Array(vertsPerTrail * 2);
+      const indices = [];
+      for (let strip = 0; strip < 2; strip++) {
+        const offset = strip * MAX_PTS * 2;
+        for (let i = 0; i < MAX_PTS - 1; i++) {
+          const b = offset + i * 2;
+          indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xf8fafc,
+        map: this._wingtipVaporTex || null,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      const points = [];
+      for (let i = 0; i < MAX_PTS; i++) {
+        points.push({ x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 });
+      }
+      return { mesh, geo, mat, positions, uvs, points, count: 0, maxPoints: MAX_PTS, fade: 0 };
+    };
+
+    this._wingtipTrails = [makeTrail(), makeTrail()];
+    this._wingtipScratchTip = new THREE.Vector3();
+    this._wingtipScratchRight = new THREE.Vector3();
+    this._wingtipScratchUp = new THREE.Vector3();
+    return this._wingtipTrails;
+  },
+
+  resetWingtipVaporTrails() {
+    if (!this._wingtipTrails) return;
+    for (let t = 0; t < this._wingtipTrails.length; t++) {
+      const trail = this._wingtipTrails[t];
+      trail.count = 0;
+      trail.fade = 0;
+      if (trail.mesh) trail.mesh.visible = false;
+    }
+  },
+
+  updateWingtipVaporTrails(dt, currentKmh) {
+    const trails = this._ensureWingtipVaporTrails();
+    if (!trails || !this.planeGroup) return;
+
+    const absRoll = Math.abs(this.roll || 0);
+    const shouldEmit = !this.isOnGround
+      && !this.isDestroyed
+      && (currentKmh > 520 || (currentKmh > 320 && absRoll > 0.35));
+
+    const wingSpanByType = {
+      dc10: 24.5,
+      a350: 32.0,
+      b747: 31.8,
+      md80: 16.4,
+      a320: 17.6,
+      concorde: 12.8,
+      amphibian: 16.2,
+      ancestor: 7.4
+    };
+    const wingSpan = wingSpanByType[this.currentPlaneType] || 17.5;
+    const quat = this.planeGroup.quaternion;
+    const planePos = this.planeGroup.position;
+    const rightVec = this._wingtipScratchRight.set(1, 0, 0).applyQuaternion(quat).normalize();
+    const upVec = this._wingtipScratchUp.set(0, 1, 0).applyQuaternion(quat).normalize();
+    const isNight = (this.timeOfDay === 'night');
+    const speedFactor = Math.max(0, Math.min(1, (currentKmh - 300) / 380));
+    const bankFactor = Math.max(0, Math.min(1, (absRoll - 0.30) / 0.55));
+    const targetOpacity = (0.18 + 0.30 * Math.max(speedFactor, bankFactor)) * (isNight ? 0.42 : 1.0);
+
+    for (let s = 0; s < 2; s++) {
+      const trail = trails[s];
+      const sideX = s === 0 ? -wingSpan : wingSpan;
+
+      if (shouldEmit) {
+        const tip = this._wingtipScratchTip.set(sideX, 0.2, 3.2).applyQuaternion(quat).add(planePos);
+        if (trail.count > 0) {
+          const head = trail.points[0];
+          const dx = tip.x - head.x;
+          const dy = tip.y - head.y;
+          const dz = tip.z - head.z;
+          const distSq = dx * dx + dy * dy + dz * dz;
+          if (distSq > 250 * 250) {
+            trail.count = 0;
+          } else if (distSq < 0.25) {
+            // Skip duplicate point when paused/stationary
+            continue;
+          }
+        }
+        const nextCount = Math.min(trail.maxPoints, trail.count + 1);
+        for (let i = nextCount - 1; i > 0; i--) {
+          const dst = trail.points[i];
+          const src = trail.points[i - 1];
+          dst.x = src.x; dst.y = src.y; dst.z = src.z;
+          dst.rx = src.rx; dst.ry = src.ry; dst.rz = src.rz;
+          dst.ux = src.ux; dst.uy = src.uy; dst.uz = src.uz;
+        }
+        const h = trail.points[0];
+        h.x = tip.x; h.y = tip.y; h.z = tip.z;
+        h.rx = rightVec.x; h.ry = rightVec.y; h.rz = rightVec.z;
+        h.ux = upVec.x; h.uy = upVec.y; h.uz = upVec.z;
+        trail.count = nextCount;
+        trail.fade = Math.min(1.0, trail.fade + (dt || 0.016) * 5.0);
+      } else {
+        trail.fade = Math.max(0.0, trail.fade - (dt || 0.016) * 3.0);
+        if (trail.fade <= 0.01) {
+          trail.count = 0;
+          trail.mesh.visible = false;
+          continue;
+        }
+      }
+
+      if (trail.count < 2) {
+        trail.mesh.visible = false;
+        continue;
+      }
+
+      const n = trail.count;
+      const posArr = trail.positions;
+      const uvArr = trail.uvs;
+      const maxPts = trail.maxPoints;
+      const denom = Math.max(1, n - 1);
+
+      for (let i = 0; i < maxPts; i++) {
+        const sampleIdx = i < n ? i : (n - 1);
+        const pt = trail.points[sampleIdx];
+        const t = i < n ? (i / denom) : 1.0;
+        const hw = i < n ? (0.16 + t * 0.58) : 0.0;
+
+        // Strip 0: horizontal ribbon (along wing right vector)
+        const v0 = i * 2;
+        const p0 = v0 * 3;
+        posArr[p0]     = pt.x - pt.rx * hw;
+        posArr[p0 + 1] = pt.y - pt.ry * hw;
+        posArr[p0 + 2] = pt.z - pt.rz * hw;
+        posArr[p0 + 3] = pt.x + pt.rx * hw;
+        posArr[p0 + 4] = pt.y + pt.ry * hw;
+        posArr[p0 + 5] = pt.z + pt.rz * hw;
+        const u0 = v0 * 2;
+        uvArr[u0] = t; uvArr[u0 + 1] = 0;
+        uvArr[u0 + 2] = t; uvArr[u0 + 3] = 1;
+
+        // Strip 1: vertical ribbon (along wing up vector)
+        const v1 = (maxPts + i) * 2;
+        const p1 = v1 * 3;
+        posArr[p1]     = pt.x - pt.ux * hw;
+        posArr[p1 + 1] = pt.y - pt.uy * hw;
+        posArr[p1 + 2] = pt.z - pt.uz * hw;
+        posArr[p1 + 3] = pt.x + pt.ux * hw;
+        posArr[p1 + 4] = pt.y + pt.uy * hw;
+        posArr[p1 + 5] = pt.z + pt.uz * hw;
+        const u1 = v1 * 2;
+        uvArr[u1] = t; uvArr[u1 + 1] = 0;
+        uvArr[u1 + 2] = t; uvArr[u1 + 3] = 1;
+      }
+
+      trail.geo.attributes.position.needsUpdate = true;
+      trail.geo.attributes.uv.needsUpdate = true;
+      trail.mat.color.setHex(isNight ? 0x64748b : 0xf8fafc);
+      trail.mat.opacity = targetOpacity * trail.fade;
+      trail.mesh.visible = true;
+    }
+  },
+
   createVaporParticle(pos, currentKmh) {
-    const geo = new THREE.PlaneGeometry(1.2, 4.5);
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: Math.min(0.65, (currentKmh - 380) / 450),
-      side: THREE.DoubleSide
-    });
-    const p = new THREE.Mesh(geo, mat);
-    p.position.copy(pos);
-    p.quaternion.copy(this.planeGroup.quaternion);
-    p.life = 0.8;
-    this.scene.add(p);
-    this.particles.push(p);
+    // Legacy compatibility hook; continuous wingtip vapor ribbons are updated in updateWingtipVaporTrails().
+    if (!this._wingtipTrails) this.updateWingtipVaporTrails(0.016, currentKmh || 450);
   },
 
   // ----------------------------------------------------------------
