@@ -689,14 +689,16 @@ class AirplaneGame {
             gl_Position = projectionMatrix * mvPosition;`
           );
         const tintChunk = 'gl_FragColor.rgb *= uGeoDaylightTint;\n';
-        if (shader.fragmentShader.includes('#include <fog_fragment>')) {
-          shader.fragmentShader =
-            'uniform vec3 uGeoDaylightTint;\n' +
-            shader.fragmentShader.replace('#include <fog_fragment>', tintChunk + '#include <fog_fragment>');
-        } else if (shader.fragmentShader.includes('#include <dithering_fragment>')) {
-          shader.fragmentShader =
-            'uniform vec3 uGeoDaylightTint;\n' +
-            shader.fragmentShader.replace('#include <dithering_fragment>', tintChunk + '#include <dithering_fragment>');
+        if (typeof shader.fragmentShader === 'string') {
+          if (shader.fragmentShader.includes('#include <fog_fragment>')) {
+            shader.fragmentShader =
+              'uniform vec3 uGeoDaylightTint;\n' +
+              shader.fragmentShader.replace('#include <fog_fragment>', tintChunk + '#include <fog_fragment>');
+          } else if (shader.fragmentShader.includes('#include <dithering_fragment>')) {
+            shader.fragmentShader =
+              'uniform vec3 uGeoDaylightTint;\n' +
+              shader.fragmentShader.replace('#include <dithering_fragment>', tintChunk + '#include <dithering_fragment>');
+          }
         }
       };
       mat.userData._geoFlattenPatched = true;

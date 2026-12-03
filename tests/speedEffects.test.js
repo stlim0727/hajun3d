@@ -11,25 +11,41 @@ function loadEffectsHarness() {
     constructor(x = 0, y = 0, z = 0) {
       this.x = x; this.y = y; this.z = z;
     }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
     copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
     add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
     applyQuaternion() { return this; }
+    normalize() {
+      const len = Math.hypot(this.x, this.y, this.z) || 1;
+      this.x /= len; this.y /= len; this.z /= len;
+      return this;
+    }
   }
 
   class Quaternion {
     copy() { return this; }
   }
 
+  class Color {
+    constructor(hex = 0xffffff) { this._hex = hex; }
+    setHex(hex) { this._hex = hex; return this; }
+    getHex() { return this._hex; }
+  }
+
   const THREE = {
     Vector3,
     Quaternion,
+    Color,
     AdditiveBlending: 2,
+    DoubleSide: 2,
+    ClampToEdgeWrapping: 1001,
     MathUtils: {
       lerp: (a, b, t) => a + (b - a) * t
     },
     BufferGeometry: class {
-      constructor() { this.attributes = {}; }
+      constructor() { this.attributes = {}; this.index = null; }
       setAttribute(name, attr) { this.attributes[name] = attr; }
+      setIndex(idx) { this.index = idx; }
     },
     BufferAttribute: class {
       constructor(array, itemSize) {
@@ -42,6 +58,22 @@ function loadEffectsHarness() {
       constructor(opts = {}) { Object.assign(this, opts); }
     },
     LineSegments: class {
+      constructor(geometry, material) {
+        this.geometry = geometry;
+        this.material = material;
+        this.position = new Vector3();
+        this.quaternion = new Quaternion();
+        this.visible = true;
+        this.frustumCulled = true;
+      }
+    },
+    MeshBasicMaterial: class {
+      constructor(opts = {}) {
+        Object.assign(this, opts);
+        this.color = new Color(opts.color ?? 0xffffff);
+      }
+    },
+    Mesh: class {
       constructor(geometry, material) {
         this.geometry = geometry;
         this.material = material;
