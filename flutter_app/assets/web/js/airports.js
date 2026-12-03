@@ -11,8 +11,23 @@
   JEJU_AIRPORT: Object.freeze({ islandRadius: 6200, runwayLength: 3000, fallbackX: -241243, fallbackZ: 157770 }),
 
   getJejuLocalPosition() {
-    if (typeof window !== 'undefined' && window.geoLocalDelta && window.GEO_POINTS && window.GEO_POINTS.jeju) {
-      return window.geoLocalDelta(window.GEO_POINTS.jeju).local;
+    const jeju = typeof window !== 'undefined' && window.GEO_POINTS && window.GEO_POINTS.jeju;
+    if (jeju) {
+      const activeAnchor = this.geoAnchor || (typeof window !== 'undefined' && window.GEO_ANCHOR);
+      const baseAnchor = this.defaultGeoAnchor || (typeof window !== 'undefined' && window.DEFAULT_GEO_ANCHOR);
+      const isRetargeted = Boolean(
+        activeAnchor &&
+        baseAnchor &&
+        (Math.abs(activeAnchor.lat - baseAnchor.lat) > 1e-4 || Math.abs(activeAnchor.lon - baseAnchor.lon) > 1e-4)
+      );
+      if (isRetargeted && typeof window !== 'undefined' && window.Geodesy && typeof window.Geodesy.wgs84ToGame === 'function') {
+        const local = window.Geodesy.wgs84ToGame(jeju.lat, jeju.lon, activeAnchor);
+        const simBase = this.geoSimAnchorBase || window.GEO_SIM_ANCHOR || { x: 0, z: 0 };
+        return { x: local.x + simBase.x, z: local.z + (simBase.z || 0) };
+      }
+      if (typeof window !== 'undefined' && typeof window.geoLocalDelta === 'function') {
+        return window.geoLocalDelta(jeju).local;
+      }
     }
     return { x: this.JEJU_AIRPORT.fallbackX, z: this.JEJU_AIRPORT.fallbackZ };
   },

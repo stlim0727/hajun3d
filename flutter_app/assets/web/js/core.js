@@ -524,6 +524,7 @@ class AirplaneGame {
     }
     this.geoSimAnchorBase = { ...worldSimAnchor };
     this.geoRenderSimAnchor = renderSimAnchor;
+    this._geoTilesTangentAnchor = { x: worldSimAnchor.x, y: worldSimAnchor.y || 0, z: worldSimAnchor.z };
     if (typeof window !== 'undefined') {
       window.GEO_SIM_ANCHOR = { x: worldSimAnchor.x, z: worldSimAnchor.z };
     }
@@ -735,6 +736,7 @@ class AirplaneGame {
     const renderSimAnchor = { ...worldSimAnchor };
     this.geoSimAnchorBase = { ...worldSimAnchor };
     this.geoRenderSimAnchor = renderSimAnchor;
+    this._geoTilesTangentAnchor = { x: worldSimAnchor.x, y: worldSimAnchor.y || 0, z: worldSimAnchor.z };
     if (typeof window !== 'undefined') {
       window.GEO_SIM_ANCHOR = { x: worldSimAnchor.x, z: worldSimAnchor.z };
     }
@@ -801,6 +803,77 @@ class AirplaneGame {
       if (this[name]) this[name].visible = false;
     });
     this.applyAirfieldMinimalism();
+    return true;
+  }
+
+  /** Keep the 3D Tiles tangent plane centered near the aircraft during long-distance cruise. */
+  syncGeoTilesTangentPlane() {
+    if (
+      !this.geoLayer ||
+      typeof this.geoLayer.reorient !== 'function' ||
+      !this.planeGroup ||
+      !this.geoAnchor ||
+      !this.geoSimAnchorBase ||
+      this.isOnGround ||
+      this.isDestroyed ||
+      this.isFixed
+    ) {
+      return false;
+    }
+    const geo = typeof window !== 'undefined' ? window.Geodesy : null;
+    if (!geo || typeof geo.gameToWgs84 !== 'function' || typeof geo.wgs84ToEnu !== 'function') {
+      return false;
+    }
+
+    const pos = this.planeGroup.position;
+    const base = this.geoSimAnchorBase;
+    const baseY = base.y || 0;
+    const baseZ = base.z || 0;
+    const tangent = this._geoTilesTangentAnchor || { x: base.x, y: baseY, z: baseZ };
+    const tangentZ = tangent.z || 0;
+
+    if (
+      Math.hypot(pos.x - base.x, pos.z - baseZ) < 6000 &&
+      Math.hypot(tangent.x - base.x, tangentZ - baseZ) > 1
+    ) {
+      const baseAzimuth = Number.isFinite(this.geoAzimuth)
+        ? this.geoAzimuth
+        : (((this.geoAnchor.headingDeg || 0) + 180) % 360);
+      this.geoLayer.reorient({
+        lat: this.geoAnchor.lat,
+        lon: this.geoAnchor.lon,
+        height: this.geoAnchor.height,
+        azimuth: baseAzimuth,
+        worldAnchor: { x: base.x, y: baseY, z: baseZ }
+      });
+      this._geoTilesTangentAnchor = { x: base.x, y: baseY, z: baseZ };
+      return true;
+    }
+
+    const distFromTangent = Math.hypot(pos.x - tangent.x, pos.z - tangentZ);
+    const altitudeM = pos.y - (this.groundY || 6.84);
+    const thresholdM = altitudeM < 120 ? 20000 : 10000;
+    if (distFromTangent < thresholdM) return false;
+
+    const dx = pos.x - base.x;
+    const dz = pos.z - baseZ;
+    const curLL = geo.gameToWgs84(dx, dz, this.geoAnchor);
+    const fwdLL = geo.gameToWgs84(dx, dz - 1000, this.geoAnchor);
+    if (!curLL || !fwdLL || ![curLL.lat, curLL.lon, fwdLL.lat, fwdLL.lon].every(Number.isFinite)) {
+      return false;
+    }
+    const enuFwd = geo.wgs84ToEnu(fwdLL.lat, fwdLL.lon, { lat: curLL.lat, lon: curLL.lon, height: 0 });
+    const localHeadingDeg = ((Math.atan2(enuFwd.east, enuFwd.north) * (180 / Math.PI)) + 360) % 360;
+    const localAzimuthDeg = (localHeadingDeg + 180) % 360;
+
+    this.geoLayer.reorient({
+      lat: curLL.lat,
+      lon: curLL.lon,
+      height: this.geoAnchor.height,
+      azimuth: localAzimuthDeg,
+      worldAnchor: { x: pos.x, y: baseY, z: pos.z }
+    });
+    this._geoTilesTangentAnchor = { x: pos.x, y: baseY, z: pos.z };
     return true;
   }
 
@@ -954,6 +1027,7 @@ class AirplaneGame {
       );
       this.floatingOrigin.rebase(camLatLon.lat, camLatLon.lon);
     }
+    this.syncGeoTilesTangentPlane();
     this.applyFloatingOrigin();
     if (this.geoLayer) {
       this.geoLayer.update();

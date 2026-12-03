@@ -53180,14 +53180,19 @@ void main() {
     let activeErrorTarget = Number.isFinite(configuredErrorTarget) ? configuredErrorTarget : 16;
     const tiles = new Yt();
     tiles.registerPlugin(new er({ apiToken: ionToken, assetId, autoRefreshToken: true }));
-    tiles.registerPlugin(new oi({ lat: lat * D2R, lon: lon * D2R, height, azimuth: azimuth * D2R }));
+    const reorientation = new oi({ lat: lat * D2R, lon: lon * D2R, height, azimuth: azimuth * D2R });
+    tiles.registerPlugin(reorientation);
     tiles.registerPlugin(new or());
     tiles.registerPlugin(new bi());
     tiles.errorTarget = activeErrorTarget;
+    let rootLoaded = false;
+    let currentGeo = { lat, lon, height, azimuth };
+    let currentWorldAnchor = { x: worldAnchor.x, y: worldAnchor.y || 0, z: worldAnchor.z };
     tiles.addEventListener("load-root-tileset", () => {
-      tiles.group.position.x += worldAnchor.x;
-      tiles.group.position.y += worldAnchor.y;
-      tiles.group.position.z += worldAnchor.z;
+      rootLoaded = true;
+      tiles.group.position.x += currentWorldAnchor.x;
+      tiles.group.position.y += currentWorldAnchor.y;
+      tiles.group.position.z += currentWorldAnchor.z;
       tiles.group.updateMatrixWorld();
     });
     const fallbackGround = new Mesh(
@@ -53298,6 +53303,42 @@ void main() {
         fallbackWater.material.dispose();
       }
     }
+    function reorient(next = {}) {
+      const nextLat = Number.isFinite(next.lat) ? next.lat : currentGeo.lat;
+      const nextLon = Number.isFinite(next.lon) ? next.lon : currentGeo.lon;
+      const nextHeight = Number.isFinite(next.height) ? next.height : currentGeo.height;
+      const nextAzimuth = Number.isFinite(next.azimuth) ? next.azimuth : currentGeo.azimuth;
+      const nextAnchor = next.worldAnchor || next.simAnchor || currentWorldAnchor;
+      const nextAnchorX = Number.isFinite(nextAnchor.x) ? nextAnchor.x : currentWorldAnchor.x;
+      const nextAnchorY = Number.isFinite(nextAnchor.y) ? nextAnchor.y : currentWorldAnchor.y;
+      const nextAnchorZ = Number.isFinite(nextAnchor.z) ? nextAnchor.z : currentWorldAnchor.z;
+      currentGeo = { lat: nextLat, lon: nextLon, height: nextHeight, azimuth: nextAzimuth };
+      currentWorldAnchor = { x: nextAnchorX, y: nextAnchorY, z: nextAnchorZ };
+      reorientation.lat = nextLat * D2R;
+      reorientation.lon = nextLon * D2R;
+      reorientation.height = nextHeight;
+      reorientation.azimuth = nextAzimuth * D2R;
+      if (rootLoaded || tiles.root) {
+        rootLoaded = true;
+        reorientation.transformLatLonHeightToOrigin(
+          reorientation.lat,
+          reorientation.lon,
+          reorientation.height,
+          reorientation.azimuth
+        );
+        tiles.group.position.x += currentWorldAnchor.x;
+        tiles.group.position.y += currentWorldAnchor.y;
+        tiles.group.position.z += currentWorldAnchor.z;
+        tiles.group.updateMatrixWorld();
+      }
+      if (fallbackGround) {
+        fallbackGround.position.set(currentWorldAnchor.x, -2, currentWorldAnchor.z);
+      }
+      if (fallbackWater) {
+        fallbackWater.position.set(currentWorldAnchor.x, -3.5, currentWorldAnchor.z);
+      }
+      return true;
+    }
     function debug() {
       const trStats = tiles.stats ? {
         inFrustum: tiles.stats.inFrustum,
@@ -53317,7 +53358,8 @@ void main() {
         maxDepth: tiles.maxDepth,
         errorTarget: tiles.errorTarget,
         tilesStats: trStats,
-        cameraInfoPos: camInfoPos
+        cameraInfoPos: camInfoPos,
+        tangentAnchor: { ...currentGeo, worldAnchor: { ...currentWorldAnchor } }
       };
     }
     function setErrorTarget(val) {
@@ -53329,7 +53371,7 @@ void main() {
     function getErrorTarget() {
       return activeErrorTarget;
     }
-    return { update, dispose, stats, debug, setErrorTarget, getErrorTarget };
+    return { update, dispose, reorient, stats, debug, setErrorTarget, getErrorTarget };
   }
   return __toCommonJS(three_core_bundle_source_exports);
 })();

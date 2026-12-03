@@ -1165,9 +1165,7 @@
   },
 
   getTerrainColliderHit(worldX, worldY, worldZ, clearance = 6.0) {
-    // 제주 상공 비행은 DEM과 3D 타일 불일치 가능성이 있어 기존 동작을 유지한다.
-    // 선택 지점 상공은 프레임이 정렬된 provider 지형 충돌을 사용한다.
-    if (this.isJejuFlyover) return null;
+    // 제주 및 선택 지점 상공 비행 모두 3D 타일과 terrainProvider가 같은 로컬 프레임에 정렬되어 있다.
     if (this.geoLayer) {
       if (!this.terrainProvider?.isReady?.(worldX, worldZ) || this.terrainProvider.isWater?.(worldX, worldZ)) {
         return null;

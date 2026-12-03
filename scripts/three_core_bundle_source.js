@@ -46,17 +46,23 @@ export function create(options = {}) {
 
   const tiles = new TilesRenderer();
   tiles.registerPlugin(new CesiumIonAuthPlugin({ apiToken: ionToken, assetId, autoRefreshToken: true }));
-  tiles.registerPlugin(new ReorientationPlugin({ lat: lat * D2R, lon: lon * D2R, height, azimuth: azimuth * D2R }));
+  const reorientation = new ReorientationPlugin({ lat: lat * D2R, lon: lon * D2R, height, azimuth: azimuth * D2R });
+  tiles.registerPlugin(reorientation);
   tiles.registerPlugin(new TileCompressionPlugin());
   tiles.registerPlugin(new TilesFadePlugin());
   // Standard errorTarget for balanced texture crispness and mobile bandwidth.
   tiles.errorTarget = activeErrorTarget;
 
+  let rootLoaded = false;
+  let currentGeo = { lat, lon, height, azimuth };
+  let currentWorldAnchor = { x: worldAnchor.x, y: worldAnchor.y || 0, z: worldAnchor.z };
+
   // Position root tileset in scene simulation space.
   tiles.addEventListener('load-root-tileset', () => {
-    tiles.group.position.x += worldAnchor.x;
-    tiles.group.position.y += worldAnchor.y;
-    tiles.group.position.z += worldAnchor.z;
+    rootLoaded = true;
+    tiles.group.position.x += currentWorldAnchor.x;
+    tiles.group.position.y += currentWorldAnchor.y;
+    tiles.group.position.z += currentWorldAnchor.z;
     tiles.group.updateMatrixWorld();
   });
 
@@ -190,6 +196,47 @@ export function create(options = {}) {
     }
   }
 
+  function reorient(next = {}) {
+    const nextLat = Number.isFinite(next.lat) ? next.lat : currentGeo.lat;
+    const nextLon = Number.isFinite(next.lon) ? next.lon : currentGeo.lon;
+    const nextHeight = Number.isFinite(next.height) ? next.height : currentGeo.height;
+    const nextAzimuth = Number.isFinite(next.azimuth) ? next.azimuth : currentGeo.azimuth;
+    const nextAnchor = next.worldAnchor || next.simAnchor || currentWorldAnchor;
+    const nextAnchorX = Number.isFinite(nextAnchor.x) ? nextAnchor.x : currentWorldAnchor.x;
+    const nextAnchorY = Number.isFinite(nextAnchor.y) ? nextAnchor.y : currentWorldAnchor.y;
+    const nextAnchorZ = Number.isFinite(nextAnchor.z) ? nextAnchor.z : currentWorldAnchor.z;
+
+    currentGeo = { lat: nextLat, lon: nextLon, height: nextHeight, azimuth: nextAzimuth };
+    currentWorldAnchor = { x: nextAnchorX, y: nextAnchorY, z: nextAnchorZ };
+
+    reorientation.lat = nextLat * D2R;
+    reorientation.lon = nextLon * D2R;
+    reorientation.height = nextHeight;
+    reorientation.azimuth = nextAzimuth * D2R;
+
+    if (rootLoaded || tiles.root) {
+      rootLoaded = true;
+      reorientation.transformLatLonHeightToOrigin(
+        reorientation.lat,
+        reorientation.lon,
+        reorientation.height,
+        reorientation.azimuth
+      );
+      tiles.group.position.x += currentWorldAnchor.x;
+      tiles.group.position.y += currentWorldAnchor.y;
+      tiles.group.position.z += currentWorldAnchor.z;
+      tiles.group.updateMatrixWorld();
+    }
+
+    if (fallbackGround) {
+      fallbackGround.position.set(currentWorldAnchor.x, -2.0, currentWorldAnchor.z);
+    }
+    if (fallbackWater) {
+      fallbackWater.position.set(currentWorldAnchor.x, -3.5, currentWorldAnchor.z);
+    }
+    return true;
+  }
+
   function debug() {
     const trStats = tiles.stats ? {
       inFrustum: tiles.stats.inFrustum,
@@ -212,6 +259,7 @@ export function create(options = {}) {
       errorTarget: tiles.errorTarget,
       tilesStats: trStats,
       cameraInfoPos: camInfoPos,
+      tangentAnchor: { ...currentGeo, worldAnchor: { ...currentWorldAnchor } },
     };
   }
 
@@ -226,5 +274,5 @@ export function create(options = {}) {
     return activeErrorTarget;
   }
 
-  return { update, dispose, stats, debug, setErrorTarget, getErrorTarget };
+  return { update, dispose, reorient, stats, debug, setErrorTarget, getErrorTarget };
 }

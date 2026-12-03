@@ -770,6 +770,24 @@
   // 시나리오: 해운대 상공 비행 (Haeundae overhead flight)
   startHaeundaeFlight() {
     this.overlay.classList.add('hidden');
+    if (this.defaultGeoAnchor && this.geoAnchor && (this.geoAnchor.lat !== this.defaultGeoAnchor.lat || this.geoAnchor.lon !== this.defaultGeoAnchor.lon)) {
+      if (typeof this.retargetGeo === 'function' && (this.geoLayer || this.geoIonToken)) {
+        this.retargetGeo(this.defaultGeoAnchor, {
+          simAnchor: { x: 160, y: 0, z: 1600 },
+          flatZones: [
+            { minX: -900, maxX: 900, minZ: -2600, maxZ: 2600, height: 0, blendMargin: 500 },
+            { minX: -2400, maxX: 2200, minZ: -49500, maxZ: -40500, height: 0, blendMargin: 1400 }
+          ]
+        });
+      } else {
+        Object.assign(this.geoAnchor, this.defaultGeoAnchor);
+        if (typeof window !== 'undefined' && window.GEO_ANCHOR) Object.assign(window.GEO_ANCHOR, this.defaultGeoAnchor);
+        if (typeof window !== 'undefined' && window.GEO_SIM_ANCHOR) {
+          window.GEO_SIM_ANCHOR.x = 160;
+          window.GEO_SIM_ANCHOR.z = 0;
+        }
+      }
+    }
     this.isJejuFlyover = false;
     this.showGateActionPrompt(false);
     this.isPlaying = true;
@@ -801,9 +819,15 @@
 
     this.buildAircraft(this.currentPlaneType);
     // Haeundae LCT in the Gimhae-anchored frame; start 800 m south over the sea.
-    const haeundae = window.geoLocalDelta
-      ? window.geoLocalDelta(window.GEO_POINTS.haeundae).local
-      : { x: -180, z: -28700 };
+    const haeundaePoint = typeof window !== 'undefined' && window.GEO_POINTS ? window.GEO_POINTS.haeundae : null;
+    const baseAnchor = this.defaultGeoAnchor
+      || (typeof window !== 'undefined' ? (window.DEFAULT_GEO_ANCHOR || window.GEO_ANCHOR) : null);
+    let haeundae = { x: -180, z: -28700 };
+    if (haeundaePoint && typeof window !== 'undefined' && window.Geodesy && typeof window.Geodesy.wgs84ToGame === 'function' && baseAnchor) {
+      haeundae = window.Geodesy.wgs84ToGame(haeundaePoint.lat, haeundaePoint.lon, baseAnchor);
+    } else if (haeundaePoint && typeof window !== 'undefined' && typeof window.geoLocalDelta === 'function') {
+      haeundae = window.geoLocalDelta(haeundaePoint).local;
+    }
     this.setupAirborneCruiseState(haeundae.x, 1100, haeundae.z + 800);
     this.flightPhase = 'CLIMB_CRUISE';
     this.phaseDisplay.textContent = '해운대 상공 비행 (Haeundae)';
@@ -816,12 +840,9 @@
     this.updateSpoilerUI();
     this.updateReverserUI();
 
-    let token = '';
-    if (typeof window !== 'undefined') {
-      token = window.GEO_ION_TOKEN || '';
-      try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
-    }
-    const tilesOn = typeof this.enableGeoTiles === 'function' && this.enableGeoTiles(token);
+    let token = this.geoIonToken || (typeof window !== 'undefined' ? (window.GEO_ION_TOKEN || '') : '');
+    try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
+    const tilesOn = Boolean(this.geoLayer) || (typeof this.enableGeoTiles === 'function' && this.enableGeoTiles(token));
     this.showPopup(tilesOn
       ? '🌊 해운대 상공 비행 시작! 실제 스트리밍 지형이 표시됩니다. (Flying over Haeundae)'
       : '🌊 해운대 상공 비행 시작! 이 빌드에는 지형 토큰이 없어 기존 절차적 경관이 표시됩니다. (Flying over Haeundae)');
@@ -861,7 +882,21 @@
     this.reverseThrustActive = false;
 
     this.buildAircraft(this.currentPlaneType);
-    const jeju = this.getJejuLocalPosition();
+    const jejuPoint = (typeof window !== 'undefined' && window.GEO_POINTS && window.GEO_POINTS.jeju)
+      || { lat: 33.5141, lon: 126.5117 };
+    const nav = typeof window !== 'undefined' ? window.AirportIndicators : null;
+    const jejuAirport = nav && nav.byIcao && nav.byIcao.RKPC;
+    const jejuElev = (jejuAirport && Number.isFinite(jejuAirport.elevationM)) ? jejuAirport.elevationM : 36;
+    const baseAnchor = this.defaultGeoAnchor
+      || (typeof window !== 'undefined' ? (window.DEFAULT_GEO_ANCHOR || window.GEO_ANCHOR) : null);
+    let jeju;
+    if (typeof window !== 'undefined' && window.Geodesy && typeof window.Geodesy.wgs84ToGame === 'function' && baseAnchor) {
+      jeju = window.Geodesy.wgs84ToGame(jejuPoint.lat, jejuPoint.lon, baseAnchor);
+    } else if (typeof this.getJejuLocalPosition === 'function') {
+      jeju = this.getJejuLocalPosition();
+    } else {
+      jeju = { x: -241243, z: 157770 };
+    }
     this.setupAirborneCruiseState(jeju.x, 1100, jeju.z + 4200);
     this.flightPhase = 'CLIMB_CRUISE';
     this.phaseDisplay.textContent = '제주공항 상공 비행 (Jeju Flyover)';
@@ -874,12 +909,14 @@
     this.updateSpoilerUI();
     this.updateReverserUI();
 
-    let token = '';
-    if (typeof window !== 'undefined') {
-      token = window.GEO_ION_TOKEN || '';
-      try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
-    }
-    const tilesOn = typeof this.enableGeoTiles === 'function' && this.enableGeoTiles(token);
+    let token = this.geoIonToken || (typeof window !== 'undefined' ? (window.GEO_ION_TOKEN || '') : '');
+    try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
+    const tilesOn = (typeof this.retargetGeo === 'function' && (token || this.geoLayer))
+      ? this.retargetGeo(
+          { lat: jejuPoint.lat, lon: jejuPoint.lon, height: jejuElev },
+          { ionToken: token, simAnchor: { x: jeju.x, y: 0, z: jeju.z } }
+        )
+      : (typeof this.enableGeoTiles === 'function' && this.enableGeoTiles(token));
     if (this.jejuAirportGroup) this.jejuAirportGroup.visible = true;
     const streamReady = () => Boolean(this.geoLayer && this.geoLayer.stats && this.geoLayer.stats.tiles > 0);
     if (tilesOn || this.geoLayer) {
@@ -984,9 +1021,14 @@
     this.reverseThrustActive = false;
 
     this.buildAircraft(this.currentPlaneType);
-    const local = (typeof window !== 'undefined' && typeof window.geoLocalDelta === 'function')
-      ? window.geoLocalDelta({ lat: place.lat, lon: place.lon, old: { x: 0, z: 0 } }).local
-      : { x: 0, z: 0 };
+    const baseAnchor = this.defaultGeoAnchor
+      || (typeof window !== 'undefined' ? (window.DEFAULT_GEO_ANCHOR || window.GEO_ANCHOR) : null);
+    let local = { x: 0, z: 0 };
+    if (typeof window !== 'undefined' && window.Geodesy && typeof window.Geodesy.wgs84ToGame === 'function' && baseAnchor) {
+      local = window.Geodesy.wgs84ToGame(place.lat, place.lon, baseAnchor);
+    } else if (typeof window !== 'undefined' && typeof window.geoLocalDelta === 'function') {
+      local = window.geoLocalDelta({ lat: place.lat, lon: place.lon, old: { x: 0, z: 0 } }).local;
+    }
     this.setupAirborneCruiseState(local.x, 1100 + (Number(place.elevationM) || 0), local.z);
     this.flightPhase = 'CLIMB_CRUISE';
     this.phaseDisplay.textContent = `${place.name} 상공 비행 (Selected Place)`;
