@@ -103,6 +103,8 @@ test('collectProblemReportData includes camera, render origin, attitude, tilesSt
   game.groundY = 6.84;
   game.speed = 1.35;
   game.velocity = new THREE.Vector3(0, 14, -106);
+  game.jejuAirportGroup = { visible: false };
+  game.terrainGroup = { visible: true };
 
   game.geoLayer = HajunGeoTiles.create({
     ionToken: 'test-token',
@@ -144,6 +146,14 @@ test('collectProblemReportData includes camera, render origin, attitude, tilesSt
   assert.equal(report.environment.settings['flight3d_client_id'], undefined);
   assert.equal(report.environment.settings['ph_phc_token_posthog'], undefined);
   assert.equal(report.environment.settings['flight3d.bookmarks.v1'], undefined);
+  assert.ok(!report.environment.localStorageKeys.includes('flight3d_client_id'));
+  assert.ok(!report.environment.localStorageKeys.includes('ph_phc_token_posthog'));
+  assert.deepEqual(report.environment.sceneVisibility, {
+    jejuAirportGroup: false,
+    terrainGroup: true,
+    GeoFallbackGround: true,
+    GeoFallbackWater: true,
+  });
 
   game.geoLayer.dispose();
 });
@@ -167,7 +177,7 @@ test('downloadProblemReport captures screenshot before serializing ui-layout.jso
   game.captureProblemScreenshot = function () {
     callOrder.push('screenshot');
     this._lastCapturedUIRects = [{ id: 'hud-test', left: 10, top: 20, width: 100, height: 40, text: 'HDG 354' }];
-    return 'data:image/png;base64,iVBORw0KGgo=';
+    return 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
   };
 
   const result = game.downloadProblemReport();
@@ -176,4 +186,6 @@ test('downloadProblemReport captures screenshot before serializing ui-layout.jso
 
   const zipText = Buffer.from(capturedArchive).toString('utf8');
   assert.ok(zipText.includes('"id": "hud-test"'), 'ui-layout.json in ZIP must include freshly captured UI rects');
+  assert.ok(zipText.includes('screenshot.webp'), 'ZIP should store WebP screenshot when supported');
+  assert.ok(!zipText.includes('geo.txt'), 'ZIP should not duplicate report.json into geo.txt');
 });

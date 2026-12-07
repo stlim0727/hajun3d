@@ -48,13 +48,22 @@
   });
 
   window.addEventListener('error', (event) => {
+    const target = event.target;
+    if (target && target !== window && (target.src || target.href)) {
+      pushLog({
+        time: new Date().toISOString(),
+        level: 'error',
+        message: `Resource load failed: <${(target.tagName || 'element').toLowerCase()}> ${target.src || target.href}`
+      });
+      return;
+    }
     pushLog({
       time: new Date().toISOString(),
       level: 'error',
       message: `${event.message} @ ${event.filename}:${event.lineno}:${event.colno}`,
       stack: event.error && event.error.stack
     });
-  });
+  }, true);
 
   window.addEventListener('unhandledrejection', (event) => {
     pushLog({
@@ -182,9 +191,14 @@
     return bytes;
   }
 
-  function section(title, value) {
-    const body = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
-    return `\n===== ${title} =====\n${body}\n`;
+  function encodeScreenshotCanvas(canvas) {
+    try {
+      const webp = canvas.toDataURL('image/webp', 0.85);
+      if (typeof webp === 'string' && webp.startsWith('data:image/webp;base64,')) {
+        return webp;
+      }
+    } catch (_err) { /* fall back to PNG */ }
+    return canvas.toDataURL('image/png');
   }
 
   Object.assign(AirplaneGame.prototype, {
@@ -290,13 +304,13 @@
             });
 
             this._lastCapturedUIRects = drawnRects;
-            return compCanvas.toDataURL('image/png');
+            return encodeScreenshotCanvas(compCanvas);
           }
         } catch (uiErr) {
           pushLog({ time: new Date().toISOString(), level: 'warn', message: `UI overlay composite failed, falling back to WebGL: ${formatValue(uiErr)}` });
         }
 
-        return glCanvas.toDataURL('image/png');
+        return encodeScreenshotCanvas(glCanvas);
       } catch (err) {
         pushLog({ time: new Date().toISOString(), level: 'error', message: `Screenshot failed: ${formatValue(err)}` });
         return null;
@@ -377,22 +391,43 @@
         glbStatus[el.id] = el.textContent.trim();
       });
 
-      const localStorageKeys = (() => {
-        try { return Object.keys(localStorage); } catch (err) { return []; }
-      })();
-
       // Include only safe non-PII app preference values to aid reproduction.
       const SAFE_SETTING_PREFIXES = ['flight3d.', 'hajun-airline-skin', 'hajun3d_gyro_enabled', 'hajun_terrain_header_collapsed', 'flight3d_camera_strip_collapsed'];
       const EXCLUDED_SETTING_PATTERN = /client_id|token|auth|secret|posthog|bookmarks/i;
+      const allKeys = (() => {
+        try { return Object.keys(localStorage); } catch (_err) { return []; }
+      })();
+      const localStorageKeys = allKeys.filter((key) => !EXCLUDED_SETTING_PATTERN.test(key));
       const settings = {};
       localStorageKeys.forEach((key) => {
-        if (EXCLUDED_SETTING_PATTERN.test(key)) return;
         if (!SAFE_SETTING_PREFIXES.some((prefix) => key === prefix || key.startsWith(prefix))) return;
         try {
-          const raw = localStorage.getItem(key);
-          settings[key] = typeof raw === 'string' ? raw.slice(0, 120) : raw;
+          let raw = localStorage.getItem(key);
+          if (typeof raw === 'string') {
+            if (key === 'flight3d.multiplayer.preferences.v1') {
+              raw = raw.replace(/"name"\s*:\s*"[^"]*"/, '"name":"[redacted]"');
+            }
+            raw = raw.slice(0, 1000);
+          }
+          settings[key] = raw;
         } catch (_err) { /* ignore storage access error */ }
       });
+
+      const sceneVisibility = {};
+      [
+        'airportGroup', 'destAirportGroup', 'jejuAirportGroup',
+        'terrainGroup', 'islandsGroup', 'mountainsGroup',
+        'treesGroup', 'cityGroup', '_geoTilesGroup'
+      ].forEach((name) => {
+        if (this[name]) sceneVisibility[name] = Boolean(this[name].visible);
+      });
+      if (this.scene && Array.isArray(this.scene.children)) {
+        this.scene.children.forEach((child) => {
+          if (child && (child.name === 'GeoFallbackGround' || child.name === 'GeoFallbackWater')) {
+            sceneVisibility[child.name] = Boolean(child.visible);
+          }
+        });
+      }
 
       const headingBaseDeg = (this.geoAnchor && Number.isFinite(this.geoAnchor.headingDeg)) ? this.geoAnchor.headingDeg : 0;
       const yawDeg = rot ? rot.y * radToDeg : null;
@@ -480,6 +515,7 @@
           } : null,
           localStorageKeys,
           settings,
+          sceneVisibility,
           glbStatus,
           buildInfoText: (() => {
             const el = document.querySelector('[data-build-info]');
@@ -499,25 +535,23 @@
         const stamp = new Date().toISOString().replace(/[:.]/g, '-');
         const files = [
           { name: 'README.txt', data: 'Hajun Plane 3D problem report\n\n' +
-            'screenshot.png - composite screenshot including 3D world + on-screen UI overlay\n' +
+            'screenshot.webp (or .png) - composite screenshot including 3D world + on-screen UI overlay\n' +
             'ui-layout.json - on-screen DOM UI layout bounds, coordinates and text\n' +
-            'report.json - full structured diagnostics\n' +
-            'geo.txt - geodetic position / terrain / tile state\n' +
-            'flight.txt - flight and aircraft state\n' +
-            'environment.txt - browser, GPU and build details\n' +
+            'report.json - full structured diagnostics (geo, flight, environment, sceneVisibility)\n' +
             'logs.txt - recent console messages and errors\n\n' +
             'Review the files before sharing: they can include your browser details and local URLs.\n' },
           { name: 'ui-layout.json', data: JSON.stringify(this._lastCapturedUIRects || [], null, 2) },
           { name: 'report.json', data: JSON.stringify(report, null, 2) },
-          { name: 'geo.txt', data: section('GEO', report.geo) },
-          { name: 'flight.txt', data: section('FLIGHT', report.flight) },
-          { name: 'environment.txt', data: section('ENVIRONMENT', report.environment) },
           { name: 'logs.txt', data: report.logs.map((entry) =>
             `${entry.time} [${entry.level}] ${entry.message}${entry.stack ? `\n${entry.stack}` : ''}`).join('\n') || '(no console activity captured)' }
         ];
 
-        if (screenshot && screenshot.startsWith('data:image/png;base64,')) {
-          files.push({ name: 'screenshot.png', data: base64ToBytes(screenshot.split(',')[1]) });
+        const screenshotMatch = typeof screenshot === 'string'
+          ? screenshot.match(/^data:image\/(webp|png|jpeg);base64,(.+)$/)
+          : null;
+        if (screenshotMatch) {
+          const ext = screenshotMatch[1] === 'jpeg' ? 'jpg' : screenshotMatch[1];
+          files.push({ name: `screenshot.${ext}`, data: base64ToBytes(screenshotMatch[2]) });
         } else {
           files.push({ name: 'screenshot.txt', data: 'Screenshot unavailable (WebGL context or renderer missing).\n' });
         }
