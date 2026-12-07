@@ -555,7 +555,7 @@ class AirplaneGame {
     if (this.geoLayer) {
       this._captureGeoTilesGroup(prevSceneChildren);
       this.enableTerrainProvider();
-      ['terrainGroup', 'islandsGroup', 'mountainsGroup', 'treesGroup'].forEach(name => {
+      ['terrainGroup', 'islandsGroup', 'mountainsGroup', 'treesGroup', 'jejuAirportGroup'].forEach(name => {
         if (this[name]) this[name].visible = false;
       });
       this.applyAirfieldMinimalism();

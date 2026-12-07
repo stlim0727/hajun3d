@@ -239,6 +239,16 @@
       <button id="mobile-menu-btn" class="icon-btn glass mobile-menu-btn mobile-only" title="전체 메뉴 및 기능 설정" onclick="window.toggleMobileMenu()">⚙️ <span class="mobile-menu-label">메뉴</span></button>
     </div>
 
+    <!-- Far-right vertically centered POV reset button (shown when dragged from origin) -->
+    <button
+      id="pov-reset-btn"
+      class="icon-btn glass pov-reset-btn hidden"
+      type="button"
+      title="시선 원점 초기화 (단축키 V / 더블클릭)"
+      aria-label="시선 원점 초기화"
+      onclick="window.resetCameraLook()"
+    >↺ 시선 초기화</button>
+
     <!-- Mobile Fullscreen / Drawer Menu Modal -->
     <div id="mobile-menu-modal" class="mobile-menu-modal glass hidden">
       <div class="mobile-menu-header">

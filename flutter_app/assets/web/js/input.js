@@ -1503,6 +1503,7 @@
           cs.gearLookPitch = Math.max(-0.8, Math.min(0.8, cs.gearLookPitch + dy * sens * 0.75));
           break;
       }
+      this.updatePovResetButton();
     });
 
     const endDrag = (e) => {
@@ -1540,6 +1541,37 @@
     Object.keys(this.keys).forEach((key) => { this.keys[key] = false; });
   },
 
+  isCameraPovOffset() {
+    if (!this.isPlaying || this.isDestroyed || this.screenPaused) return false;
+    const cs = this.cameraState;
+    if (!cs) return false;
+    const eps = 0.005;
+    switch (this.cameraMode) {
+      case '3rd':
+        return Math.abs(cs.chaseYaw || 0) > eps || Math.abs(cs.chasePitch || 0) > eps;
+      case '1st':
+        return Math.abs(cs.lookYaw || 0) > eps || Math.abs((cs.lookPitch ?? -0.06) - (-0.06)) > eps;
+      case 'wing':
+        return Math.abs(cs.wingLookYaw || 0) > eps || Math.abs(cs.wingLookPitch || 0) > eps;
+      case 'drone':
+        return Math.abs((cs.dronePitch ?? 0.28) - 0.28) > eps;
+      case 'gear':
+        return Math.abs(cs.gearLookYaw || 0) > eps || Math.abs(cs.gearLookPitch || 0) > eps;
+      default:
+        return false;
+    }
+  },
+
+  updatePovResetButton() {
+    const btn = this.povResetBtn || (typeof document !== 'undefined' ? document.getElementById('pov-reset-btn') : null);
+    if (!btn) return;
+    this.povResetBtn = btn;
+    const shouldShow = this.isCameraPovOffset();
+    if (this._povResetBtnVisible === shouldShow) return;
+    this._povResetBtnVisible = shouldShow;
+    btn.classList.toggle('hidden', !shouldShow);
+  },
+
   resetCameraLook() {
     const cs = typeof this.ensureCameraState === 'function' ? this.ensureCameraState() : this.cameraState;
     if (!cs) return;
@@ -1556,6 +1588,7 @@
       this.camera.zoom = 1;
       this.camera.updateProjectionMatrix();
     }
+    this.updatePovResetButton();
     if (typeof this.showPopup === 'function') {
       this.showPopup('🎯 카메라 시선·줌 초기화 [단축키 V]');
     }
