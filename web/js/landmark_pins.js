@@ -9,18 +9,15 @@
   'use strict';
 
   const MAX_PINS = 12;
-  const PIN_HEIGHT = 7;
-  const BULB_RADIUS = 3.2;
   const MAX_RANGE_M = 15000;
   const SCALE_REF_M = 120;
   const LABEL_CANVAS_W = 512;
-  const LABEL_CANVAS_H = 128;
+  const LABEL_CANVAS_H = 192;
   const LABEL_WIDTH = 22;
-  const LABEL_HEIGHT = 5.5;
+  const LABEL_HEIGHT = 8.25;
 
   let game = null;
   let group = null;
-  let shapes = null;
   let pins = [];
   let pickTargets = [];
   let selectedId = null;
@@ -55,36 +52,14 @@
     return { x: local.x + base.x, z: local.z + (base.z || 0) };
   }
 
-  function buildShapes() {
-    const coneGeometry = new THREE.ConeGeometry(2.6, PIN_HEIGHT, 10);
-    coneGeometry.rotateX(Math.PI);
-    coneGeometry.translate(0, PIN_HEIGHT / 2, 0);
-
-    const bulbGeometry = new THREE.SphereGeometry(BULB_RADIUS, 12, 8);
-    const ringGeometry = new THREE.RingGeometry(3.4, 4.4, 20);
-    ringGeometry.rotateX(-Math.PI / 2);
-    const haloGeometry = new THREE.RingGeometry(5.0, 7.2, 24);
-    haloGeometry.rotateX(-Math.PI / 2);
-
-    const overlay = { transparent: true, depthTest: false, depthWrite: false };
-    shapes = {
-      coneGeometry,
-      bulbGeometry,
-      ringGeometry,
-      haloGeometry,
-      outline: new THREE.MeshBasicMaterial({ color: 0x0b1220, opacity: 0.95, ...overlay }),
-      coneNormal: new THREE.MeshBasicMaterial({ color: 0xff4d4d, opacity: 1, ...overlay }),
-      coneSelected: new THREE.MeshBasicMaterial({ color: 0xfbbf24, opacity: 1, ...overlay }),
-      bulb: new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 1, ...overlay }),
-      ringNormal: new THREE.MeshBasicMaterial({
-        color: 0xff4d4d, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false
-      }),
-      ringSelected: new THREE.MeshBasicMaterial({
-        color: 0xfbbf24, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false
-      }),
-      haloNormal: new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.35, side: THREE.DoubleSide, ...overlay }),
-      haloSelected: new THREE.MeshBasicMaterial({ color: 0xfbbf24, opacity: 0.5, side: THREE.DoubleSide, ...overlay })
-    };
+  function strokeArrowPath(ctx, cx, topY, tipY, headLen, headHalfW) {
+    ctx.beginPath();
+    ctx.moveTo(cx, topY);
+    ctx.lineTo(cx, tipY);
+    ctx.moveTo(cx - headHalfW, tipY - headLen);
+    ctx.lineTo(cx, tipY);
+    ctx.lineTo(cx + headHalfW, tipY - headLen);
+    ctx.stroke();
   }
 
   function drawLabel(pin, selected) {
@@ -97,62 +72,53 @@
       return;
     }
 
-    ctx.font = '700 44px system-ui, -apple-system, "Noto Sans KR", sans-serif';
+    const cx = canvas.width / 2;
+    const maxWidth = canvas.width - 36;
+    ctx.font = '700 42px system-ui, -apple-system, "Noto Sans KR", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const maxWidth = canvas.width - 48;
+
     let text = String(pin.item.title);
     if (ctx.measureText(text).width > maxWidth) {
       while (text.length > 1 && ctx.measureText(`${text}…`).width > maxWidth) text = text.slice(0, -1);
       text += '…';
     }
 
-    const x = 8;
-    const y = 18;
-    const width = canvas.width - 16;
-    const height = canvas.height - 36;
-    ctx.beginPath();
-    if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, width, height, 20);
-    else ctx.rect(x, y, width, height);
-    ctx.fillStyle = 'rgba(8, 15, 30, 0.88)';
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = selected ? '#fbbf24' : '#38bdf8';
-    ctx.stroke();
+    const accent = selected ? '#fbbf24' : '#f8fafc';
+    const textY = 44;
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText(text, canvas.width / 2, canvas.height / 2, maxWidth);
+    // Transparent background: use crisp dark outline + soft shadow for legibility over sky/terrain
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 2;
+
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(8, 15, 30, 0.85)';
+    ctx.strokeText(text, cx, textY, maxWidth);
+    ctx.fillStyle = accent;
+    ctx.fillText(text, cx, textY, maxWidth);
+
+    // Thin downward arrow pointing directly to the landmark ground coordinate
+    const arrowTopY = 78;
+    const arrowTipY = canvas.height - 6;
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = 'rgba(8, 15, 30, 0.8)';
+    strokeArrowPath(ctx, cx, arrowTopY, arrowTipY, 16, 9);
+
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = selected ? '#fbbf24' : 'rgba(248, 250, 252, 0.94)';
+    strokeArrowPath(ctx, cx, arrowTopY, arrowTipY, 16, 9);
+    ctx.restore();
+
     pin.labelTexture.needsUpdate = true;
   }
 
   function createPin() {
     const node = new THREE.Group();
-
-    const halo = new THREE.Mesh(shapes.haloGeometry, shapes.haloNormal);
-    halo.position.y = 0.08;
-    halo.renderOrder = 4;
-
-    const ring = new THREE.Mesh(shapes.ringGeometry, shapes.ringNormal);
-    ring.position.y = 0.12;
-    ring.renderOrder = 5;
-
-    const coneOutline = new THREE.Mesh(shapes.coneGeometry, shapes.outline);
-    coneOutline.scale.setScalar(1.2);
-    coneOutline.renderOrder = 6;
-
-    const bulbOutline = new THREE.Mesh(shapes.bulbGeometry, shapes.outline);
-    bulbOutline.position.y = PIN_HEIGHT + BULB_RADIUS * 0.55;
-    bulbOutline.scale.setScalar(1.24);
-    bulbOutline.renderOrder = 7;
-
-    const cone = new THREE.Mesh(shapes.coneGeometry, shapes.coneNormal);
-    cone.renderOrder = 8;
-
-    const bulb = new THREE.Mesh(shapes.bulbGeometry, shapes.bulb);
-    bulb.position.y = PIN_HEIGHT + BULB_RADIUS * 0.55;
-    bulb.renderOrder = 9;
-
-    node.add(halo, ring, coneOutline, bulbOutline, cone, bulb);
 
     let label = null;
     let labelCanvas = null;
@@ -168,27 +134,24 @@
       label = new THREE.Sprite(new THREE.SpriteMaterial({
         map: labelTexture, transparent: true, depthTest: false, depthWrite: false
       }));
+      // Anchor bottom-center of sprite at (0, 0, 0) so the arrow tip sits on the landmark point
+      if (label.center && typeof label.center.set === 'function') label.center.set(0.5, 0);
       label.scale.set(LABEL_WIDTH, LABEL_HEIGHT, 1);
-      label.position.y = PIN_HEIGHT + BULB_RADIUS * 0.55 + BULB_RADIUS + LABEL_HEIGHT * 0.55;
+      label.position.set(0, 0, 0);
       label.renderOrder = 10;
       node.add(label);
     }
 
     node.visible = false;
-    const pin = { node, cone, bulb, ring, halo, label, labelCanvas, labelCtx, labelTexture,
+    const pin = { node, label, labelCanvas, labelCtx, labelTexture,
       item: null, world: null, grounded: false };
-    cone.userData.pin = pin;
-    bulb.userData.pin = pin;
+    if (label) label.userData.pin = pin;
     return pin;
   }
 
   function applySelection() {
     for (const pin of pins) {
       const selected = Boolean(pin.item && selectedId != null && String(pin.item.id) === String(selectedId));
-      pin.cone.material = selected ? shapes.coneSelected : shapes.coneNormal;
-      pin.bulb.material = shapes.bulb;
-      pin.ring.material = selected ? shapes.ringSelected : shapes.ringNormal;
-      pin.halo.material = selected ? shapes.haloSelected : shapes.haloNormal;
       drawLabel(pin, selected);
     }
   }
@@ -211,15 +174,16 @@
     ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(ndc, game.camera);
     const hits = raycaster.intersectObjects(pickTargets, false);
-    if (!hits.length) return;
-    const pin = hits[0].object.userData.pin;
+    const hit = hits.find((h) => h.object.userData.pin && h.object.userData.pin.node.visible);
+    if (!hit) return;
+    const pin = hit.object.userData.pin;
     if (pin && pin.item && typeof game.showLandmarkDetail === 'function') {
       game.showLandmarkDetail(pin.item);
     }
   }
 
   function initialized() {
-    return Boolean(group && shapes);
+    return Boolean(group);
   }
 
   function bindPicking() {
@@ -257,14 +221,13 @@
   function init(instance) {
     if (initialized() || !hasThree || !instance || !instance.scene) return;
     game = instance;
-    buildShapes();
     group = new THREE.Group();
     group.name = 'LandmarkPins';
     for (let i = 0; i < MAX_PINS; i++) {
       const pin = createPin();
       group.add(pin.node);
       pins.push(pin);
-      pickTargets.push(pin.cone, pin.bulb);
+      if (pin.label) pickTargets.push(pin.label);
     }
     game.scene.add(group);
     anchorKey = anchorSignature();
