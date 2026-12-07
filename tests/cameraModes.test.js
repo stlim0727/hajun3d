@@ -269,3 +269,57 @@ test('projection zoom reaches a near-infinite wide view but never reaches zero',
   assert.equal(camera.zoom, 0.01, 'pinch zoom-out must use the same floor');
   assert.ok(camera.projectionUpdates > 0, 'zoom changes must refresh the projection matrix');
 });
+
+test('POV reset button appears when dragged off origin and hides on reset or mode switch', () => {
+  const windowListeners = {};
+  const { proto } = loadCameraRuntime({
+    addEventListener(type, handler) { windowListeners[type] = handler; }
+  });
+
+  const targetListeners = {};
+  const target = {
+    clientHeight: 800,
+    addEventListener(type, handler) { targetListeners[type] = handler; }
+  };
+  let isHidden = true;
+  const povResetBtn = {
+    classList: {
+      toggle(cls, force) {
+        if (cls === 'hidden') isHidden = Boolean(force);
+      }
+    }
+  };
+
+  const game = Object.create(proto);
+  game.isPlaying = true;
+  game.isDestroyed = false;
+  game.screenPaused = false;
+  game.cameraMode = '3rd';
+  game.container = target;
+  game.renderer = { domElement: target };
+  game.povResetBtn = povResetBtn;
+  game.showPopup = () => {};
+  game.ensureCameraState();
+  game.setupCameraDragControls();
+
+  game.updatePovResetButton();
+  assert.equal(isHidden, true, 'button stays hidden at origin');
+
+  // Drag POV in 3rd-person mode
+  targetListeners.pointerdown({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: 100, clientY: 100, target });
+  windowListeners.pointermove({ pointerId: 1, clientX: 180, clientY: 140 });
+  windowListeners.pointerup({ pointerId: 1 });
+  assert.equal(game.isCameraPovOffset(), true);
+  assert.equal(isHidden, false, 'button becomes visible after dragging POV');
+
+  // Switch to 1st-person mode (at origin) -> hides; switch back to 3rd -> shows
+  game.setCameraMode('1st');
+  assert.equal(isHidden, true, 'button hides when switching to a mode still at origin');
+  game.setCameraMode('3rd');
+  assert.equal(isHidden, false, 'button reappears when returning to dragged mode');
+
+  // Reset POV -> hides
+  game.resetCameraLook();
+  assert.equal(game.isCameraPovOffset(), false);
+  assert.equal(isHidden, true, 'button hides after resetCameraLook');
+});

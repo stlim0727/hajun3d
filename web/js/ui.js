@@ -1091,6 +1091,7 @@
       this.camModeText.textContent = def.short;
     }
     this.updateCameraModeUI();
+    if (typeof this.updatePovResetButton === 'function') this.updatePovResetButton();
     this.showPopup(`${def.icon} ${def.label}`);
   },
 
@@ -1448,6 +1449,10 @@
     // 2. DOM 텍스트 및 게이지 바: 2프레임에 1회 갱신 (브라우저 Layout Reflow/끊김 제거)
     this.hudFrameCount = (this.hudFrameCount || 0) + 1;
     if (this.hudFrameCount % 2 !== 0) return;
+
+    if (typeof this.updatePovResetButton === 'function') {
+      this.updatePovResetButton();
+    }
 
     const specs = this.getAircraftSpecs(this.currentPlaneType);
     const localRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.planeGroup.quaternion);
