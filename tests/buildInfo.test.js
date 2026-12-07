@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../web/js/build_info_ui.js';
-import { collectBuildInfo } from '../scripts/generate-build-info.mjs';
+import { collectBuildInfo, stampAssetVersions } from '../scripts/generate-build-info.mjs';
 
 const { describeCommitAge } = globalThis.HajunBuildInfo;
 
@@ -44,4 +44,22 @@ test('collectBuildInfo returns git metadata with 12-char revision', () => {
   assert.equal(info.revision, info.commit.slice(0, 12));
   assert.ok(Number.isFinite(Date.parse(info.commitDate)));
   assert.ok(Number.isFinite(Date.parse(info.builtAt)));
+});
+
+test('stampAssetVersions stamps local css/js assets with revision and leaves external URLs untouched', () => {
+  const html = [
+    '<link rel="stylesheet" href="style.css?v=20261123a">',
+    '<script src="js/audio.js"></script>',
+    '<script src="js/ui.js?v=20261207a"></script>',
+    '<script src="https://cdn.example.com/lib.js"></script>',
+  ].join('\n');
+
+  const stamped = stampAssetVersions(html, 'abc123def456');
+  assert.equal(stamped, [
+    '<link rel="stylesheet" href="style.css?v=abc123def456">',
+    '<script src="js/audio.js?v=abc123def456"></script>',
+    '<script src="js/ui.js?v=abc123def456"></script>',
+    '<script src="https://cdn.example.com/lib.js"></script>',
+  ].join('\n'));
+  assert.equal(stampAssetVersions(html, 'unknown'), html);
 });

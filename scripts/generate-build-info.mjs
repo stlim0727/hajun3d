@@ -64,8 +64,30 @@ export function writeBuildInfoFile(info = collectBuildInfo()) {
   return outPath;
 }
 
+export function stampAssetVersions(html, revision) {
+  if (!revision || revision === 'unknown') return html;
+  return html.replace(
+    /\b(href|src)="((?!https?:\/\/|\/\/|data:)[^"?#]+\.(?:css|js))(?:\?v=[^"]*)?"/g,
+    `$1="$2?v=${revision}"`
+  );
+}
+
+export function stampIndexAssetVersions(revision) {
+  if (!revision || revision === 'unknown') return null;
+  const indexPath = path.join(rootDir, 'web', 'index.html');
+  const original = readFileSync(indexPath, 'utf8');
+  const updated = stampAssetVersions(original, revision);
+  if (updated !== original) {
+    writeFileSync(indexPath, updated, 'utf8');
+  }
+  return indexPath;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const info = collectBuildInfo();
   const outPath = writeBuildInfoFile(info);
+  if (process.argv.includes('--stamp-assets')) {
+    stampIndexAssetVersions(info.revision);
+  }
   console.log(`Wrote build info to ${path.relative(rootDir, outPath)} (${info.branch} @ ${info.revision})`);
 }
