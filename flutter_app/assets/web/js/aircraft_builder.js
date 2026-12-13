@@ -438,8 +438,22 @@
     });
 
     // 4. 항공사 정식 브랜드 레터링 & 등록 부호 (Airline Titles & Tail Number)
-    const regCode = (type === 'b747') ? 'HL7472' : (type === 'dc10' ? 'HL7310' : (type === 'md80' ? 'HL7204' : (type === 'a320' ? 'HL8031' : (type === 'a350' ? 'HL8500' : (type === 'concorde' ? 'F-BTSC' : 'RESCUE-01')))));
-    const modelTitle = (type === 'b747') ? 'BOEING 747-400' : (type === 'dc10' ? 'McDONNELL DOUGLAS DC-10' : (type === 'md80' ? 'MD-80 TWIN JET' : (type === 'a320' ? 'AIRBUS A320' : (type === 'a350' ? 'AIRBUS A350-900 XWB' : (type === 'concorde' ? 'CONCORDE SST' : 'CANADAIR CL-215')))));
+    const regCode = (type === 'b747') ? 'HL7472'
+      : (type === 'dc10' ? 'HL7310'
+      : (type === 'md80' ? 'HL7204'
+      : (type === 'b737_200' ? 'HL7237'
+      : (type === 'b737_max8' ? 'HL8378'
+      : (type === 'a320' ? 'HL8031'
+      : (type === 'a350' ? 'HL8500'
+      : (type === 'concorde' ? 'F-BTSC' : 'RESCUE-01')))))));
+    const modelTitle = (type === 'b747') ? 'BOEING 747-400'
+      : (type === 'dc10' ? 'McDONNELL DOUGLAS DC-10'
+      : (type === 'md80' ? 'MD-80 TWIN JET'
+      : (type === 'b737_200' ? 'BOEING 737-200 ADV'
+      : (type === 'b737_max8' ? 'BOEING 737 MAX 8'
+      : (type === 'a320' ? 'AIRBUS A320'
+      : (type === 'a350' ? 'AIRBUS A350-900 XWB'
+      : (type === 'concorde' ? 'CONCORDE SST' : 'CANADAIR CL-215')))))));
 
     // 좌현(Port, X=1536) 텍스트
     ctx.save();
@@ -1666,6 +1680,415 @@
       makeGear(-4.8, -0.6, 2.0, false, false);
       makeGear(4.8, -0.6, 2.0, false, false);
 
+    } else if (type === 'b737_200') {
+      // ------------------------------------------------------------
+      // [Boeing 737-200 Advanced] 클래식 시가형 JT8D 저바이패스 엔진 + 아이브로우 윈도우 + 도살핀 꼬리
+      // ------------------------------------------------------------
+      // 1. 컴팩트 737-200 동체 (전장 ~30.5m)
+      const cabinFuselage = new THREE.Mesh(new THREE.CylinderGeometry(2.18, 2.18, 12.6, 32), liveryMat);
+      cabinFuselage.rotation.x = Math.PI / 2;
+      cabinFuselage.position.set(0, 0, -2.5);
+      cabinFuselage.castShadow = true;
+      this.planeGroup.add(cabinFuselage);
+      this.fuselageMesh = cabinFuselage;
+
+      const aftFuselage = new THREE.Mesh(this.createUpsweptAftFuselageGeo(2.18, 1.12, 7.8, 32, 16), liveryMat);
+      aftFuselage.position.set(0, 0, 7.7);
+      aftFuselage.rotation.x = Math.PI / 2;
+      aftFuselage.castShadow = true;
+      this.planeGroup.add(aftFuselage);
+
+      const tailCone = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.12, 3.6, 24), fuselageMat);
+      tailCone.position.set(0, 1.05, 13.3);
+      tailCone.rotation.x = Math.PI / 2 + 0.14;
+      tailCone.castShadow = true;
+      this.planeGroup.add(tailCone);
+
+      const apuNozzle = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.07, 8, 16), chromeMat);
+      apuNozzle.position.set(0, 1.32, 15.1);
+      this.planeGroup.add(apuNozzle);
+
+      const bellyFairing = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.05, 8.8), fuselageMat);
+      bellyFairing.position.set(0, -1.55, 0.4);
+      bellyFairing.castShadow = true;
+      this.planeGroup.add(bellyFairing);
+
+      // 보잉 737 특유의 뾰족한 기수 콘
+      const noseGeo = this.createStreamlinedNoseGeo(2.18, 6.8, 32, 16);
+      const nose = new THREE.Mesh(noseGeo, fuselageMat);
+      nose.position.set(0, 0, -8.8);
+      nose.castShadow = true;
+      this.planeGroup.add(nose);
+      this.noseMesh = nose;
+
+      // 6면 조종석 윈드실드 + 737-200 시그니처 상부 아이브로우(Eyebrow) 창문
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.92, 1.9), glassMat);
+      windshield.position.set(0, 1.24, -8.6);
+      windshield.rotation.x = 0.44;
+      this.planeGroup.add(windshield);
+
+      [-0.62, 0.62].forEach(bx => {
+        const browWin = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.45), glassMat);
+        browWin.position.set(bx, 1.84, -8.1);
+        browWin.rotation.x = 0.25;
+        browWin.rotation.z = bx < 0 ? 0.22 : -0.22;
+        this.planeGroup.add(browWin);
+      });
+
+      // 2. 클래식 후퇴 주익 (윙렛 없음 - 순정 737-200 실루엣)
+      const mainWingsGroup = new THREE.Group();
+      const make737ClassicWing = (isLeft) => {
+        const wing = new THREE.Group();
+        const sign = isLeft ? -1 : 1;
+        const airfoilGeo = this.createAirfoilWingGeo(14.2, 5.6, 1.9, 0.42, 3.0, 0.72, isLeft);
+        const mainAirfoil = new THREE.Mesh(airfoilGeo, wingMat);
+        mainAirfoil.castShadow = true;
+        wing.add(mainAirfoil);
+
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.32, 0.42), chromeMat);
+        slat.position.set(sign * 7.2, 0.16, sign * -1.1 - 2.0);
+        slat.rotation.y = -sign * 0.36;
+        slat.rotation.z = -sign * 0.06;
+        wing.add(slat);
+
+        // 3단 슬롯 플랩 트랙 페어링 3기
+        [4.2, 7.6, 10.6].forEach((canoeX, cIdx) => {
+          const canoe = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.14, 2.7, 10), fuselageMat);
+          canoe.rotation.x = Math.PI / 2;
+          canoe.position.set(sign * canoeX, -0.32, 2.2 - cIdx * 0.75);
+          canoe.rotation.y = -sign * 0.36;
+          wing.add(canoe);
+        });
+
+        const navLight = new THREE.Mesh(
+          new THREE.SphereGeometry(0.20, 8, 8),
+          new THREE.MeshBasicMaterial({ color: isLeft ? 0xef4444 : 0x10b981 })
+        );
+        navLight.position.set(sign * 14.2, 0.75, 1.5);
+        wing.add(navLight);
+
+        const aileronPivot = new THREE.Group();
+        aileronPivot.position.set(sign * 10.6, 0.34, 1.4);
+        const aileronMesh = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.18, 1.0), wingMat);
+        aileronMesh.position.set(0, 0, 0.5);
+        aileronMesh.rotation.y = -sign * 0.36;
+        aileronPivot.add(aileronMesh);
+        wing.add(aileronPivot);
+
+        if (isLeft) this.controlSurfaces.leftAileron = aileronPivot;
+        else this.controlSurfaces.rightAileron = aileronPivot;
+        return wing;
+      };
+      mainWingsGroup.add(make737ClassicWing(true));
+      mainWingsGroup.add(make737ClassicWing(false));
+      mainWingsGroup.position.set(0, -0.55, 0.2);
+      this.planeGroup.add(mainWingsGroup);
+      this.wingsMesh = mainWingsGroup;
+
+      // 3. ★ 737-200 시그니처: 길쭉한 시가형 P&W JT8D 저바이패스 터보팬 + 클램셸 역추진 버킷
+      [-5.3, 5.3].forEach(x => {
+        const eng = new THREE.Group();
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 4.2), fuselageMat);
+        pylon.position.set(0, 0.78, 0.1);
+        pylon.castShadow = true;
+        eng.add(pylon);
+
+        // 가늘고 긴 시가형 나셀 (앞뒤로 길게 뻗음)
+        const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.78, 6.8, 22), fuselageMat);
+        nacelle.rotation.x = Math.PI / 2;
+        nacelle.castShadow = true;
+        eng.add(nacelle);
+
+        const lip = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.10, 10, 22), chromeMat);
+        lip.position.set(0, 0, -3.4);
+        eng.add(lip);
+
+        const intakeDisk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.75, 0.75, 0.18, 20),
+          new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.95, metalness: 0.2 })
+        );
+        intakeDisk.rotation.x = Math.PI / 2;
+        intakeDisk.position.set(0, 0, -3.22);
+        eng.add(intakeDisk);
+
+        const turbofan = this.createTurbofanFan(0.76, 18, chromeMat);
+        turbofan.position.set(0, 0, -3.08);
+        eng.add(turbofan);
+        this.turbofans.push(turbofan);
+
+        // 후방 타깃형 클램셸 역추진 버킷 (JT8D 시그니처 디테일)
+        const exhaustPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 1.3, 16), chromeMat);
+        exhaustPipe.rotation.x = Math.PI / 2;
+        exhaustPipe.position.set(0, 0, 3.65);
+        eng.add(exhaustPipe);
+
+        [-0.52, 0.52].forEach(by => {
+          const bucket = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.14, 1.05), chromeMat);
+          bucket.position.set(0, by, 3.85);
+          eng.add(bucket);
+        });
+
+        eng.position.set(x, -1.62, 0.75);
+        this.planeGroup.add(eng);
+        this.engineExhaustPoints.push(new THREE.Vector3(x, -1.62, 5.1));
+      });
+
+      // 4. ★ 보잉 737 시그니처: 도살 핀(Dorsal Fin)이 꺾여 올라가는 수직 꼬리날개 & 가동 방향타
+      const finGroup = new THREE.Group();
+      const dorsalFillet = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.2, 4.4), fuselageMat);
+      dorsalFillet.position.set(0, 2.55, 7.6);
+      dorsalFillet.rotation.x = -0.95;
+      finGroup.add(dorsalFillet);
+
+      const finMesh = new THREE.Mesh(new THREE.BoxGeometry(0.38, 7.4, 4.6), fuselageMat);
+      finMesh.position.set(0, 5.15, 10.6);
+      finMesh.rotation.x = -0.36;
+      finMesh.castShadow = true;
+      finGroup.add(finMesh);
+
+      const rudderPivot = new THREE.Group();
+      rudderPivot.position.set(0, 5.95, 12.85);
+      rudderPivot.rotation.x = -0.36;
+      const rudderMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 6.8, 1.55), cheatlineMat);
+      rudderMesh.position.set(0, 0, 0.78);
+      rudderPivot.add(rudderMesh);
+      finGroup.add(rudderPivot);
+      this.controlSurfaces.rudder = rudderPivot;
+      this.planeGroup.add(finGroup);
+
+      // 5. 수평 꼬리날개 & 가동 승강타
+      const hStabGroup = new THREE.Group();
+      hStabGroup.position.set(0, 1.65, 12.5);
+      const hStab = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.30, 3.1), wingMat);
+      hStab.rotation.y = -0.28;
+      hStab.castShadow = true;
+      hStabGroup.add(hStab);
+
+      const elevatorPivot = new THREE.Group();
+      elevatorPivot.position.set(0, 0, 1.45);
+      const elevMesh = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.22, 1.1), wingMat);
+      elevMesh.position.set(0, 0, 0.55);
+      elevatorPivot.add(elevMesh);
+      hStabGroup.add(elevatorPivot);
+      this.controlSurfaces.leftElevator = elevatorPivot;
+      this.controlSurfaces.rightElevator = elevatorPivot;
+      this.planeGroup.add(hStabGroup);
+
+      // 클래식 737-200 랜딩기어 (활주로 Y=2.12에 타이어 정확히 접지: 6.84 - 4.72 = 2.12)
+      makeGear(0, -0.6, -10.5, true, false);
+      makeGear(-4.1, -0.6, 1.4, false, false);
+      makeGear(4.1, -0.6, 1.4, false, false);
+
+    } else if (type === 'b737_max8') {
+      // ------------------------------------------------------------
+      // [Boeing 737 MAX 8] 스플릿 시미터 AT 윙렛 + 셰브론(톱니) 노즐 CFM LEAP-1B 최신 협동체
+      // ------------------------------------------------------------
+      // 1. 유선형 737 MAX 8 동체 (전장 ~39.5m)
+      const cabinFuselage = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.25, 17.6, 32), liveryMat);
+      cabinFuselage.rotation.x = Math.PI / 2;
+      cabinFuselage.position.set(0, 0, -3.6);
+      cabinFuselage.castShadow = true;
+      this.planeGroup.add(cabinFuselage);
+      this.fuselageMesh = cabinFuselage;
+
+      const aftFuselage = new THREE.Mesh(this.createUpsweptAftFuselageGeo(2.25, 1.18, 10.0, 32, 16), liveryMat);
+      aftFuselage.position.set(0, 0, 10.2);
+      aftFuselage.rotation.x = Math.PI / 2;
+      aftFuselage.castShadow = true;
+      this.planeGroup.add(aftFuselage);
+
+      // MAX 특유의 길고 매끈한 연장 테일콘 & APU 배기구
+      const tailCone = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 1.18, 5.2, 28), fuselageMat);
+      tailCone.position.set(0, 1.18, 17.6);
+      tailCone.rotation.x = Math.PI / 2 + 0.13;
+      tailCone.castShadow = true;
+      this.planeGroup.add(tailCone);
+
+      const apuNozzle = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 8, 16), chromeMat);
+      apuNozzle.position.set(0, 1.52, 20.1);
+      this.planeGroup.add(apuNozzle);
+
+      const bellyFairing = new THREE.Mesh(new THREE.BoxGeometry(5.1, 1.18, 12.2), fuselageMat);
+      bellyFairing.position.set(0, -1.62, 0.3);
+      bellyFairing.castShadow = true;
+      this.planeGroup.add(bellyFairing);
+
+      // 787 스타일의 매끈한 737 MAX 기수 콘 (아이브로우 창문 없음)
+      const noseGeo = this.createStreamlinedNoseGeo(2.25, 7.4, 32, 16);
+      const nose = new THREE.Mesh(noseGeo, fuselageMat);
+      nose.position.set(0, 0, -12.4);
+      nose.castShadow = true;
+      this.planeGroup.add(nose);
+      this.noseMesh = nose;
+
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.96, 2.05), glassMat);
+      windshield.position.set(0, 1.32, -12.1);
+      windshield.rotation.x = 0.42;
+      this.planeGroup.add(windshield);
+
+      // 2. ★ 보잉 737 MAX 주익 + 시그니처 AT 스플릿 시미터 윙렛 (상·하 양방향 윙렛!)
+      const mainWingsGroup = new THREE.Group();
+      const make737MaxWing = (isLeft) => {
+        const wing = new THREE.Group();
+        const sign = isLeft ? -1 : 1;
+        const airfoilGeo = this.createAirfoilWingGeo(17.6, 6.2, 2.0, 0.46, 3.8, 0.90, isLeft);
+        const mainAirfoil = new THREE.Mesh(airfoilGeo, wingMat);
+        mainAirfoil.castShadow = true;
+        wing.add(mainAirfoil);
+
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.36, 0.46), chromeMat);
+        slat.position.set(sign * 8.9, 0.22, sign * -1.4 - 2.2);
+        slat.rotation.y = -sign * 0.38;
+        slat.rotation.z = -sign * 0.07;
+        wing.add(slat);
+
+        [5.4, 9.6, 13.0].forEach((canoeX, cIdx) => {
+          const canoe = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 3.0, 10), fuselageMat);
+          canoe.rotation.x = Math.PI / 2;
+          canoe.position.set(sign * canoeX, -0.34, 2.5 - cIdx * 0.95);
+          canoe.rotation.y = -sign * 0.38;
+          wing.add(canoe);
+        });
+
+        // ★ 737 MAX 시그니처: AT(Advanced Technology) 스플릿 시미터 윙렛 (위 + 아래 동시 분기!)
+        const atWinglet = new THREE.Group();
+        atWinglet.position.set(sign * 17.6, 0.95, 2.3);
+
+        const upperBlade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.85, 1.55), cheatlineMat);
+        upperBlade.position.set(sign * 0.45, 1.32, 0.25);
+        upperBlade.rotation.x = -0.26;
+        upperBlade.rotation.z = -sign * 0.30;
+        atWinglet.add(upperBlade);
+
+        const lowerBlade = new THREE.Mesh(new THREE.BoxGeometry(0.20, 1.65, 1.15), cheatlineMat);
+        lowerBlade.position.set(sign * 0.38, -0.78, 0.32);
+        lowerBlade.rotation.x = 0.20;
+        lowerBlade.rotation.z = sign * 0.36;
+        atWinglet.add(lowerBlade);
+
+        const navLight = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 8, 8),
+          new THREE.MeshBasicMaterial({ color: isLeft ? 0xef4444 : 0x10b981 })
+        );
+        navLight.position.set(sign * 0.15, 0.05, -0.55);
+        atWinglet.add(navLight);
+        wing.add(atWinglet);
+
+        const aileronPivot = new THREE.Group();
+        aileronPivot.position.set(sign * 12.8, 0.42, 1.8);
+        const aileronMesh = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.20, 1.12), wingMat);
+        aileronMesh.position.set(0, 0, 0.56);
+        aileronMesh.rotation.y = -sign * 0.38;
+        aileronPivot.add(aileronMesh);
+        wing.add(aileronPivot);
+
+        if (isLeft) this.controlSurfaces.leftAileron = aileronPivot;
+        else this.controlSurfaces.rightAileron = aileronPivot;
+        return wing;
+      };
+      mainWingsGroup.add(make737MaxWing(true));
+      mainWingsGroup.add(make737MaxWing(false));
+      mainWingsGroup.position.set(0, -0.52, 0.1);
+      this.planeGroup.add(mainWingsGroup);
+      this.wingsMesh = mainWingsGroup;
+
+      // 3. ★ 737 MAX 8 시그니처: 전방 돌출 대형 CFM LEAP-1B 엔진 + 톱니형 셰브론(Chevron) 배기 노즐!
+      [-6.5, 6.5].forEach(x => {
+        const eng = new THREE.Group();
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.35, 3.8), fuselageMat);
+        pylon.position.set(0, 1.15, 0.65);
+        pylon.castShadow = true;
+        eng.add(pylon);
+
+        const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.34, 5.5, 26), fuselageMat);
+        nacelle.rotation.x = Math.PI / 2;
+        nacelle.castShadow = true;
+        eng.add(nacelle);
+
+        const lip = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.15, 12, 26), chromeMat);
+        lip.position.set(0, 0, -2.75);
+        eng.add(lip);
+
+        const intakeDisk = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.24, 1.24, 0.22, 24),
+          new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.95, metalness: 0.2 })
+        );
+        intakeDisk.rotation.x = Math.PI / 2;
+        intakeDisk.position.set(0, 0, -2.55);
+        eng.add(intakeDisk);
+
+        const turbofan = this.createTurbofanFan(1.28, 22, chromeMat);
+        turbofan.position.set(0, 0, -2.38);
+        eng.add(turbofan);
+        this.turbofans.push(turbofan);
+
+        // ★ LEAP-1B 시그니처 톱니형 셰브론 노즐 (12개 삼각 셰브론 치형)
+        const chevronGeo = new THREE.ConeGeometry(0.24, 0.65, 3);
+        for (let c = 0; c < 12; c++) {
+          const ang = (c / 12) * Math.PI * 2;
+          const tooth = new THREE.Mesh(chevronGeo, fuselageMat);
+          tooth.position.set(Math.cos(ang) * 1.26, Math.sin(ang) * 1.26, 2.95);
+          tooth.rotation.x = Math.PI / 2;
+          tooth.rotation.z = ang;
+          eng.add(tooth);
+        }
+
+        const coreExhaust = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.35, 16), chromeMat);
+        coreExhaust.rotation.x = Math.PI / 2;
+        coreExhaust.position.set(0, 0, 3.2);
+        eng.add(coreExhaust);
+
+        eng.position.set(x, -1.86, 0.2);
+        this.planeGroup.add(eng);
+        this.engineExhaustPoints.push(new THREE.Vector3(x, -1.86, 4.1));
+      });
+
+      // 4. ★ 보잉 737 도살 핀(Dorsal Fin) 수직 꼬리날개 & 가동 방향타
+      const finGroup = new THREE.Group();
+      const dorsalFillet = new THREE.Mesh(new THREE.BoxGeometry(0.40, 2.5, 5.2), fuselageMat);
+      dorsalFillet.position.set(0, 2.75, 10.6);
+      dorsalFillet.rotation.x = -0.96;
+      finGroup.add(dorsalFillet);
+
+      const finMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 8.4, 5.3), fuselageMat);
+      finMesh.position.set(0, 5.7, 13.8);
+      finMesh.rotation.x = -0.35;
+      finMesh.castShadow = true;
+      finGroup.add(finMesh);
+
+      const rudderPivot = new THREE.Group();
+      rudderPivot.position.set(0, 6.60, 16.35);
+      rudderPivot.rotation.x = -0.35;
+      const rudderMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 7.8, 1.8), cheatlineMat);
+      rudderMesh.position.set(0, 0, 0.9);
+      rudderPivot.add(rudderMesh);
+      finGroup.add(rudderPivot);
+      this.controlSurfaces.rudder = rudderPivot;
+      this.planeGroup.add(finGroup);
+
+      // 5. 수평 꼬리날개 & 가동 승강타
+      const hStabGroup = new THREE.Group();
+      hStabGroup.position.set(0, 1.92, 16.0);
+      const hStab = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.35, 3.6), wingMat);
+      hStab.rotation.y = -0.28;
+      hStab.castShadow = true;
+      hStabGroup.add(hStab);
+
+      const elevatorPivot = new THREE.Group();
+      elevatorPivot.position.set(0, 0, 1.7);
+      const elevMesh = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.25, 1.3), wingMat);
+      elevMesh.position.set(0, 0, 0.65);
+      elevatorPivot.add(elevMesh);
+      hStabGroup.add(elevatorPivot);
+      this.controlSurfaces.leftElevator = elevatorPivot;
+      this.controlSurfaces.rightElevator = elevatorPivot;
+      this.planeGroup.add(hStabGroup);
+
+      // 737 MAX 8 랜딩기어 (활주로 Y=2.12에 타이어 정확히 접지: 6.84 - 4.72 = 2.12)
+      makeGear(0, -0.6, -13.6, true, false);
+      makeGear(-4.6, -0.6, 1.8, false, false);
+      makeGear(4.6, -0.6, 1.8, false, false);
+
     } else if (type === 'b747') {
       // ------------------------------------------------------------
       // [B747-400 점보기] 하늘의 여왕 퀸 오브 더 스카이 (실기형 거대 Aft Upsweep & 18륜 대차 & 그래픽 리버리)
@@ -2416,6 +2839,8 @@
       dc10: { span: 22.0, wingY: -0.2, wingZ: 0.5, tailY: 7.5, tailZ: 16.5, topY: 3.2, topZ: -2, btmY: -3.1, btmZ: -1 },
       md80: { span: 16.5, wingY: -0.2, wingZ: 0.2, tailY: 6.8, tailZ: 18.5, topY: 2.4, topZ: -2, btmY: -2.4, btmZ: -1 },
       a320: { span: 17.8, wingY: 0.2, wingZ: 0.2, tailY: 6.5, tailZ: 15.5, topY: 2.6, topZ: -2, btmY: -2.6, btmZ: -1 },
+      b737_200: { span: 14.3, wingY: 0.2, wingZ: 1.7, tailY: 5.8, tailZ: 13.0, topY: 2.35, topZ: -1.8, btmY: -2.3, btmZ: -1 },
+      b737_max8: { span: 18.0, wingY: 0.45, wingZ: 2.4, tailY: 6.6, tailZ: 16.5, topY: 2.45, topZ: -2.2, btmY: -2.4, btmZ: -1 },
       a350: { span: 32.4, wingY: 0.8, wingZ: -1.0, tailY: 8.8, tailZ: 26.5, topY: 4.2, topZ: -4, btmY: -3.8, btmZ: -2 },
       b747: { span: 32.0, wingY: -0.2, wingZ: 1.0, tailY: 10.5, tailZ: 29.5, topY: 5.2, topZ: -5, btmY: -4.5, btmZ: -2 },
       concorde: { span: 13.5, wingY: -0.2, wingZ: 8.5, tailY: 6.2, tailZ: 26.5, topY: 2.4, topZ: -4, btmY: -2.4, btmZ: -2 },

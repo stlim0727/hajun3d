@@ -787,6 +787,8 @@
       b747: 31.8,
       md80: 16.4,
       a320: 17.6,
+      b737_200: 14.2,
+      b737_max8: 18.0,
       concorde: 12.8,
       amphibian: 16.2,
       ancestor: 7.4
@@ -1694,6 +1696,7 @@
     // 2. 메쉬가 없는 폴백 환경에서도 기종 실제 전장(m)에 비례한 크기로 잔해 생성
     const lengthByType = {
       a320: 37.6, a320_detailed: 37.6, a320_simplified: 37.6,
+      b737_200: 30.5, b737_max8: 39.5,
       a350: 66.8, b747: 70.6, dc10: 55.5, md80: 45.1,
       concorde: 61.7, amphibian: 19.8, ancestor: 12.3
     };

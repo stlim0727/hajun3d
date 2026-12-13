@@ -222,6 +222,66 @@
         yawDamping: 2.0,
         transonicMachBuffet: 0.78
       },
+      b737_200: {
+        name: 'Boeing 737-200 Advanced',
+        emptyWeightKg: 27450, // OEW ~60,500 lb
+        mtowKg: 52390,        // MTOW 115,500 lb
+        mass: 46500,          // Typical Takeoff Mass (kg)
+        fuelCapacityKg: 15800,// ~19,530 L
+        wingArea: 91.04,      // m² (980 sq ft)
+        wingSpan: 28.35,      // m (93 ft 0 in, no winglets)
+        meanChord: 3.41,      // m
+        wingLoadingKgM2: 510.8,
+        aspectRatio: 8.83,
+        oswaldEff: 0.79,
+        cd0: 0.0225,
+        cl0: 0.24,
+        clAlpha: 5.05,
+        clMaxClean: 1.50,
+        clFlapBoostMax: 0.96, // Triple-slotted trailing edge flaps
+        stallAlphaClean: 0.245,
+        numEngines: 2,
+        maxThrust: 142340,    // N (2 × P&W JT8D-17A @ 71.17 kN / 16,000 lbf)
+        vRotateKmh: 248,      // ~134 kt
+        vStallCleanKmh: 204,  // ~110 kt
+        pitchAuthority: 0.62,
+        rollAuthority: 0.70,
+        pitchDamping: 1.85,
+        rollDamping: 2.0,
+        yawAuthority: 0.48,
+        yawDamping: 1.95,
+        transonicMachBuffet: 0.78
+      },
+      b737_max8: {
+        name: 'Boeing 737 MAX 8',
+        emptyWeightKg: 45070, // OEW ~99,360 lb
+        mtowKg: 82191,        // MTOW 181,200 lb
+        mass: 71500,          // Typical Takeoff Mass (kg)
+        fuelCapacityKg: 20730,// 25,816 L
+        wingArea: 127.0,      // m² (1,367 sq ft)
+        wingSpan: 35.92,      // m (117 ft 10 in, AT Split-Scimitar winglets)
+        meanChord: 3.74,      // m
+        wingLoadingKgM2: 563.0,
+        aspectRatio: 10.16,
+        oswaldEff: 0.85,      // High efficiency AT winglets
+        cd0: 0.0178,
+        cl0: 0.25,
+        clAlpha: 5.30,
+        clMaxClean: 1.58,
+        clFlapBoostMax: 0.94,
+        stallAlphaClean: 0.255,
+        numEngines: 2,
+        maxThrust: 249100,    // N (2 × CFM LEAP-1B27 @ 124.55 kN / 28,000 lbf)
+        vRotateKmh: 266,      // ~144 kt
+        vStallCleanKmh: 214,  // ~115 kt
+        pitchAuthority: 0.58,
+        rollAuthority: 0.66,
+        pitchDamping: 2.0,
+        rollDamping: 2.15,
+        yawAuthority: 0.46,
+        yawDamping: 2.05,
+        transonicMachBuffet: 0.82
+      },
       concorde: {
         name: 'Aérospatiale/BAC Concorde',
         emptyWeightKg: 78700, // OEW 173,500 lb
@@ -325,6 +385,8 @@
     const key = (type || 'b738').toLowerCase();
     const typeMap = {
       b737: 'B738',
+      b737_200: 'B738',
+      b737_max8: 'B738',
       b738: 'B738',
       a320: 'A320',
       a350: 'A350',

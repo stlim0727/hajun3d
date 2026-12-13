@@ -1554,6 +1554,8 @@
       a320: 'A320 제트기',
       a320_detailed: 'A320-200 실물 고정밀',
       a320_simplified: 'A320-200 경량 최적화',
+      b737_200: 'B737-200 클래식',
+      b737_max8: 'B737 MAX 8',
       a350: 'A350-900 XWB',
       b747: 'B747-400 점보',
       concorde: '콩코드 초음속기',
@@ -1575,6 +1577,15 @@
     if (this.glbBuffers[type]) {
       this.loadGLBFile(this.glbBuffers[type], `${type.toUpperCase()}.glb`, 'plane');
       this.showPopup(`✈️ [${planeName}] 100% 바이너리 GLB 모델 장착!`);
+      return;
+    }
+
+    // 전용 프로시저럴 3D 기체(B737-200 / B737 MAX 8)는 A320 공용 airplane.glb로 폴백하지 않고 즉시 전용 3D 모델을 생성
+    if (type === 'b737_200' || type === 'b737_max8') {
+      if (typeof this.buildProceduralAircraft === 'function') {
+        this.buildProceduralAircraft(type);
+      }
+      this.showPopup(`✈️ [${planeName}] 3D 비행기로 전환되었습니다!`);
       return;
     }
 

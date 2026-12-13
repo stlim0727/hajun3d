@@ -497,6 +497,14 @@
             <span class="preset-icon">✈️</span>
             <div><strong>A320 제트 여객기</strong><small>CFM56 샤클렛 GLB</small></div>
           </button>
+          <button class="glb-preset-btn" type="button" onclick="window.loadGLBPreset('b737_max8')">
+            <span class="preset-icon">✈️</span>
+            <div><strong>보잉 737 MAX 8</strong><small>스플릿 윙렛 · LEAP-1B 셰브론</small></div>
+          </button>
+          <button class="glb-preset-btn" type="button" onclick="window.loadGLBPreset('b737_200')">
+            <span class="preset-icon">🛩️</span>
+            <div><strong>보잉 737-200</strong><small>시가형 JT8D 클래식 제트</small></div>
+          </button>
           <button class="glb-preset-btn" type="button" onclick="window.loadGLBPreset('a350')">
             <span class="preset-icon">✈️</span>
             <div><strong>A350-900 XWB</strong><small>Trent XWB 광동체 GLB</small></div>
@@ -874,6 +882,8 @@
           <span class="setup-label">기종</span>
           <select id="plane-select" aria-label="기종 선택" onchange="window.switchPlane(this.value)">
             <option value="a320" selected>에어버스 A320</option>
+            <option value="b737_max8">보잉 737 MAX 8</option>
+            <option value="b737_200">보잉 737-200 클래식</option>
             <option value="a350">A350-900 XWB</option>
             <option value="b747">B747-400 점보</option>
             <option value="dc10">DC-10 삼발기</option>
@@ -922,6 +932,14 @@
               <button id="select-a320" class="plane-choice-btn active" type="button" onclick="window.switchPlane('a320')">
                 <strong>에어버스 A320 (Airbus)</strong>
                 <span>샤클렛 + 트윈 터보팬 최신 에어버스 제트기 (HOTAS 1 지원)</span>
+              </button>
+              <button id="select-b737_max8" class="plane-choice-btn" type="button" onclick="window.switchPlane('b737_max8')">
+                <strong>보잉 737 MAX 8 (Boeing)</strong>
+                <span>스플릿 시미터 윙렛 + 셰브론 LEAP-1B 고효율 최신 협동체</span>
+              </button>
+              <button id="select-b737_200" class="plane-choice-btn" type="button" onclick="window.switchPlane('b737_200')">
+                <strong>보잉 737-200 클래식 (Adv)</strong>
+                <span>시가형 JT8D 저바이패스 엔진 + 아이브로우 윈도우 클래식 제트기</span>
               </button>
               <button id="select-a350" class="plane-choice-btn" type="button" onclick="window.switchPlane('a350')">
                 <strong>에어버스 A350-900 XWB</strong>
