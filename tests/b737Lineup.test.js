@@ -40,7 +40,7 @@ function loadProto() {
   return AirplaneGame;
 }
 
-test('Boeing 737-200 and Boeing 737 MAX 8 specs, cockpit offsets, and procedural routing are configured', () => {
+test('Boeing 737-200 and Boeing 737 MAX 8 specs, cockpit offsets, and GLB binary assets are valid', () => {
   const AirplaneGame = loadProto();
   const game = new AirplaneGame();
 
@@ -55,16 +55,23 @@ test('Boeing 737-200 and Boeing 737 MAX 8 specs, cockpit offsets, and procedural
   const camMax8 = game.getCockpitCameraOffset('b737_max8', '1st');
   assert.ok(cam732.z > camMax8.z, 'Shorter 737-200 cockpit sits less far forward than longer MAX 8');
 
-  // loadGLBPreset must build procedural B737 models directly without falling back to A320 airplane.glb
-  const built = [];
-  const popups = [];
+  // Verify real GLB 2.0 binary models exist for both B737 variants
+  for (const filename of ['b737_200.glb', 'b737_max8.glb']) {
+    const buf = fs.readFileSync(path.resolve(__dirname, '../web/models', filename));
+    assert.equal(buf.subarray(0, 4).toString('ascii'), 'glTF', `${filename} must have glTF magic header`);
+    assert.equal(buf.readUInt32LE(4), 2, `${filename} must be glTF version 2`);
+    assert.ok(buf.length > 100 * 1024, `${filename} must be a real detailed 3D mesh (>100KB)`);
+  }
+
+  // loadGLBPreset mounts buffered GLB models directly
+  const loaded = [];
+  game.glbBuffers = { b737_200: new ArrayBuffer(16), b737_max8: new ArrayBuffer(16) };
   game.unpackGLBBundle = () => {};
-  game.buildProceduralAircraft = (type) => built.push(type);
-  game.showPopup = (msg) => popups.push(msg);
+  game.loadGLBFile = (_buf, name) => loaded.push(name);
+  game.showPopup = () => {};
   game.loadGLBPreset('b737_200');
   game.loadGLBPreset('b737_max8');
-  assert.deepEqual(built, ['b737_200', 'b737_max8']);
-  assert.equal(game.groundY, 6.84);
+  assert.deepEqual(loaded, ['B737_200.glb', 'B737_MAX8.glb']);
 });
 
 test('web/index.html and web/game.js expose Boeing 737-200 and Boeing 737 MAX 8 controls', () => {

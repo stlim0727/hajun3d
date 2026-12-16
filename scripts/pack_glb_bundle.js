@@ -11,6 +11,8 @@ const modelKeys = {
   a320: 'a320.glb',
   a320_simplified: 'a320_simplified.glb',
   a350: 'a350.glb',
+  b737_200: 'b737_200.glb',
+  b737_max8: 'b737_max8.glb',
   b747: 'b747.glb',
   dc10: 'dc10.glb',
   md80: 'md80.glb',

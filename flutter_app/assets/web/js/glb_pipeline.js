@@ -104,6 +104,17 @@
             mainR: { x: 5.4, y: 0.39, z: 2.1, isNose: false, is4Wheel: true, strutLength: 3.65, mountHeight: 0.20 }
           }
         },
+        b737_200: {
+          hasBuiltInGear: true
+        },
+        b737_max8: {
+          hasBuiltInGear: false,
+          gearDefs: {
+            nose:  { x: 0,    y: -1.50, z: -13.8, isNose: true,  is4Wheel: false, strutLength: 1.85 },
+            mainL: { x: -3.2, y: -1.35, z:   1.4, isNose: false, is4Wheel: false, strutLength: 1.87, mountHeight: 0.15 },
+            mainR: { x:  3.2, y: -1.35, z:   1.4, isNose: false, is4Wheel: false, strutLength: 1.87, mountHeight: 0.15 }
+          }
+        },
         b747: {
           fans: [
             { radius: 1.25, blades: 24, leftX: -20.03, rightX: 20.03, y: -6.04, z: 2.30 },
@@ -137,6 +148,8 @@
         a320: 37.6,
         a320_detailed: 37.6,
         a320_simplified: 37.6,
+        b737_200: 30.53,
+        b737_max8: 39.52,
         a350: 66.8,
         b747: 70.6,
         dc10: 55.5,
@@ -1192,7 +1205,7 @@
     });
 
     // 모든 기종 백그라운드 프리페치 유지 (기종 변경 즉시 반응)
-    ['a320', 'a350', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'ancestor'].forEach(m => {
+    ['a320', 'a350', 'b737_max8', 'b737_200', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'ancestor'].forEach(m => {
       if (!this.glbBuffers[m]) {
         fetch(`models/${m}.glb`)
           .then(r => r.ok ? r.arrayBuffer() : null)
@@ -1577,15 +1590,6 @@
     if (this.glbBuffers[type]) {
       this.loadGLBFile(this.glbBuffers[type], `${type.toUpperCase()}.glb`, 'plane');
       this.showPopup(`✈️ [${planeName}] 100% 바이너리 GLB 모델 장착!`);
-      return;
-    }
-
-    // 전용 프로시저럴 3D 기체(B737-200 / B737 MAX 8)는 A320 공용 airplane.glb로 폴백하지 않고 즉시 전용 3D 모델을 생성
-    if (type === 'b737_200' || type === 'b737_max8') {
-      if (typeof this.buildProceduralAircraft === 'function') {
-        this.buildProceduralAircraft(type);
-      }
-      this.showPopup(`✈️ [${planeName}] 3D 비행기로 전환되었습니다!`);
       return;
     }
 
