@@ -72,6 +72,10 @@ test('Boeing 737-200 and Boeing 737 MAX 8 specs, cockpit offsets, and GLB binary
   game.loadGLBPreset('b737_200');
   game.loadGLBPreset('b737_max8');
   assert.deepEqual(loaded, ['B737_200.glb', 'B737_MAX8.glb']);
+
+  // B737 MAX 8 gear wheels must extend below engine nacelle bottom (-5.0 m) and sit level
+  assert.ok(glbPipelineSource.includes('y: -3.85, z: -13.6'));
+  assert.ok(glbPipelineSource.includes('y: -3.55, z:   1.4'));
 });
 
 test('web/index.html and web/game.js expose Boeing 737-200 and Boeing 737 MAX 8 controls', () => {

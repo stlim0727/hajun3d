@@ -110,9 +110,11 @@
         b737_max8: {
           hasBuiltInGear: false,
           gearDefs: {
-            nose:  { x: 0,    y: -1.50, z: -13.8, isNose: true,  is4Wheel: false, strutLength: 1.85 },
-            mainL: { x: -3.2, y: -1.35, z:   1.4, isNose: false, is4Wheel: false, strutLength: 1.87, mountHeight: 0.15 },
-            mainR: { x:  3.2, y: -1.35, z:   1.4, isNose: false, is4Wheel: false, strutLength: 1.87, mountHeight: 0.15 }
+            // Normalized B737 MAX 8 engine bottom sits at y = -5.00; place gear pivots under belly/wing
+            // so all tires reach y = -6.05 (~1.05 m ground clearance under nacelles).
+            nose:  { x: 0,     y: -3.85, z: -13.6, isNose: true,  is4Wheel: false, strutLength: 1.55 },
+            mainL: { x: -3.35, y: -3.55, z:   1.4, isNose: false, is4Wheel: false, strutLength: 1.72, mountHeight: 0.25 },
+            mainR: { x:  3.35, y: -3.55, z:   1.4, isNose: false, is4Wheel: false, strutLength: 1.72, mountHeight: 0.25 }
           }
         },
         b747: {
