@@ -549,27 +549,32 @@
       this.scene.add(airframeKit);
     }
 
-    // 보잉 737 MAX 8 시그니처 AT(Advanced Technology) 스플릿 시미터 하향 윙렛
-    // (원본 GLB 윙팁 좌표계 x=±1658, y=32, z=535..670 에 매끄러운 테이퍼드 에어포일 블레이드 부착)
+    // 보잉 737 MAX 8 시그니처 AT(Advanced Technology) 스플릿 시미터 하향 윙렛 + LEAP-1B 셰브론 배기 노즐
     attachB737MaxWinglets() {
       if (!this.scene || typeof THREE === 'undefined') return;
       const wingletGroup = new THREE.Group();
       wingletGroup.name = 'B737MAX_LowerSplitWinglets';
 
       const bladeMat = new THREE.MeshStandardMaterial({
-        color: 0xe6ebf0,
-        metalness: 0.14,
-        roughness: 0.36,
+        color: 0xd9e0e6,
+        metalness: 0.10,
+        roughness: 0.42,
         side: THREE.DoubleSide
       });
       const tipTrimMat = new THREE.MeshStandardMaterial({
         color: 0x14532d,
-        metalness: 0.18,
-        roughness: 0.32,
+        metalness: 0.16,
+        roughness: 0.34,
+        side: THREE.DoubleSide
+      });
+      const chevronMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        metalness: 0.35,
+        roughness: 0.45,
         side: THREE.DoubleSide
       });
 
-      const makeLoftedBlade = (sections) => {
+      const makeLoftedBlade = (sections, closeCap = true) => {
         const positions = [];
         const indices = [];
         const ringLen = sections[0].length;
@@ -588,9 +593,10 @@
             indices.push(baseA + k, baseB + kn, baseA + kn);
           }
         }
-        // Close bottom tip cap
-        const tipBase = (sections.length - 1) * ringLen;
-        indices.push(tipBase, tipBase + 1, tipBase + 2, tipBase, tipBase + 2, tipBase + 3);
+        if (closeCap) {
+          const tipBase = (sections.length - 1) * ringLen;
+          indices.push(tipBase, tipBase + 1, tipBase + 2, tipBase, tipBase + 2, tipBase + 3);
+        }
 
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -600,43 +606,71 @@
       };
 
       [-1, 1].forEach((s) => {
-        // Sleek compact ventral scimitar blade (~0.90 m drop, ~38% of upper blade height)
+        // 5-ring seamless curved transition fillet tucked into the wingtip underside
+        // so the lower AT blade flows organically out of the wingtip without a hard seam.
         const mainSections = [
           [
-            [s * 1656,  32, 560],
-            [s * 1656,  40, 602],
-            [s * 1656,  32, 666],
-            [s * 1656,  24, 602]
+            [s * 1618,  30, 545],
+            [s * 1618,  36, 595],
+            [s * 1618,  30, 662],
+            [s * 1618,  24, 595]
           ],
           [
-            [s * 1690, -10, 602],
-            [s * 1695,  -8, 628],
-            [s * 1690, -10, 672],
-            [s * 1685, -12, 628]
+            [s * 1656,  28, 566],
+            [s * 1656,  35, 608],
+            [s * 1656,  28, 668],
+            [s * 1656,  21, 608]
           ],
           [
-            [s * 1718, -44, 636],
-            [s * 1721, -43, 650],
-            [s * 1718, -44, 676],
-            [s * 1715, -45, 650]
+            [s * 1680,  10, 590],
+            [s * 1685,  14, 622],
+            [s * 1680,  10, 672],
+            [s * 1675,   6, 622]
+          ],
+          [
+            [s * 1705, -20, 616],
+            [s * 1709, -18, 640],
+            [s * 1705, -20, 676],
+            [s * 1701, -22, 640]
+          ],
+          [
+            [s * 1726, -46, 638],
+            [s * 1729, -45, 652],
+            [s * 1726, -46, 678],
+            [s * 1723, -47, 652]
           ]
         ];
-        const bladeMesh = new THREE.Mesh(makeLoftedBlade(mainSections), bladeMat);
+        const bladeMesh = new THREE.Mesh(makeLoftedBlade(mainSections, false), bladeMat);
         bladeMesh.castShadow = true;
         wingletGroup.add(bladeMesh);
 
-        // Dark-green scimitar tip accent matching the B737 MAX 8 livery
+        // Sleek dark-green scimitar tip accent
         const tipSections = [
-          mainSections[2],
+          mainSections[4],
           [
-            [s * 1725, -55, 646],
-            [s * 1727, -54, 656],
-            [s * 1725, -55, 678],
-            [s * 1723, -56, 656]
+            [s * 1734, -56, 648],
+            [s * 1736, -55, 658],
+            [s * 1734, -56, 680],
+            [s * 1732, -57, 658]
           ]
         ];
-        const tipMesh = new THREE.Mesh(makeLoftedBlade(tipSections), tipTrimMat);
+        const tipMesh = new THREE.Mesh(makeLoftedBlade(tipSections, true), tipTrimMat);
         wingletGroup.add(tipMesh);
+
+        // Signature Boeing 737 MAX LEAP-1B scalloped chevron teeth around engine fan cowl rear
+        const chevronGeo = new THREE.ConeGeometry(18, 42, 3);
+        const engX = s * 492;
+        const engY = -175;
+        const engR = 104;
+        const engZ = 76;
+        for (let c = 0; c < 14; c++) {
+          const ang = (c / 14) * Math.PI * 2;
+          const tooth = new THREE.Mesh(chevronGeo, chevronMat);
+          tooth.position.set(engX + Math.cos(ang) * engR, engY + Math.sin(ang) * engR, engZ);
+          tooth.rotation.x = Math.PI / 2;
+          tooth.rotation.z = ang;
+          wingletGroup.add(tooth);
+        }
       });
 
       const targetParent = (typeof this.scene.getObjectByName === 'function' && this.scene.getObjectByName('B737')) || this.scene;
