@@ -28,7 +28,7 @@
       this.enabled = true;
 
       // Moving parts collections
-      this.parts = { fans: [], rudder: null, flaps: [], landingGear: null };
+      this.parts = { fans: [], rudder: null, elevators: [], aileronL: null, aileronR: null, flaps: [], landingGear: null };
       this.fans = [];
       this.landingGears = [];
       this.gearNodes = [];
@@ -108,6 +108,10 @@
           hasBuiltInGear: true
         },
         b737_max8: {
+          rudderParams: [14.8, 20.5, 1.0, 0.55],
+          elevParams:   [15.6, 20.2, 1.3, 0.54],
+          wingParams:   [2.6, 10.5, 16.8, 2.75],
+          wingProfile:  [0.33, 0.40, -3.3, -1.2],
           hasBuiltInGear: false,
           gearDefs: {
             // Normalized B737 MAX 8 engine bottom sits at y = -5.00; place gear pivots under belly/wing
@@ -365,6 +369,18 @@
           } else if (/^Rudder/i.test(node.name)) {
             node.userData.baseRotY = node.rotation.y;
             this.parts.rudder = node;
+            this.hasMovingParts = true;
+          } else if (/^Elevator/i.test(node.name)) {
+            node.userData.baseRotX = node.rotation.x;
+            this.parts.elevators.push(node);
+            this.hasMovingParts = true;
+          } else if (/^Aileron[_ ]?L/i.test(node.name)) {
+            node.userData.baseRotX = node.rotation.x;
+            this.parts.aileronL = node;
+            this.hasMovingParts = true;
+          } else if (/^Aileron[_ ]?R/i.test(node.name)) {
+            node.userData.baseRotX = node.rotation.x;
+            this.parts.aileronR = node;
             this.hasMovingParts = true;
           } else if (/^Flaps[_ ]?(Inner|Outer)/i.test(node.name)) {
             node.userData.baseRotX = node.rotation.x;
@@ -932,6 +948,17 @@
       if (this.parts.rudder) {
         this.parts.rudder.rotation.y = (this.parts.rudder.userData.baseRotY || 0) + rud;
       }
+      if (this.parts.elevators && this.parts.elevators.length > 0) {
+        for (const el of this.parts.elevators) {
+          el.rotation.x = (el.userData.baseRotX || 0) + elev;
+        }
+      }
+      if (this.parts.aileronL) {
+        this.parts.aileronL.rotation.x = (this.parts.aileronL.userData.baseRotX || 0) - ailL;
+      }
+      if (this.parts.aileronR) {
+        this.parts.aileronR.rotation.x = (this.parts.aileronR.userData.baseRotX || 0) - ailR;
+      }
       if (this.parts.flaps && this.parts.flaps.length > 0) {
         for (const f of this.parts.flaps) {
           f.rotation.x = (f.userData.baseRotX || 0) + flap;
@@ -1013,6 +1040,20 @@
       if (this.parts.rudder) {
         const baseY = this.parts.rudder.userData.baseRotY || 0;
         this.parts.rudder.rotation.y = THREE.MathUtils.lerp(this.parts.rudder.rotation.y, baseY + targetRudder, 0.22);
+      }
+      if (this.parts.elevators && this.parts.elevators.length > 0) {
+        for (const el of this.parts.elevators) {
+          const baseX = el.userData.baseRotX || 0;
+          el.rotation.x = THREE.MathUtils.lerp(el.rotation.x, baseX + targetElevator, 0.20);
+        }
+      }
+      if (this.parts.aileronL) {
+        const baseX = this.parts.aileronL.userData.baseRotX || 0;
+        this.parts.aileronL.rotation.x = THREE.MathUtils.lerp(this.parts.aileronL.rotation.x, baseX + targetAileron, 0.20);
+      }
+      if (this.parts.aileronR) {
+        const baseX = this.parts.aileronR.userData.baseRotX || 0;
+        this.parts.aileronR.rotation.x = THREE.MathUtils.lerp(this.parts.aileronR.rotation.x, baseX - targetAileron, 0.20);
       }
       if (this.parts.flaps && this.parts.flaps.length > 0) {
         for (const flap of this.parts.flaps) {

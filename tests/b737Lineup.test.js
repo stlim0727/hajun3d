@@ -73,9 +73,21 @@ test('Boeing 737-200 and Boeing 737 MAX 8 specs, cockpit offsets, and GLB binary
   game.loadGLBPreset('b737_max8');
   assert.deepEqual(loaded, ['B737_200.glb', 'B737_MAX8.glb']);
 
-  // B737 MAX 8 gear wheels must extend below engine nacelle bottom (-5.0 m) and sit level
+  // B737 MAX 8 gear wheels must extend below engine nacelle bottom (-5.0 m) and sit level,
+  // and shader control surfaces (rudder, elevator, wing ailerons/flaps) must be defined
   assert.ok(glbPipelineSource.includes('y: -3.85, z: -13.6'));
   assert.ok(glbPipelineSource.includes('y: -3.55, z:   1.4'));
+  assert.ok(glbPipelineSource.includes('rudderParams: [14.8, 20.5, 1.0, 0.55]'));
+  assert.ok(glbPipelineSource.includes('elevParams:   [15.6, 20.2, 1.3, 0.54]'));
+  assert.ok(glbPipelineSource.includes('wingParams:   [2.6, 10.5, 16.8, 2.75]'));
+
+  // B737-200 GLB must contain dedicated hinged nodes for rudder, elevators, ailerons, flaps, gear, and fans
+  const b732Buf = fs.readFileSync(path.resolve(__dirname, '../web/models/b737_200.glb'));
+  const b732Json = JSON.parse(b732Buf.subarray(20, 20 + b732Buf.readUInt32LE(12)).toString('utf8'));
+  const nodeNames = (b732Json.nodes || []).map((n) => n.name);
+  for (const requiredNode of ['Landing_Gear', 'Rudder', 'Elevator_L', 'Elevator_R', 'Aileron_L', 'Aileron_R', 'Flaps_Inner']) {
+    assert.ok(nodeNames.includes(requiredNode), `b737_200.glb must include animated node ${requiredNode}`);
+  }
 });
 
 test('web/index.html and web/game.js expose Boeing 737-200 and Boeing 737 MAX 8 controls', () => {
