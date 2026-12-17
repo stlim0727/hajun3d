@@ -600,25 +600,25 @@
       };
 
       [-1, 1].forEach((s) => {
-        // Main swept ventral scimitar blade (root -> mid-knee -> tip)
+        // Sleek compact ventral scimitar blade (~0.90 m drop, ~38% of upper blade height)
         const mainSections = [
           [
-            [s * 1656,   32, 534],
-            [s * 1656,   44, 586],
-            [s * 1656,   32, 672],
-            [s * 1656,   20, 586]
+            [s * 1656,  32, 560],
+            [s * 1656,  40, 602],
+            [s * 1656,  32, 666],
+            [s * 1656,  24, 602]
           ],
           [
-            [s * 1712,  -46, 610],
-            [s * 1720,  -42, 648],
-            [s * 1712,  -46, 706],
-            [s * 1704,  -50, 648]
+            [s * 1690, -10, 602],
+            [s * 1695,  -8, 628],
+            [s * 1690, -10, 672],
+            [s * 1685, -12, 628]
           ],
           [
-            [s * 1756, -118, 682],
-            [s * 1761, -116, 704],
-            [s * 1756, -118, 734],
-            [s * 1751, -120, 704]
+            [s * 1718, -44, 636],
+            [s * 1721, -43, 650],
+            [s * 1718, -44, 676],
+            [s * 1715, -45, 650]
           ]
         ];
         const bladeMesh = new THREE.Mesh(makeLoftedBlade(mainSections), bladeMat);
@@ -629,10 +629,10 @@
         const tipSections = [
           mainSections[2],
           [
-            [s * 1766, -138, 702],
-            [s * 1769, -137, 718],
-            [s * 1766, -138, 742],
-            [s * 1763, -139, 718]
+            [s * 1725, -55, 646],
+            [s * 1727, -54, 656],
+            [s * 1725, -55, 678],
+            [s * 1723, -56, 656]
           ]
         ];
         const tipMesh = new THREE.Mesh(makeLoftedBlade(tipSections), tipTrimMat);
