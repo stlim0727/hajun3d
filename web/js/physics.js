@@ -821,14 +821,19 @@
           this.showPopup('🚨 하드 랜딩 경고 (HARD LANDING)! 기체 및 랜딩 기어 점검이 필요합니다.');
           this.score += 200;
         } else if (landingRating.rating === 'crash') {
-          const isCatastrophic = (ev.sinkRate || 0) > 4.5 || contactG >= 3.2
+          const isGravelKit = this.currentPlaneType === 'b737_200';
+          const maxSafeSink = isGravelKit ? 6.2 : 4.5;
+          const maxSafeG = isGravelKit ? 4.2 : 3.2;
+          const isCatastrophic = (ev.sinkRate || 0) > maxSafeSink || contactG >= maxSafeG
             || (this.gearPhase === 'UP' && this.currentEmergency !== 'gear_failure' && (ev.sinkRate || 0) > 2.8)
             || this.pitch < -0.15 || Math.abs(this.roll) > 0.55;
           if (isCatastrophic && typeof this.triggerExplosion === 'function') {
-            this.triggerExplosion((ev.sinkRate || 0) > 4.5 ? '과도한 강하율 지면 격돌 추락' : '지면 과충격 파쇄 추락');
+            this.triggerExplosion((ev.sinkRate || 0) > maxSafeSink ? '과도한 강하율 지면 격돌 추락' : '지면 과충격 파쇄 추락');
             return;
           }
-          this.showPopup('💥 과도한 충격 접지 (CRASH LANDING)!');
+          this.showPopup(isGravelKit
+            ? '🪨 비포장 그래블킷 강화 착륙장치로 거친 충격을 버텨냈습니다!'
+            : '💥 과도한 충격 접지 (CRASH LANDING)!');
         }
 
         if (typeof this.checkEmergencyLandingSuccess === 'function') {

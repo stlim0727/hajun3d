@@ -223,8 +223,9 @@
         transonicMachBuffet: 0.78
       },
       b737_200: {
-        name: 'Boeing 737-200 Advanced',
-        emptyWeightKg: 27450, // OEW ~60,500 lb
+        name: 'Boeing 737-200 Gravel Kit (Unpaved STOL)',
+        gravelKit: true,
+        emptyWeightKg: 28150, // OEW + Gravel Kit deflector/vortex dissipator reinforcement
         mtowKg: 52390,        // MTOW 115,500 lb
         mass: 46500,          // Typical Takeoff Mass (kg)
         fuelCapacityKg: 15800,// ~19,530 L
@@ -234,21 +235,21 @@
         wingLoadingKgM2: 510.8,
         aspectRatio: 8.83,
         oswaldEff: 0.79,
-        cd0: 0.0225,
-        cl0: 0.24,
-        clAlpha: 5.05,
-        clMaxClean: 1.50,
-        clFlapBoostMax: 0.96, // Triple-slotted trailing edge flaps
-        stallAlphaClean: 0.245,
+        cd0: 0.0235,          // Slight drag from nose gravel ski & JT8D vortex dissipator probes
+        cl0: 0.25,
+        clAlpha: 5.10,
+        clMaxClean: 1.52,
+        clFlapBoostMax: 1.04, // High-lift triple-slotted flaps for short gravel strips
+        stallAlphaClean: 0.25,
         numEngines: 2,
-        maxThrust: 142340,    // N (2 × P&W JT8D-17A @ 71.17 kN / 16,000 lbf)
-        vRotateKmh: 248,      // ~134 kt
-        vStallCleanKmh: 204,  // ~110 kt
-        pitchAuthority: 0.62,
+        maxThrust: 146800,    // N (2 × P&W JT8D-17A @ 73.4 kN gravel-kit STOL rating)
+        vRotateKmh: 228,      // ~123 kt short unpaved strip rotation
+        vStallCleanKmh: 196,  // ~106 kt
+        pitchAuthority: 0.64,
         rollAuthority: 0.70,
         pitchDamping: 1.85,
         rollDamping: 2.0,
-        yawAuthority: 0.48,
+        yawAuthority: 0.50,
         yawDamping: 1.95,
         transonicMachBuffet: 0.78
       },

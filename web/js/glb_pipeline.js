@@ -105,7 +105,8 @@
           }
         },
         b737_200: {
-          hasBuiltInGear: true
+          hasBuiltInGear: true,
+          hasGravelKit: true
         },
         b737_max8: {
           rudderParams: [14.8, 20.5, 1.0, 0.55],
@@ -427,6 +428,11 @@
         });
       }
 
+      // 4-B. 보잉 737-200 비포장 자갈 활주로 개조(Gravel Kit) 전용 파츠 장착
+      if (def && def.hasGravelKit) {
+        this.attachGravelKit();
+      }
+
       // 5. 키프레임 애니메이션 믹서 연결 (DC-10 등)
       if (this.animations && this.animations.length > 0 && typeof THREE.AnimationMixer !== 'undefined') {
         this.mixer = new THREE.AnimationMixer(this.scene);
@@ -444,6 +450,98 @@
         this.setupShaders(def);
         this.hasMovingParts = true;
       }
+    }
+
+    // 보잉 737-200 비포장 자갈길 이착륙 개조형 (Unpaved Strip / Gravel Kit):
+    // 1) 노즈기어 자갈 방어 스키(Gravel Deflector Ski) + 메인기어 머드가드 (Landing_Gear 연동 수납)
+    // 2) 좌·우 JT8D 엔진 하단 전방 돌출 볼텍스 디시페이트 블로우파이프(Vortex Dissipator Probes)
+    // 3) 동체 하부 강화 자갈 방호판(Belly Abrasion Shield)
+    attachGravelKit() {
+      if (!this.scene || typeof THREE === 'undefined') return;
+      const armorMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        metalness: 0.65,
+        roughness: 0.42
+      });
+      const probeMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        metalness: 0.92,
+        roughness: 0.16
+      });
+      const nozzleMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.5,
+        roughness: 0.7
+      });
+
+      // 1. 노즈기어 그래블 디플렉터 스키 + 메인기어 머드가드 (기어 수납/전개와 함께 이동)
+      const gearParent = this.parts.landingGear || this.scene;
+      const noseSkiGroup = new THREE.Group();
+      noseSkiGroup.name = 'GravelKit_NoseDeflectorSki';
+
+      // 메인 하부 스키 방호판 (노즈 타이어 하부·후방을 감싸 자갈 튐 차단)
+      const skiPlate = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 1.55), armorMat);
+      skiPlate.position.set(0, -5.24, -11.72);
+      skiPlate.rotation.x = 0.18;
+      skiPlate.castShadow = true;
+      noseSkiGroup.add(skiPlate);
+
+      // 전방 들린 스키 팁 (자갈밭 주행 시 파고듦 방지)
+      const skiLip = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 0.52), armorMat);
+      skiLip.position.set(0, -5.08, -12.64);
+      skiLip.rotation.x = -0.52;
+      noseSkiGroup.add(skiLip);
+
+      // 스키 좌·우 지지 스트럿
+      [-0.46, 0.46].forEach(sx => {
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.78, 8), probeMat);
+        strut.position.set(sx, -4.85, -11.95);
+        strut.rotation.x = -0.25;
+        noseSkiGroup.add(strut);
+      });
+
+      // 메인기어 후방 자갈 머드가드(좌·우)
+      [-2.85, 2.85].forEach(mx => {
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.72, 0.08), armorMat);
+        guard.position.set(mx, -4.96, 0.72);
+        guard.rotation.x = -0.22;
+        noseSkiGroup.add(guard);
+      });
+
+      gearParent.add(noseSkiGroup);
+
+      // 2. 좌·우 JT8D 엔진 볼텍스 디시페이트 블로우파이프 (6시 방향 전방 돌출 프로브)
+      const airframeKit = new THREE.Group();
+      airframeKit.name = 'GravelKit_VortexDissipators';
+      [-5.07, 5.07].forEach(ex => {
+        const probeGroup = new THREE.Group();
+        // 수평 전방 돌출 블리드에어 파이프 (z: -2.35 -> -3.95)
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.62, 12), probeMat);
+        pipe.rotation.x = Math.PI / 2;
+        pipe.position.set(ex, -4.78, -3.16);
+        pipe.castShadow = true;
+        probeGroup.add(pipe);
+
+        // 끝단 하향 블로우 노즐 팁 (지상 와류 파괴 분사구)
+        const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, 0.24, 10), nozzleMat);
+        tip.position.set(ex, -4.84, -3.96);
+        tip.rotation.x = 0.65;
+        probeGroup.add(tip);
+
+        // 나셀 하부 연결 파일런 스트럿
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.34, 0.58), armorMat);
+        pylon.position.set(ex, -4.62, -2.72);
+        probeGroup.add(pylon);
+
+        airframeKit.add(probeGroup);
+      });
+
+      // 3. 동체 하부 강화 자갈 방호판 (Forward Belly Abrasion Shield)
+      const bellyShield = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.07, 6.8), armorMat);
+      bellyShield.position.set(0, -4.22, -6.5);
+      airframeKit.add(bellyShield);
+
+      this.scene.add(airframeKit);
     }
 
     setupBuiltInGear(def) {
@@ -1610,7 +1708,7 @@
       a320: 'A320 제트기',
       a320_detailed: 'A320-200 실물 고정밀',
       a320_simplified: 'A320-200 경량 최적화',
-      b737_200: 'B737-200 클래식',
+      b737_200: 'B737-200 그래블킷',
       b737_max8: 'B737 MAX 8',
       a350: 'A350-900 XWB',
       b747: 'B747-400 점보',

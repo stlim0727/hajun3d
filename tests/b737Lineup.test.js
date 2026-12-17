@@ -46,8 +46,12 @@ test('Boeing 737-200 and Boeing 737 MAX 8 specs, cockpit offsets, and GLB binary
 
   const b732 = game.getAircraftSpecs('b737_200');
   const b38m = game.getAircraftSpecs('b737_max8');
-  assert.equal(b732.name, 'Boeing 737-200 Advanced');
+  assert.equal(b732.name, 'Boeing 737-200 Gravel Kit (Unpaved STOL)');
+  assert.equal(b732.gravelKit, true);
   assert.equal(b38m.name, 'Boeing 737 MAX 8');
+  assert.ok(glbPipelineSource.includes('attachGravelKit()'));
+  assert.ok(glbPipelineSource.includes('GravelKit_NoseDeflectorSki'));
+  assert.ok(glbPipelineSource.includes('GravelKit_VortexDissipators'));
   assert.ok(b732.wingSpan < b38m.wingSpan, 'MAX 8 has wider wingspan than 737-200');
   assert.ok(b732.maxThrust < b38m.maxThrust, 'LEAP-1B MAX 8 has higher thrust than JT8D 737-200');
 
