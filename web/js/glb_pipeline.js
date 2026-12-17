@@ -639,7 +639,8 @@
         wingletGroup.add(tipMesh);
       });
 
-      this.scene.add(wingletGroup);
+      const targetParent = (typeof this.scene.getObjectByName === 'function' && this.scene.getObjectByName('B737')) || this.scene;
+      targetParent.add(wingletGroup);
     }
 
     setupBuiltInGear(def) {
