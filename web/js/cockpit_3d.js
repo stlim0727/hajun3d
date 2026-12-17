@@ -1,16 +1,17 @@
 /**
- * Sky Jet Explorer 3D - Interactive 3D 1st-Person Cockpit Interior
+ * Sky Jet Explorer 3D - High-Detail Interactive 3D 1st-Person Cockpit Interior
  * Subsystem: cockpit_3d
  *
- * Renders an authentic aircraft-specific 3D cockpit in '1st' camera mode:
+ * Renders a clean, fully enclosed, richly textured airliner flight deck in '1st' camera mode:
  * - Airbus (A320 / A350): Left-hand Sidestick, tray table, Airbus detent throttles, wrap-around/panoramic windshield
  * - Boeing (B737 MAX 8 / B737-200 Gravel Kit / B747): Center Boeing Yoke, round-knob throttles (2 or 4),
- *   trim wheels, sharp V-windshield (+ classic upper eyebrow windows on B737-200 & MD-80)
+ *   black/white trim wheels, sharp V-windshield (+ classic upper eyebrow windows on B737-200 & MD-80)
  * - Concorde: M-shaped ram's-horn yoke, 4 throttles, narrow supersonic V-visor
  * - DC-10 / MD-80 / CL-215 / 1903 Wright Flyer: Tailored controls, throttle count, and frame geometry
- * - Live animated CanvasTexture glass displays (PFD, ND, EICAS/ECAM) + moving levers (Throttle, Reverse, Flaps, Spoilers, Gear)
+ * - High-res procedural aviation panel textures (MCP/FCU digital LEDs, MCDU/FMC pedestal, overhead switches)
+ * - Live animated CanvasTexture glass displays (Captain + FO PFD/ND + Center EICAS/ECAM) + moving levers
  *
- * Geometry is scaled ~2.6x around the captain eye point so every mesh sits beyond camera.near (1.2m)
+ * Geometry is scaled ~2.5x around the captain eye point so every mesh sits safely beyond camera.near (1.2m)
  * while projecting identically to a 1:1 cockpit, preserving Early-Z and 70km far clipping.
  */
 (function () {
@@ -23,8 +24,8 @@
       numEngines: 2,
       windowStyle: 'airbus_angular',
       hasEyebrowWindows: false,
-      panelColor: 0x334454,
-      trimColor: 0x1e293b,
+      panelColor: 0x3b4d5e,
+      trimColor: 0x1b2430,
       accentLabel: 'AIRBUS A320'
     },
     a350: {
@@ -33,8 +34,8 @@
       numEngines: 2,
       windowStyle: 'airbus_a350_panoramic',
       hasEyebrowWindows: false,
-      panelColor: 0x222c38,
-      trimColor: 0x111827,
+      panelColor: 0x24303d,
+      trimColor: 0x111722,
       accentLabel: 'AIRBUS A350 XWB'
     },
     b737_max8: {
@@ -43,8 +44,8 @@
       numEngines: 2,
       windowStyle: 'boeing_v',
       hasEyebrowWindows: false,
-      panelColor: 0x2f343c,
-      trimColor: 0x1a1d24,
+      panelColor: 0x343a44,
+      trimColor: 0x191d24,
       accentLabel: 'BOEING 737 MAX 8'
     },
     b737_200: {
@@ -54,8 +55,8 @@
       windowStyle: 'boeing_classic',
       hasEyebrowWindows: true,
       gravelKit: true,
-      panelColor: 0x3b3733,
-      trimColor: 0x1f1d1b,
+      panelColor: 0x423d37,
+      trimColor: 0x1e1c1a,
       accentLabel: 'B737-200 GRAVEL KIT'
     },
     b747: {
@@ -64,7 +65,7 @@
       numEngines: 4,
       windowStyle: 'boeing_v',
       hasEyebrowWindows: false,
-      panelColor: 0x3d3630,
+      panelColor: 0x443c35,
       trimColor: 0x1e1b18,
       accentLabel: 'BOEING 747-400'
     },
@@ -74,8 +75,8 @@
       numEngines: 3,
       windowStyle: 'douglas_wide',
       hasEyebrowWindows: false,
-      panelColor: 0x374151,
-      trimColor: 0x1f2937,
+      panelColor: 0x3a4452,
+      trimColor: 0x1d242e,
       accentLabel: 'DC-10 TRI-JET'
     },
     md80: {
@@ -84,8 +85,8 @@
       numEngines: 2,
       windowStyle: 'boeing_classic',
       hasEyebrowWindows: true,
-      panelColor: 0x334155,
-      trimColor: 0x1e293b,
+      panelColor: 0x354354,
+      trimColor: 0x1c2530,
       accentLabel: 'MD-80 TWIN JET'
     },
     concorde: {
@@ -94,8 +95,8 @@
       numEngines: 4,
       windowStyle: 'concorde_visor',
       hasEyebrowWindows: false,
-      panelColor: 0x262930,
-      trimColor: 0x121418,
+      panelColor: 0x262a32,
+      trimColor: 0x12151a,
       accentLabel: 'CONCORDE SST'
     },
     amphibian: {
@@ -104,8 +105,8 @@
       numEngines: 2,
       windowStyle: 'utility_flat',
       hasEyebrowWindows: false,
-      panelColor: 0x333940,
-      trimColor: 0x1b1f24,
+      panelColor: 0x343b42,
+      trimColor: 0x1a1e24,
       accentLabel: 'CL-215 AMPHIBIAN'
     },
     ancestor: {
@@ -137,50 +138,6 @@
       return profile.manufacturer === 'airbus' ? 'cockpit_airbus' : 'cockpit_boeing';
     },
 
-    _mountCockpitCADModel(root, type) {
-      const key = this.getCockpitGLBKey(type);
-      if (!key || typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') return;
-      if (typeof this.unpackGLBBundle === 'function') this.unpackGLBBundle();
-      const buf = this.glbBuffers && this.glbBuffers[key];
-      if (!buf) return;
-
-      this._cockpitParsedCache = this._cockpitParsedCache || {};
-      const attachClone = (scene) => {
-        if (!scene || !this.cockpit3dGroup || this.cockpit3dGroup !== root) return;
-        const clone = scene.clone(true);
-        clone.name = `CAD_${key}`;
-        clone.traverse((c) => {
-          if (c.isMesh) {
-            c.castShadow = false;
-            c.receiveShadow = false;
-          }
-        });
-        root.add(clone);
-      };
-
-      if (this._cockpitParsedCache[key]) {
-        attachClone(this._cockpitParsedCache[key]);
-        return;
-      }
-
-      try {
-        const loader = new THREE.GLTFLoader();
-        loader.parse(
-          buf.slice ? buf.slice(0) : buf,
-          '',
-          (gltf) => {
-            if (gltf && gltf.scene) {
-              this._cockpitParsedCache[key] = gltf.scene;
-              attachClone(gltf.scene);
-            }
-          },
-          () => {}
-        );
-      } catch (_) {
-        // Fallback to procedural cockpit shell if GLB parse is unavailable
-      }
-    },
-
     _createCockpitScreenTexture(width = 256, height = 256) {
       if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
         return { canvas: null, ctx: null, texture: null };
@@ -199,13 +156,177 @@
       return { canvas, ctx, texture };
     },
 
+    _createStaticPanelTexture(width, height, drawFn) {
+      const obj = this._createCockpitScreenTexture(width, height);
+      if (obj.ctx) {
+        drawFn(obj.ctx, width, height);
+        if (obj.texture) obj.texture.needsUpdate = true;
+      }
+      return obj.texture;
+    },
+
+    _makeMCPTexture(profile) {
+      return this._createStaticPanelTexture(512, 96, (ctx, W, H) => {
+        ctx.fillStyle = profile.manufacturer === 'airbus' ? '#2c3d4f' : '#252a33';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(2, 2, W - 4, H - 4);
+
+        const cols = [
+          { x: 18,  lbl: 'SPD / MACH', val: '250' },
+          { x: 136, lbl: 'HDG / TRK',  val: '354' },
+          { x: 266, lbl: 'ALTITUDE',   val: '10000' },
+          { x: 400, lbl: 'V/S · FPA',  val: '+0000' }
+        ];
+        cols.forEach((c) => {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = 'bold 11px monospace';
+          ctx.fillText(c.lbl, c.x, 18);
+          ctx.fillStyle = '#090d14';
+          ctx.fillRect(c.x, 24, 96, 28);
+          ctx.strokeStyle = '#334155';
+          ctx.strokeRect(c.x, 24, 96, 28);
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = 'bold 20px monospace';
+          ctx.fillText(c.val, c.x + 8, 45);
+        });
+
+        // Glowing green autopilot pushbuttons
+        const btns = ['FD', 'A/THR', 'AP1', 'AP2', 'LOC', 'APPR'];
+        btns.forEach((b, i) => {
+          const bx = 26 + i * 78;
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(bx, 62, 56, 24);
+          ctx.fillStyle = (i <= 2) ? '#22c55e' : '#64748b';
+          ctx.fillRect(bx + 12, 65, 32, 4);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = 'bold 11px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(b, bx + 28, 82);
+        });
+        ctx.textAlign = 'left';
+      });
+    },
+
+    _makePedestalTexture(profile) {
+      return this._createStaticPanelTexture(512, 512, (ctx, W, H) => {
+        ctx.fillStyle = '#1e242d';
+        ctx.fillRect(0, 0, W, H);
+
+        // Dual MCDU / FMC Flight Computer displays at top of pedestal
+        [24, 276].forEach((mx, idx) => {
+          ctx.fillStyle = '#11161f';
+          ctx.fillRect(mx, 18, 212, 236);
+          ctx.strokeStyle = '#475569';
+          ctx.strokeRect(mx, 18, 212, 236);
+
+          // MCDU screen
+          ctx.fillStyle = '#05080f';
+          ctx.fillRect(mx + 14, 28, 184, 110);
+          ctx.fillStyle = '#22c55e';
+          ctx.font = 'bold 12px monospace';
+          ctx.fillText(idx === 0 ? 'F-PLN  RKPK -> RKSI' : 'PERF TAKEOFF  V2 142', mx + 22, 48);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText('CRZ FL280   CI 35', mx + 22, 70);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillText('RWY 36L  HDG 354°', mx + 22, 92);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillText(profile.gravelKit ? 'GRAVEL KIT: ACTIVE' : 'NAV MODE: ARMED', mx + 22, 114);
+
+          // Keypad grid
+          for (let r = 0; r < 5; r++) {
+            for (let c = 0; c < 6; c++) {
+              ctx.fillStyle = '#273140';
+              ctx.fillRect(mx + 16 + c * 30, 148 + r * 19, 22, 13);
+            }
+          }
+        });
+
+        // Throttle detent markings (center-bottom quadrant deck)
+        ctx.fillStyle = '#0f141c';
+        ctx.fillRect(150, 274, 212, 210);
+        ctx.strokeStyle = '#64748b';
+        ctx.strokeRect(150, 274, 212, 210);
+        const detents = profile.manufacturer === 'airbus'
+          ? ['TO/GA', 'FLX MCT', 'CLB', 'IDLE', 'REV']
+          : ['TOGA', 'CLB', 'CRZ', 'IDLE', 'REV'];
+        detents.forEach((d, i) => {
+          const dy = 302 + i * 38;
+          ctx.fillStyle = d.includes('REV') ? '#f59e0b' : '#e2e8f0';
+          ctx.font = 'bold 12px monospace';
+          ctx.fillText(d, 160, dy);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(225, dy - 8, 120, 4);
+        });
+
+        // Left & Right VHF Radio / Transponder panels
+        [24, 382].forEach((rx) => {
+          ctx.fillStyle = '#11161f';
+          ctx.fillRect(rx, 274, 106, 210);
+          ctx.fillStyle = '#05080f';
+          ctx.fillRect(rx + 10, 290, 86, 28);
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = 'bold 14px monospace';
+          ctx.fillText('118.200', rx + 16, 309);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '10px monospace';
+          ctx.fillText('VHF1 ACTIVE', rx + 14, 334);
+          ctx.fillText('XPDR  1200', rx + 14, 370);
+          ctx.fillText('ENG MASTER', rx + 14, 420);
+        });
+      });
+    },
+
+    _makeOverheadTexture(profile) {
+      return this._createStaticPanelTexture(512, 256, (ctx, W, H) => {
+        ctx.fillStyle = profile.manufacturer === 'airbus' ? '#2c3d4f' : '#262b33';
+        ctx.fillRect(0, 0, W, H);
+        const sections = ['ADIRS', 'FLT CTL', 'ELEC', 'FUEL PUMPS', 'HYD', 'AIR COND', 'APU', 'EXT LT'];
+        for (let i = 0; i < 8; i++) {
+          const col = i % 4;
+          const row = Math.floor(i / 4);
+          const bx = 12 + col * 124;
+          const by = 12 + row * 120;
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(bx, by, 114, 108);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = 'bold 11px monospace';
+          ctx.fillText(sections[i], bx + 8, by + 16);
+          for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 4; c++) {
+              const sx = bx + 10 + c * 25;
+              const sy = by + 28 + r * 24;
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(sx, sy, 18, 16);
+              if ((i + r + c) % 4 === 0) {
+                ctx.fillStyle = (c % 2 === 0) ? '#38bdf8' : '#22c55e';
+                ctx.fillRect(sx + 3, sy + 4, 12, 4);
+              } else if ((i + r + c) % 7 === 0) {
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(sx + 3, sy + 9, 12, 4);
+              }
+            }
+          }
+        }
+      });
+    },
+
     disposeCockpit3D() {
       if (this.cockpit3dGroup && this.scene) {
         this.scene.remove(this.cockpit3dGroup);
       }
-      if (this._cockpit3d && this._cockpit3d.screens) {
-        for (const s of Object.values(this._cockpit3d.screens)) {
-          if (s && s.texture && typeof s.texture.dispose === 'function') s.texture.dispose();
+      if (this._cockpit3d) {
+        if (this._cockpit3d.screens) {
+          for (const s of Object.values(this._cockpit3d.screens)) {
+            if (s && s.texture && typeof s.texture.dispose === 'function') s.texture.dispose();
+          }
+        }
+        if (Array.isArray(this._cockpit3d.staticTextures)) {
+          for (const t of this._cockpit3d.staticTextures) {
+            if (t && typeof t.dispose === 'function') t.dispose();
+          }
         }
       }
       this.cockpit3dGroup = null;
@@ -240,6 +361,7 @@
         gearLights: [],
         masterWarnLight: null,
         domeLight: null,
+        staticTextures: [],
         screens: {
           pfd: this._createCockpitScreenTexture(256, 256),
           nd: this._createCockpitScreenTexture(256, 256),
@@ -249,43 +371,45 @@
 
       const panelMat = new THREE.MeshStandardMaterial({
         color: profile.panelColor,
-        roughness: 0.72,
+        roughness: 0.68,
         metalness: 0.22
       });
       const darkMat = new THREE.MeshStandardMaterial({
         color: profile.trimColor,
         roughness: 0.80,
-        metalness: 0.18
+        metalness: 0.16
+      });
+      const coamingMat = new THREE.MeshStandardMaterial({
+        color: 0x161b22,
+        roughness: 0.88,
+        metalness: 0.08
       });
       const frameMat = new THREE.MeshStandardMaterial({
-        color: profile.windowStyle === 'airbus_a350_panoramic' ? 0x0f172a : 0x1e242c,
-        roughness: 0.65,
+        color: profile.windowStyle === 'airbus_a350_panoramic' ? 0x0d131f : 0x1c222b,
+        roughness: 0.62,
         metalness: 0.30
       });
       const metalMat = new THREE.MeshStandardMaterial({
-        color: 0xcbd5e1,
-        roughness: 0.25,
+        color: 0xd0d8e2,
+        roughness: 0.24,
         metalness: 0.88
       });
       const gripMat = new THREE.MeshStandardMaterial({
-        color: 0x111318,
-        roughness: 0.85,
+        color: 0x101318,
+        roughness: 0.84,
         metalness: 0.10
       });
-      const amberMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
-      const greenMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
       const whiteMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.1 });
 
-      // Soft cockpit interior light (warmer & brighter at night for authentic instrument ambience)
+      // Soft cockpit interior light (warmer amber floodlight at night)
       if (typeof THREE.PointLight === 'function') {
-        const domeLight = new THREE.PointLight(0xffeedd, 0.65, 12);
-        domeLight.position.set(0.5, 1.0, -1.6);
+        const domeLight = new THREE.PointLight(0xffeedd, 0.70, 14);
+        domeLight.position.set(0.6, 1.0, -1.6);
         root.add(domeLight);
         state.domeLight = domeLight;
       }
 
       if (profile.windowStyle === 'open_biplane') {
-        // 1903 Wright Flyer: Open-air wooden wing struts & twin bamboo flight levers
         const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.82, metalness: 0.05 });
         [-1.85, 1.85].forEach((sx) => {
           const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 8), woodMat);
@@ -315,155 +439,162 @@
         root.add(thrPivot);
         state.throttlePivots.push(thrPivot);
       } else {
+        const mcpTex = this._makeMCPTexture(profile);
+        const pedTex = this._makePedestalTexture(profile);
+        const ohTex = this._makeOverheadTexture(profile);
+        if (mcpTex) state.staticTextures.push(mcpTex);
+        if (pedTex) state.staticTextures.push(pedTex);
+        if (ohTex) state.staticTextures.push(ohTex);
+
         // =====================================================================
-        // 1. WINDSHIELD FRAME & AIRCRAFT-SPECIFIC WINDOW GEOMETRY
+        // 1. FULLY ENCLOSED AIRLINER FLIGHT DECK SHELL & ANGLED WINDSHIELD
         // =====================================================================
         const isNarrowVisor = profile.windowStyle === 'concorde_visor';
         const isPanoramic = profile.windowStyle === 'airbus_a350_panoramic';
         const isBoeingV = profile.windowStyle === 'boeing_v' || profile.windowStyle === 'boeing_classic';
-        const topY = isNarrowVisor ? 1.18 : 1.52;
-        const sideX = isNarrowVisor ? 2.15 : 2.68;
+        const topY = isNarrowVisor ? 1.15 : 1.46;
 
-        // Center windshield post (Captain sits slightly left of aircraft centerline; center post sits right of forward sightline!)
-        const centerPostX = 1.05;
+        // Center windshield mullion (Captain sits left of centerline; center post sits at x = +1.12)
         const centerPost = new THREE.Mesh(
-          new THREE.BoxGeometry(isPanoramic ? 0.11 : 0.14, topY + 1.1, 0.18),
+          new THREE.BoxGeometry(isPanoramic ? 0.13 : 0.17, topY + 1.25, 0.24),
           frameMat
         );
-        centerPost.position.set(centerPostX, (topY - 0.82) * 0.5, -3.25);
-        centerPost.rotation.x = isNarrowVisor ? -0.58 : -0.34;
+        centerPost.position.set(1.12, (topY - 0.85) * 0.5, -3.28);
+        centerPost.rotation.x = isNarrowVisor ? -0.58 : -0.36;
         root.add(centerPost);
 
-        // Left A-pillar (Captain's side window divider)
-        const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.16, topY + 1.15, 0.20), frameMat);
-        leftPillar.position.set(-1.62, (topY - 0.82) * 0.5, -2.95);
-        leftPillar.rotation.x = -0.30;
-        leftPillar.rotation.z = isBoeingV ? -0.14 : -0.08;
-        root.add(leftPillar);
+        // Left A-pillar (Captain's front/side windshield divider)
+        const leftAPillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, topY + 1.3, 0.24), frameMat);
+        leftAPillar.position.set(-1.55, (topY - 0.85) * 0.5, -2.92);
+        leftAPillar.rotation.x = -0.30;
+        leftAPillar.rotation.z = isBoeingV ? -0.15 : -0.09;
+        root.add(leftAPillar);
 
-        // Far-left side window frame
-        const farLeftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.16, topY + 1.1, 0.20), frameMat);
-        farLeftPillar.position.set(-sideX, (topY - 0.82) * 0.5, -1.75);
-        farLeftPillar.rotation.y = 0.55;
-        root.add(farLeftPillar);
+        // Right A-pillar (First Officer's front/side windshield divider)
+        const rightAPillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, topY + 1.3, 0.24), frameMat);
+        rightAPillar.position.set(3.72, (topY - 0.85) * 0.5, -2.92);
+        rightAPillar.rotation.x = -0.30;
+        rightAPillar.rotation.z = isBoeingV ? 0.15 : 0.09;
+        root.add(rightAPillar);
 
-        // Right A-pillar (First Officer's side)
-        const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.16, topY + 1.15, 0.20), frameMat);
-        rightPillar.position.set(3.45, (topY - 0.82) * 0.5, -2.85);
-        rightPillar.rotation.x = -0.30;
-        rightPillar.rotation.z = isBoeingV ? 0.14 : 0.08;
-        root.add(rightPillar);
+        // Left & Right B-pillars (aft edge of side windows) + enclosed cockpit aft cabin walls
+        const leftBPillar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.2, 0.45), frameMat);
+        leftBPillar.position.set(-2.22, 0.15, -0.45);
+        root.add(leftBPillar);
 
-        // Upper windshield header & overhead switch panel
-        const topHeader = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.22, 0.55), frameMat);
-        topHeader.position.set(0.85, topY, -2.85);
+        const rightBPillar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.2, 0.45), frameMat);
+        rightBPillar.position.set(4.35, 0.15, -0.45);
+        root.add(rightBPillar);
+
+        // Lower side cockpit walls (below side windows, extending full length so looking left/right is 100% enclosed)
+        const leftLowerWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.85, 4.6), darkMat);
+        leftLowerWall.position.set(-2.15, -1.58, -1.25);
+        root.add(leftLowerWall);
+
+        const rightLowerWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.85, 4.6), darkMat);
+        rightLowerWall.position.set(4.30, -1.58, -1.25);
+        root.add(rightLowerWall);
+
+        // Upper side window headers (left & right eaves)
+        const leftEave = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.45, 4.6), frameMat);
+        leftEave.position.set(-2.05, topY + 0.12, -1.25);
+        root.add(leftEave);
+
+        const rightEave = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.45, 4.6), frameMat);
+        rightEave.position.set(4.20, topY + 0.12, -1.25);
+        root.add(rightEave);
+
+        // Upper windshield brow header & textured Overhead Switch Panel
+        const topHeader = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.28, 0.65), frameMat);
+        topHeader.position.set(1.08, topY + 0.04, -2.85);
         root.add(topHeader);
 
-        const overheadPanel = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.18, 1.8), darkMat);
-        overheadPanel.position.set(0.95, topY + 0.18, -1.95);
-        overheadPanel.rotation.x = 0.22;
+        const ceilingDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.20, 4.6), darkMat);
+        ceilingDeck.position.set(1.08, topY + 0.34, -1.0);
+        root.add(ceilingDeck);
+
+        const overheadMat = ohTex
+          ? new THREE.MeshBasicMaterial({ map: ohTex })
+          : darkMat;
+        const overheadPanel = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.75), overheadMat);
+        overheadPanel.position.set(1.10, topY + 0.08, -1.92);
+        overheadPanel.rotation.x = Math.PI / 2 + 0.24;
         root.add(overheadPanel);
 
-        // Overhead indicator LEDs (subtle backlit switches)
-        for (let r = 0; r < 2; r++) {
-          for (let c = 0; c < 6; c++) {
-            const led = new THREE.Mesh(
-              new THREE.BoxGeometry(0.08, 0.03, 0.06),
-              (c + r) % 3 === 0 ? amberMat : greenMat
-            );
-            led.position.set(-0.2 + c * 0.42, topY + 0.06 - r * 0.08, -2.25 + r * 0.35);
-            root.add(led);
-          }
-        }
+        // Floor deck & lower nose bulkhead (prevents seeing runway through dashboard gaps)
+        const floorDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.16, 4.8), darkMat);
+        floorDeck.position.set(1.08, -2.42, -1.4);
+        root.add(floorDeck);
+
+        const lowerNoseBulkhead = new THREE.Mesh(new THREE.BoxGeometry(6.6, 1.65, 0.26), darkMat);
+        lowerNoseBulkhead.position.set(1.08, -1.70, -3.38);
+        root.add(lowerNoseBulkhead);
 
         // Classic Boeing 737-200 / MD-80 Signature Upper Eyebrow Windows (아이브로우 창문)
         if (profile.hasEyebrowWindows) {
-          const browFrameMat = new THREE.MeshBasicMaterial({
+          const browGlassMat = new THREE.MeshBasicMaterial({
             color: 0x38bdf8,
             transparent: true,
-            opacity: 0.22
+            opacity: 0.24
           });
-          [-0.55, 2.45].forEach((bx, idx) => {
-            const browGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.28), browFrameMat);
-            browGlass.position.set(bx, topY + 0.18, -2.72);
-            browGlass.rotation.x = 0.42;
-            browGlass.rotation.z = idx === 0 ? 0.10 : -0.10;
-            root.add(browGlass);
+          [-0.35, 2.55].forEach((bx, idx) => {
+            const brow = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.26), browGlassMat);
+            brow.position.set(bx, topY + 0.16, -2.68);
+            brow.rotation.x = 0.42;
+            brow.rotation.z = idx === 0 ? 0.10 : -0.10;
+            root.add(brow);
           });
         }
 
-        // Concorde Supersonic V-Visor upper nose framing
-        if (isNarrowVisor) {
-          const visorNose = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.18, 1.4), frameMat);
-          visorNose.position.set(centerPostX, -0.76, -3.9);
-          root.add(visorNose);
-        }
-
         // =====================================================================
-        // 2. GLARESHIELD, MCP AUTOPILOT BAR & MAIN INSTRUMENT DASHBOARD
+        // 2. CONTOURED GLARESHIELD, TEXTURED MCP/FCU AUTOPILOT BAR & DASHBOARD
         // =====================================================================
-        const glareshield = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.16, 1.25), darkMat);
-        glareshield.position.set(0.85, -0.84, -3.05);
+        const glareshield = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.18, 1.25), coamingMat);
+        glareshield.position.set(1.08, -0.80, -3.05);
         root.add(glareshield);
 
-        // MCP / FCU Autopilot bar on top of glareshield
-        const mcpBox = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.22, 0.28), panelMat);
-        mcpBox.position.set(1.05, -0.72, -2.85);
-        root.add(mcpBox);
+        // Overhanging padded brow lip
+        const browLip = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.10, 0.42), coamingMat);
+        browLip.position.set(1.08, -0.82, -2.55);
+        root.add(browLip);
+
+        // Textured MCP / FCU Autopilot Panel with glowing amber LEDs & green AP buttons
+        const mcpFaceMat = mcpTex ? new THREE.MeshBasicMaterial({ map: mcpTex }) : panelMat;
+        const mcpBody = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.34, 0.30), darkMat);
+        mcpBody.position.set(1.12, -0.68, -2.92);
+        root.add(mcpBody);
+        const mcpFace = new THREE.Mesh(new THREE.PlaneGeometry(2.50, 0.32), mcpFaceMat);
+        mcpFace.position.set(1.12, -0.68, -2.76);
+        root.add(mcpFace);
 
         // MCP rotary knobs (SPD, HDG, ALT, V/S)
-        [0.25, 0.78, 1.32, 1.85].forEach((kx) => {
-          const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.10, 12), metalMat);
+        [0.24, 0.84, 1.44, 2.02].forEach((kx) => {
+          const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.10, 12), metalMat);
           knob.rotation.x = Math.PI / 2;
-          knob.position.set(kx, -0.72, -2.69);
+          knob.position.set(kx, -0.74, -2.72);
           root.add(knob);
         });
 
         // Master Warning light (flashes red during stall/emergency)
-        const masterWarnMat = new THREE.MeshBasicMaterial({ color: 0x331111 });
+        const masterWarnMat = new THREE.MeshBasicMaterial({ color: 0x3b1212 });
         const masterWarn = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.05), masterWarnMat);
-        masterWarn.position.set(-0.45, -0.74, -2.68);
+        masterWarn.position.set(-0.42, -0.70, -2.74);
         root.add(masterWarn);
         state.masterWarnLight = masterWarn;
 
-        // Enclosed pressurized cockpit shell (side walls, curved upper brow, cockpit floor & ceiling)
-        // so the 1st-person view feels firmly seated inside an enclosed flight deck, never a glass tower.
-        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 3.6), darkMat);
-        leftWall.position.set(-2.35, -0.35, -1.55);
-        root.add(leftWall);
-
-        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 3.6), darkMat);
-        rightWall.position.set(4.10, -0.35, -1.55);
-        root.add(rightWall);
-
-        const ceilingDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.20, 3.4), darkMat);
-        ceilingDeck.position.set(0.90, topY + 0.32, -1.55);
-        root.add(ceilingDeck);
-
-        const floorDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.16, 3.8), darkMat);
-        floorDeck.position.set(0.90, -2.42, -2.05);
-        root.add(floorDeck);
-
-        const lowerNoseBulkhead = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.45, 0.24), darkMat);
-        lowerNoseBulkhead.position.set(0.85, -1.78, -3.42);
-        root.add(lowerNoseBulkhead);
-
-        // Mount real CAD FlightDeck GLB (Airbus A320 or Boeing 737) right inside the enclosed shell
-        this._mountCockpitCADModel(root, type);
-
         // Main sloped instrument panel backing
-        const mainDash = new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.25, 0.35), panelMat);
-        mainDash.position.set(0.85, -1.48, -3.08);
+        const mainDash = new THREE.Mesh(new THREE.BoxGeometry(6.3, 1.28, 0.34), panelMat);
+        mainDash.position.set(1.08, -1.48, -3.08);
         mainDash.rotation.x = -0.16;
         root.add(mainDash);
 
-        // Side console ledges (left & right window sills)
-        const leftSill = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.75, 2.6), darkMat);
-        leftSill.position.set(-1.95, -1.25, -2.05);
-        root.add(leftSill);
+        // Captain's left armrest & side console
+        const leftConsole = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 2.8), darkMat);
+        leftConsole.position.set(-1.82, -1.42, -1.85);
+        root.add(leftConsole);
 
         // =====================================================================
-        // 3. LIVE GLASS INSTRUMENT SCREENS (PFD, ND, EICAS / ECAM)
+        // 3. LIVE GLASS DISPLAYS (CAPTAIN PFD/ND + CENTER EICAS + FO ND/PFD)
         // =====================================================================
         const addScreen = (screenObj, x, y, z, w, h) => {
           const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.06), gripMat);
@@ -481,37 +612,38 @@
           root.add(plane);
         };
 
-        // Captain PFD (directly in front of left seat)
-        addScreen(state.screens.pfd, -0.45, -1.32, -2.88, 0.88, 0.82);
-        // Captain ND (Navigation Display right next to PFD)
-        addScreen(state.screens.nd, 0.52, -1.32, -2.88, 0.88, 0.82);
-        // Center EICAS / ECAM (Engine & Systems Display)
-        addScreen(state.screens.eicas, 1.52, -1.32, -2.88, 0.86, 0.82);
+        // Captain PFD & ND
+        addScreen(state.screens.pfd, -0.58, -1.34, -2.86, 0.86, 0.80);
+        addScreen(state.screens.nd,   0.36, -1.34, -2.86, 0.86, 0.80);
+        // Center EICAS / ECAM
+        addScreen(state.screens.eicas, 1.32, -1.34, -2.86, 0.84, 0.80);
+        // First Officer ND & PFD (reuses live textures for authentic full-width airliner cockpit!)
+        addScreen(state.screens.nd,   2.58, -1.34, -2.86, 0.84, 0.80);
+        addScreen(state.screens.pfd,  3.50, -1.34, -2.86, 0.84, 0.80);
 
-        // Landing Gear Handle + 3-Green Indicator on main dash right of EICAS
-        const gearHousing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.56, 0.12), darkMat);
-        gearHousing.position.set(2.18, -1.24, -2.86);
+        // Landing Gear Handle + 3-Green Indicator between EICAS and FO ND
+        const gearHousing = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.56, 0.10), darkMat);
+        gearHousing.position.set(1.94, -1.26, -2.86);
         gearHousing.rotation.x = -0.16;
         root.add(gearHousing);
 
         const gearPivot = new THREE.Group();
-        gearPivot.position.set(2.18, -1.30, -2.79);
-        const gearShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.28, 8), metalMat);
+        gearPivot.position.set(1.94, -1.32, -2.79);
+        const gearShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.26, 8), metalMat);
         gearShaft.rotation.x = Math.PI / 2;
-        gearShaft.position.set(0, 0, 0.14);
+        gearShaft.position.set(0, 0, 0.13);
         gearPivot.add(gearShaft);
-        const gearWheelKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 14), whiteMat);
+        const gearWheelKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.06, 14), whiteMat);
         gearWheelKnob.rotation.z = Math.PI / 2;
-        gearWheelKnob.position.set(0, 0, 0.28);
+        gearWheelKnob.position.set(0, 0, 0.26);
         gearPivot.add(gearWheelKnob);
         root.add(gearPivot);
         state.gearLeverPivot = gearPivot;
 
-        // 3-Green landing gear status LEDs above handle
-        [-0.08, 0, 0.08].forEach((gx) => {
+        [-0.075, 0, 0.075].forEach((gx) => {
           const glMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-          const gl = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.04), glMat);
-          gl.position.set(2.18 + gx, -1.04, -2.82);
+          const gl = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.052, 0.04), glMat);
+          gl.position.set(1.94 + gx, -1.06, -2.82);
           root.add(gl);
           state.gearLights.push(gl);
         });
@@ -520,20 +652,18 @@
         // 4. FLIGHT CONTROLS: AIRBUS SIDESTICK vs BOEING / CONCORDE YOKE
         // =====================================================================
         if (profile.controlType === 'sidestick') {
-          // AIRBUS SIDESTICK (Left Armrest Console) + Folding Captain Tray Table
           const stickBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.18, 14), gripMat);
-          stickBase.position.set(-1.58, -1.28, -2.18);
+          stickBase.position.set(-1.58, -1.16, -2.14);
           root.add(stickBase);
 
           const stickPivot = new THREE.Group();
-          stickPivot.position.set(-1.58, -1.22, -2.18);
-          const gripShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.065, 0.44, 12), gripMat);
+          stickPivot.position.set(-1.58, -1.10, -2.14);
+          const gripShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.064, 0.44, 12), gripMat);
           gripShaft.position.set(0, 0.22, 0);
           stickPivot.add(gripShaft);
           const gripHead = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.14), gripMat);
           gripHead.position.set(0, 0.44, -0.02);
           stickPivot.add(gripHead);
-          // Signature red AP disconnect thumb button
           const apBtn = new THREE.Mesh(
             new THREE.SphereGeometry(0.026, 8, 8),
             new THREE.MeshBasicMaterial({ color: 0xef4444 })
@@ -543,9 +673,9 @@
           root.add(stickPivot);
           state.sidestickPivot = stickPivot;
 
-          // Airbus Folding Tray Table in front of captain
-          const tray = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.58), panelMat);
-          tray.position.set(-0.22, -1.78, -2.35);
+          // Airbus Captain Folding Tray Table
+          const tray = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.56), panelMat);
+          tray.position.set(-0.22, -1.82, -2.35);
           root.add(tray);
         } else {
           // BOEING / DOUGLAS / CONCORDE CENTER CONTROL YOKE
@@ -559,7 +689,6 @@
           const wheelPivot = new THREE.Group();
           wheelPivot.position.set(0, 1.02, 0.06);
 
-          // Center hub & Boeing clipboard plate
           const hub = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.14), gripMat);
           wheelPivot.add(hub);
           const clipPlate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, 0.03), panelMat);
@@ -567,7 +696,6 @@
           wheelPivot.add(clipPlate);
 
           if (profile.controlType === 'concorde_yoke') {
-            // Concorde M-shaped Ram's-Horn Yoke
             [-1, 1].forEach((side) => {
               const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.42, 10), gripMat);
               arm.position.set(side * 0.28, -0.02, 0);
@@ -579,7 +707,6 @@
               wheelPivot.add(horn);
             });
           } else {
-            // Classic Boeing / Douglas Dual-Horn W-Yoke
             const crossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.92, 12), gripMat);
             crossBar.rotation.z = Math.PI / 2;
             crossBar.position.set(0, -0.06, 0);
@@ -589,7 +716,6 @@
               horn.position.set(hx, 0.18, 0.02);
               horn.rotation.z = hx < 0 ? 0.12 : -0.12;
               wheelPivot.add(horn);
-              // Red AP disconnect / trim rocker switch on left/right horn top
               const tip = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), gripMat);
               tip.position.set(hx * 1.06, 0.44, 0.02);
               wheelPivot.add(tip);
@@ -603,26 +729,36 @@
         }
 
         // =====================================================================
-        // 5. CENTER PEDESTAL & MOVING THROTTLE / FLAP / SPOILER QUADRANT
+        // 5. TEXTURED CENTER PEDESTAL (MCDU / RADIOS) & MOVING THROTTLE QUADRANT
         // =====================================================================
-        const pedestal = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.85, 1.75), darkMat);
-        pedestal.position.set(1.18, -2.02, -2.28);
+        const pedestal = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.85, 1.85), darkMat);
+        pedestal.position.set(1.18, -2.04, -2.22);
         root.add(pedestal);
 
-        // Boeing signature black/white striped Stabilizer Trim Wheels on pedestal sides
+        if (pedTex) {
+          const pedTop = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.52, 1.78),
+            new THREE.MeshBasicMaterial({ map: pedTex })
+          );
+          pedTop.rotation.x = -Math.PI / 2;
+          pedTop.position.set(1.18, -1.605, -2.22);
+          root.add(pedTop);
+        }
+
+        // Boeing signature black/white striped Stabilizer Trim Wheels
         if (profile.manufacturer === 'boeing') {
-          [-0.78, 0.78].forEach((tx) => {
+          [-0.82, 0.82].forEach((tx) => {
             const trimWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 20), gripMat);
             trimWheel.rotation.z = Math.PI / 2;
-            trimWheel.position.set(1.18 + tx, -1.78, -2.25);
+            trimWheel.position.set(1.18 + tx, -1.80, -2.25);
             root.add(trimWheel);
             const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.68, 0.08), whiteMat);
-            stripe.position.set(1.18 + tx, -1.78, -2.25);
+            stripe.position.set(1.18 + tx, -1.80, -2.25);
             root.add(stripe);
           });
         }
 
-        // Throttle Levers (2, 3, or 4 engines depending on aircraft!)
+        // Throttle Levers (2, 3, or 4 engines)
         const numEngines = profile.numEngines || 2;
         const leverSpacing = numEngines >= 4 ? 0.17 : (numEngines === 3 ? 0.22 : 0.28);
         const startX = 1.18 - ((numEngines - 1) * leverSpacing) / 2;
@@ -630,31 +766,28 @@
         for (let e = 0; e < numEngines; e++) {
           const lx = startX + e * leverSpacing;
           const tPivot = new THREE.Group();
-          tPivot.position.set(lx, -1.62, -2.35);
+          tPivot.position.set(lx, -1.60, -2.25);
 
-          const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.48, 8), metalMat);
-          stalk.position.set(0, 0.24, 0);
+          const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.46, 8), metalMat);
+          stalk.position.set(0, 0.23, 0);
           tPivot.add(stalk);
 
           if (profile.manufacturer === 'airbus') {
-            // Airbus flat rectangular detent lever handle
             const handle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.12), gripMat);
-            handle.position.set(0, 0.48, 0);
+            handle.position.set(0, 0.46, 0);
             tPivot.add(handle);
             const cap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.10), metalMat);
-            cap.position.set(0, 0.52, 0);
+            cap.position.set(0, 0.50, 0);
             tPivot.add(cap);
           } else {
-            // Boeing / Douglas cylindrical round thrust knob
             const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.15, 12), gripMat);
             knob.rotation.z = Math.PI / 2;
-            knob.position.set(0, 0.48, 0);
+            knob.position.set(0, 0.46, 0);
             tPivot.add(knob);
           }
 
-          // Reverse thrust piggyback lever (flips up when reverseThrustActive!)
           const revPivot = new THREE.Group();
-          revPivot.position.set(0, 0.34, -0.05);
+          revPivot.position.set(0, 0.32, -0.05);
           const revHandle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.035), metalMat);
           revHandle.position.set(0, 0.06, -0.02);
           revPivot.add(revHandle);
@@ -665,26 +798,26 @@
           state.reverserPivots.push(revPivot);
         }
 
-        // Speedbrake / Spoiler Lever (Left side of throttle quadrant)
+        // Speedbrake / Spoiler Lever
         const spPivot = new THREE.Group();
-        spPivot.position.set(0.62, -1.62, -2.30);
-        const spStalk = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.36, 8), metalMat);
-        spStalk.position.set(0, 0.18, 0);
+        spPivot.position.set(0.60, -1.60, -2.20);
+        const spStalk = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.34, 8), metalMat);
+        spStalk.position.set(0, 0.17, 0);
         spPivot.add(spStalk);
         const spKnob = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.09), whiteMat);
-        spKnob.position.set(0, 0.36, 0);
+        spKnob.position.set(0, 0.34, 0);
         spPivot.add(spKnob);
         root.add(spPivot);
         state.spoilerLeverPivot = spPivot;
 
-        // Flap Lever (Right side of throttle quadrant)
+        // Flap Lever
         const flPivot = new THREE.Group();
-        flPivot.position.set(1.74, -1.62, -2.30);
-        const flStalk = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.36, 8), metalMat);
-        flStalk.position.set(0, 0.18, 0);
+        flPivot.position.set(1.76, -1.60, -2.20);
+        const flStalk = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.34, 8), metalMat);
+        flStalk.position.set(0, 0.17, 0);
         flPivot.add(flStalk);
         const flKnob = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.10), whiteMat);
-        flKnob.position.set(0, 0.36, 0);
+        flKnob.position.set(0, 0.34, 0);
         flPivot.add(flKnob);
         root.add(flPivot);
         state.flapLeverPivot = flPivot;
@@ -709,7 +842,6 @@
       const state = this._cockpit3d;
       if (!group || !state) return;
 
-      // Sync cockpit position & orientation to aircraft captain eye reference point
       const eyeLocal = this.getCockpitCameraOffset(this.currentPlaneType, '1st');
       const planePos = this.planeGroup.position;
       const planeQuat = this.planeGroup.quaternion;
@@ -717,7 +849,6 @@
       group.quaternion.copy(planeQuat);
       group.visible = true;
 
-      // Read live pilot control deflections (keyboard / touch / HOTAS / gyro)
       let pitchCmd = (this.stickNormPitch || 0) + (this.gyroNormPitch || 0);
       let rollCmd = (this.stickNormRoll || 0) + (this.gyroNormRoll || 0);
       if (this.keys) {
@@ -737,13 +868,10 @@
       state._smoothPitch = (state._smoothPitch || 0) + (pitchCmd - (state._smoothPitch || 0)) * lerpFactor;
       state._smoothRoll = (state._smoothRoll || 0) + (rollCmd - (state._smoothRoll || 0)) * lerpFactor;
 
-      // 1. Animate Yoke OR Sidestick
       if (state.yokeColumnPivot) {
-        // Pull back (+pitchCmd) tilts column toward pilot (+rotation.x)
         state.yokeColumnPivot.rotation.x = state._smoothPitch * 0.24;
       }
       if (state.yokeWheelPivot) {
-        // Right roll (+rollCmd) turns yoke clockwise (-rotation.z)
         state.yokeWheelPivot.rotation.z = -state._smoothRoll * 1.05;
       }
       if (state.sidestickPivot) {
@@ -751,34 +879,25 @@
         state.sidestickPivot.rotation.z = -state._smoothRoll * 0.32;
       }
 
-      // 2. Animate Throttle Levers & Reverse Thrust Piggyback Levers
       const thr = Math.max(0, Math.min(1, Number(this.throttle) || 0));
-      // Idle = tilted back (+0.38 rad), Full TOGA = pushed forward (-0.52 rad)
       const targetThrRot = 0.38 - thr * 0.90;
       const revRot = this.reverseThrustActive ? 0.65 : 0.0;
       for (let i = 0; i < state.throttlePivots.length; i++) {
-        const tp = state.throttlePivots[i];
-        tp.rotation.x += (targetThrRot - tp.rotation.x) * lerpFactor;
+        state.throttlePivots[i].rotation.x += (targetThrRot - state.throttlePivots[i].rotation.x) * lerpFactor;
       }
       for (let i = 0; i < state.reverserPivots.length; i++) {
-        const rp = state.reverserPivots[i];
-        rp.rotation.x += (revRot - rp.rotation.x) * lerpFactor;
+        state.reverserPivots[i].rotation.x += (revRot - state.reverserPivots[i].rotation.x) * lerpFactor;
       }
 
-      // 3. Animate Spoiler / Speedbrake Lever
       if (state.spoilerLeverPivot) {
         const spTarget = this.spoilerExtended ? 0.58 : -0.22;
         state.spoilerLeverPivot.rotation.x += (spTarget - state.spoilerLeverPivot.rotation.x) * lerpFactor;
       }
-
-      // 4. Animate Flap Lever (detents 0..3)
       if (state.flapLeverPivot) {
         const flapIdx = Math.max(0, Math.min(3, Number(this.flapIndex) || 0));
         const flTarget = -0.30 + (flapIdx / 3) * 0.85;
         state.flapLeverPivot.rotation.x += (flTarget - state.flapLeverPivot.rotation.x) * lerpFactor;
       }
-
-      // 5. Animate Landing Gear Lever & 3-Green / Red-Transit LEDs
       if (state.gearLeverPivot) {
         const isGearDown = (this.gearPhase === 'DOWN' || this.gearPhase === 'EXTENDING');
         const gTarget = isGearDown ? -0.35 : 0.42;
@@ -793,19 +912,17 @@
         }
       }
 
-      // 6. Master Warning flash & Night/Day dome light
       if (state.masterWarnLight) {
         const alertActive = Boolean(this.isStalling || this.currentEmergency || this.gpwsState);
         const blink = alertActive && (Math.floor(Date.now() / 220) % 2 === 0);
-        state.masterWarnLight.material.color.setHex(blink ? 0xef4444 : 0x331111);
+        state.masterWarnLight.material.color.setHex(blink ? 0xef4444 : 0x3b1212);
       }
       if (state.domeLight) {
         const isNight = (this.timeOfDay === 'night');
         state.domeLight.color.setHex(isNight ? 0xffb347 : 0xeef6ff);
-        state.domeLight.intensity = isNight ? 0.95 : 0.55;
+        state.domeLight.intensity = isNight ? 1.0 : 0.60;
       }
 
-      // 7. Throttled Live Glass Display Redraw (every 3 frames = 20 Hz, zero GC)
       state.frameCount = (state.frameCount + 1) % 3;
       if (state.frameCount === 0) {
         this._drawCockpitScreens(state, currentKmh || 0);
@@ -824,7 +941,7 @@
       const n1Pct = Math.max(0, Math.min(105, Number(this.n1) || 0));
       const knots = Math.round((currentKmh || 0) / 1.852);
 
-      // ---- 1) PFD (Primary Flight Display) ----
+      // ---- 1) PFD ----
       const pfd = state.screens.pfd;
       if (pfd && pfd.ctx) {
         const ctx = pfd.ctx;
@@ -832,7 +949,6 @@
         ctx.fillStyle = '#070b14';
         ctx.fillRect(0, 0, W, H);
 
-        // Artificial Horizon (clipped center box)
         ctx.save();
         ctx.beginPath();
         ctx.rect(42, 34, 172, 184);
@@ -851,7 +967,6 @@
         ctx.lineTo(140, pitchPx);
         ctx.stroke();
 
-        // Pitch ladder bars
         ctx.lineWidth = 1.5;
         for (let deg = -20; deg <= 20; deg += 10) {
           if (deg === 0) continue;
@@ -863,7 +978,6 @@
         }
         ctx.restore();
 
-        // Fixed aircraft boresight chevron
         ctx.strokeStyle = '#fbbf24';
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -871,7 +985,6 @@
         ctx.moveTo(CX + 28, CY); ctx.lineTo(CX + 10, CY); ctx.lineTo(CX + 10, CY + 6);
         ctx.stroke();
 
-        // Airspeed tape (left)
         ctx.fillStyle = 'rgba(15,23,42,0.88)';
         ctx.fillRect(4, 34, 38, 184);
         ctx.strokeStyle = '#38bdf8';
@@ -884,7 +997,6 @@
         ctx.font = '10px monospace';
         ctx.fillText('KT', 23, 48);
 
-        // Altitude tape (right)
         ctx.fillStyle = 'rgba(15,23,42,0.88)';
         ctx.fillRect(214, 34, 38, 184);
         ctx.strokeStyle = '#38bdf8';
@@ -896,17 +1008,15 @@
         ctx.font = '10px monospace';
         ctx.fillText('ALT', 233, 48);
 
-        // Top FMA annunciator bar
         ctx.fillStyle = '#22c55e';
         ctx.font = 'bold 11px monospace';
         ctx.fillText(this.isStalling ? 'STALL' : (this.reverseThrustActive ? 'REV' : 'THR CLB'), CX, 20);
-        // Bottom heading readout
         ctx.fillStyle = '#e2e8f0';
         ctx.fillText(`HDG ${String(hdgDeg).padStart(3, '0')}°  VS ${vsMs >= 0 ? '+' : ''}${vsMs.toFixed(0)}`, CX, 242);
         if (pfd.texture) pfd.texture.needsUpdate = true;
       }
 
-      // ---- 2) ND (Navigation Display) ----
+      // ---- 2) ND ----
       const nd = state.screens.nd;
       if (nd && nd.ctx) {
         const ctx = nd.ctx;
@@ -914,7 +1024,6 @@
         ctx.fillStyle = '#060a12';
         ctx.fillRect(0, 0, W, H);
 
-        // Compass rose arc
         ctx.save();
         ctx.translate(CX, CY);
         ctx.strokeStyle = '#94a3b8';
@@ -934,7 +1043,6 @@
         }
         ctx.restore();
 
-        // Magenta active route vector & aircraft triangle
         ctx.strokeStyle = '#e879f9';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -963,7 +1071,7 @@
         if (nd.texture) nd.texture.needsUpdate = true;
       }
 
-      // ---- 3) EICAS / ECAM (Engine & Systems Display) ----
+      // ---- 3) EICAS / ECAM ----
       const eicas = state.screens.eicas;
       if (eicas && eicas.ctx) {
         const ctx = eicas.ctx;
@@ -976,7 +1084,6 @@
         ctx.textAlign = 'center';
         ctx.fillText(state.profile.accentLabel, W / 2, 20);
 
-        // N1 Engine Arcs (1..4 engines)
         const numEng = state.profile.numEngines || 2;
         const spacing = numEng >= 4 ? 56 : (numEng === 3 ? 72 : 96);
         const startX = W / 2 - ((numEng - 1) * spacing) / 2;
@@ -1003,7 +1110,6 @@
           ctx.fillText(`N1#${e + 1}`, ex, ey + r + 14);
         }
 
-        // Gear, Flaps, Spoilers, Reverse Status
         ctx.textAlign = 'left';
         ctx.font = 'bold 13px monospace';
         ctx.fillStyle = this.gearPhase === 'DOWN' ? '#22c55e' : (this.gearPhase === 'UP' ? '#64748b' : '#ef4444');
