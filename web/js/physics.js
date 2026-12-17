@@ -1528,6 +1528,11 @@
         this.camera.position.y += (Math.random() - 0.5) * skimJitter;
       }
     }
+
+    // 1인칭 조종석 3D 인테리어(요크/사이드스틱, 스로틀, 창틀, 실시간 계기판 화면) 동기화
+    if (typeof this.updateCockpit3D === 'function') {
+      this.updateCockpit3D(currentKmh, safeDt);
+    }
   },
 
   // ----------------------------------------------------------------
