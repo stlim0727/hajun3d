@@ -21,6 +21,8 @@ const modelKeys = {
   ancestor: 'ancestor.glb',
   airplane: 'airplane.glb',
   // Scenery & Environments
+  cockpit_airbus: 'cockpit_airbus.glb',
+  cockpit_boeing: 'cockpit_boeing.glb',
   airport: 'airport.glb',
   incheon_airport: 'incheon_airport.glb',
   terrain: 'terrain.glb',

@@ -131,6 +131,56 @@
       return getCockpitProfile(planeType || this.currentPlaneType);
     },
 
+    getCockpitGLBKey(planeType) {
+      const profile = getCockpitProfile(planeType || this.currentPlaneType);
+      if (profile.windowStyle === 'open_biplane') return null;
+      return profile.manufacturer === 'airbus' ? 'cockpit_airbus' : 'cockpit_boeing';
+    },
+
+    _mountCockpitCADModel(root, type) {
+      const key = this.getCockpitGLBKey(type);
+      if (!key || typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') return;
+      if (typeof this.unpackGLBBundle === 'function') this.unpackGLBBundle();
+      const buf = this.glbBuffers && this.glbBuffers[key];
+      if (!buf) return;
+
+      this._cockpitParsedCache = this._cockpitParsedCache || {};
+      const attachClone = (scene) => {
+        if (!scene || !this.cockpit3dGroup || this.cockpit3dGroup !== root) return;
+        const clone = scene.clone(true);
+        clone.name = `CAD_${key}`;
+        clone.traverse((c) => {
+          if (c.isMesh) {
+            c.castShadow = false;
+            c.receiveShadow = false;
+          }
+        });
+        root.add(clone);
+      };
+
+      if (this._cockpitParsedCache[key]) {
+        attachClone(this._cockpitParsedCache[key]);
+        return;
+      }
+
+      try {
+        const loader = new THREE.GLTFLoader();
+        loader.parse(
+          buf.slice ? buf.slice(0) : buf,
+          '',
+          (gltf) => {
+            if (gltf && gltf.scene) {
+              this._cockpitParsedCache[key] = gltf.scene;
+              attachClone(gltf.scene);
+            }
+          },
+          () => {}
+        );
+      } catch (_) {
+        // Fallback to procedural cockpit shell if GLB parse is unavailable
+      }
+    },
+
     _createCockpitScreenTexture(width = 256, height = 256) {
       if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
         return { canvas: null, ctx: null, texture: null };
@@ -375,6 +425,31 @@
         masterWarn.position.set(-0.45, -0.74, -2.68);
         root.add(masterWarn);
         state.masterWarnLight = masterWarn;
+
+        // Enclosed pressurized cockpit shell (side walls, curved upper brow, cockpit floor & ceiling)
+        // so the 1st-person view feels firmly seated inside an enclosed flight deck, never a glass tower.
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 3.6), darkMat);
+        leftWall.position.set(-2.35, -0.35, -1.55);
+        root.add(leftWall);
+
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 3.6), darkMat);
+        rightWall.position.set(4.10, -0.35, -1.55);
+        root.add(rightWall);
+
+        const ceilingDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.20, 3.4), darkMat);
+        ceilingDeck.position.set(0.90, topY + 0.32, -1.55);
+        root.add(ceilingDeck);
+
+        const floorDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.16, 3.8), darkMat);
+        floorDeck.position.set(0.90, -2.42, -2.05);
+        root.add(floorDeck);
+
+        const lowerNoseBulkhead = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.45, 0.24), darkMat);
+        lowerNoseBulkhead.position.set(0.85, -1.78, -3.42);
+        root.add(lowerNoseBulkhead);
+
+        // Mount real CAD FlightDeck GLB (Airbus A320 or Boeing 737) right inside the enclosed shell
+        this._mountCockpitCADModel(root, type);
 
         // Main sloped instrument panel backing
         const mainDash = new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.25, 0.35), panelMat);

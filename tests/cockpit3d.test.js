@@ -182,4 +182,17 @@ test('3D cockpit hides outside 1st-person mode and animates levers & live canvas
   assert.equal(game.cockpit3dGroup.visible, false);
 
   assert.ok(indexHtml.includes('js/cockpit_3d.js'), 'web/index.html must load cockpit_3d.js');
+  assert.equal(game.getCockpitGLBKey('a320'), 'cockpit_airbus');
+  assert.equal(game.getCockpitGLBKey('a350'), 'cockpit_airbus');
+  assert.equal(game.getCockpitGLBKey('b737_max8'), 'cockpit_boeing');
+  assert.equal(game.getCockpitGLBKey('b737_200'), 'cockpit_boeing');
+  assert.equal(game.getCockpitGLBKey('b747'), 'cockpit_boeing');
+  assert.equal(game.getCockpitGLBKey('ancestor'), null);
+
+  for (const filename of ['cockpit_airbus.glb', 'cockpit_boeing.glb']) {
+    const buf = fs.readFileSync(path.resolve(__dirname, '../web/models', filename));
+    assert.equal(buf.subarray(0, 4).toString('ascii'), 'glTF', `${filename} must have glTF magic header`);
+    assert.equal(buf.readUInt32LE(4), 2, `${filename} must be glTF version 2`);
+    assert.ok(buf.length > 50 * 1024, `${filename} must be a real CAD cockpit mesh (>50KB)`);
+  }
 });
