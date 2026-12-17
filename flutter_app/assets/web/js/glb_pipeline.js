@@ -114,6 +114,7 @@
           wingParams:   [2.6, 10.5, 16.8, 2.75],
           wingProfile:  [0.33, 0.40, -3.3, -1.2],
           hasBuiltInGear: false,
+          hasMaxSplitWinglets: true,
           gearDefs: {
             // Normalized B737 MAX 8 engine bottom sits at y = -5.00; place gear pivots under belly/wing
             // so all tires reach y = -6.05 (~1.05 m ground clearance under nacelles).
@@ -432,6 +433,10 @@
       if (def && def.hasGravelKit) {
         this.attachGravelKit();
       }
+      // 4-C. 보잉 737 MAX 8 시그니처 하향 스플릿 시미터(AT) 윙렛 장착
+      if (def && def.hasMaxSplitWinglets) {
+        this.attachB737MaxWinglets();
+      }
 
       // 5. 키프레임 애니메이션 믹서 연결 (DC-10 등)
       if (this.animations && this.animations.length > 0 && typeof THREE.AnimationMixer !== 'undefined') {
@@ -542,6 +547,99 @@
       airframeKit.add(bellyShield);
 
       this.scene.add(airframeKit);
+    }
+
+    // 보잉 737 MAX 8 시그니처 AT(Advanced Technology) 스플릿 시미터 하향 윙렛
+    // (원본 GLB 윙팁 좌표계 x=±1658, y=32, z=535..670 에 매끄러운 테이퍼드 에어포일 블레이드 부착)
+    attachB737MaxWinglets() {
+      if (!this.scene || typeof THREE === 'undefined') return;
+      const wingletGroup = new THREE.Group();
+      wingletGroup.name = 'B737MAX_LowerSplitWinglets';
+
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: 0xe6ebf0,
+        metalness: 0.14,
+        roughness: 0.36,
+        side: THREE.DoubleSide
+      });
+      const tipTrimMat = new THREE.MeshStandardMaterial({
+        color: 0x14532d,
+        metalness: 0.18,
+        roughness: 0.32,
+        side: THREE.DoubleSide
+      });
+
+      const makeLoftedBlade = (sections) => {
+        const positions = [];
+        const indices = [];
+        const ringLen = sections[0].length;
+        for (let r = 0; r < sections.length; r++) {
+          for (let k = 0; k < ringLen; k++) {
+            const p = sections[r][k];
+            positions.push(p[0], p[1], p[2]);
+          }
+        }
+        for (let r = 0; r < sections.length - 1; r++) {
+          const baseA = r * ringLen;
+          const baseB = (r + 1) * ringLen;
+          for (let k = 0; k < ringLen; k++) {
+            const kn = (k + 1) % ringLen;
+            indices.push(baseA + k, baseB + k, baseB + kn);
+            indices.push(baseA + k, baseB + kn, baseA + kn);
+          }
+        }
+        // Close bottom tip cap
+        const tipBase = (sections.length - 1) * ringLen;
+        indices.push(tipBase, tipBase + 1, tipBase + 2, tipBase, tipBase + 2, tipBase + 3);
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      };
+
+      [-1, 1].forEach((s) => {
+        // Main swept ventral scimitar blade (root -> mid-knee -> tip)
+        const mainSections = [
+          [
+            [s * 1656,   32, 534],
+            [s * 1656,   44, 586],
+            [s * 1656,   32, 672],
+            [s * 1656,   20, 586]
+          ],
+          [
+            [s * 1712,  -46, 610],
+            [s * 1720,  -42, 648],
+            [s * 1712,  -46, 706],
+            [s * 1704,  -50, 648]
+          ],
+          [
+            [s * 1756, -118, 682],
+            [s * 1761, -116, 704],
+            [s * 1756, -118, 734],
+            [s * 1751, -120, 704]
+          ]
+        ];
+        const bladeMesh = new THREE.Mesh(makeLoftedBlade(mainSections), bladeMat);
+        bladeMesh.castShadow = true;
+        wingletGroup.add(bladeMesh);
+
+        // Dark-green scimitar tip accent matching the B737 MAX 8 livery
+        const tipSections = [
+          mainSections[2],
+          [
+            [s * 1766, -138, 702],
+            [s * 1769, -137, 718],
+            [s * 1766, -138, 742],
+            [s * 1763, -139, 718]
+          ]
+        ];
+        const tipMesh = new THREE.Mesh(makeLoftedBlade(tipSections), tipTrimMat);
+        wingletGroup.add(tipMesh);
+      });
+
+      this.scene.add(wingletGroup);
     }
 
     setupBuiltInGear(def) {

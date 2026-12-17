@@ -52,6 +52,8 @@ test('Boeing 737-200 and Boeing 737 MAX 8 specs, cockpit offsets, and GLB binary
   assert.ok(glbPipelineSource.includes('attachGravelKit()'));
   assert.ok(glbPipelineSource.includes('GravelKit_NoseDeflectorSki'));
   assert.ok(glbPipelineSource.includes('GravelKit_VortexDissipators'));
+  assert.ok(glbPipelineSource.includes('attachB737MaxWinglets()'));
+  assert.ok(glbPipelineSource.includes('B737MAX_LowerSplitWinglets'));
   assert.ok(b732.wingSpan < b38m.wingSpan, 'MAX 8 has wider wingspan than 737-200');
   assert.ok(b732.maxThrust < b38m.maxThrust, 'LEAP-1B MAX 8 has higher thrust than JT8D 737-200');
 
