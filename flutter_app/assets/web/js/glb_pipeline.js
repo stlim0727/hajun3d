@@ -549,7 +549,7 @@
       this.scene.add(airframeKit);
     }
 
-    // 보잉 737 MAX 8 시그니처 AT(Advanced Technology) 스플릿 시미터 하향 윙렛 + LEAP-1B 셰브론 배기 노즐
+    // 보잉 737 MAX 8 시그니처 AT(Advanced Technology) 스플릿 시미터 하향 윙렛
     attachB737MaxWinglets() {
       if (!this.scene || typeof THREE === 'undefined') return;
       const wingletGroup = new THREE.Group();
@@ -565,12 +565,6 @@
         color: 0x14532d,
         metalness: 0.16,
         roughness: 0.34,
-        side: THREE.DoubleSide
-      });
-      const chevronMat = new THREE.MeshStandardMaterial({
-        color: 0x334155,
-        metalness: 0.35,
-        roughness: 0.45,
         side: THREE.DoubleSide
       });
 
@@ -656,21 +650,6 @@
         ];
         const tipMesh = new THREE.Mesh(makeLoftedBlade(tipSections, true), tipTrimMat);
         wingletGroup.add(tipMesh);
-
-        // Signature Boeing 737 MAX LEAP-1B scalloped chevron teeth around engine fan cowl rear
-        const chevronGeo = new THREE.ConeGeometry(18, 42, 3);
-        const engX = s * 492;
-        const engY = -175;
-        const engR = 104;
-        const engZ = 76;
-        for (let c = 0; c < 14; c++) {
-          const ang = (c / 14) * Math.PI * 2;
-          const tooth = new THREE.Mesh(chevronGeo, chevronMat);
-          tooth.position.set(engX + Math.cos(ang) * engR, engY + Math.sin(ang) * engR, engZ);
-          tooth.rotation.x = Math.PI / 2;
-          tooth.rotation.z = ang;
-          wingletGroup.add(tooth);
-        }
       });
 
       const targetParent = (typeof this.scene.getObjectByName === 'function' && this.scene.getObjectByName('B737')) || this.scene;
