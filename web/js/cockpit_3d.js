@@ -135,7 +135,58 @@
     getCockpitGLBKey(planeType) {
       const profile = getCockpitProfile(planeType || this.currentPlaneType);
       if (profile.windowStyle === 'open_biplane') return null;
-      return profile.manufacturer === 'airbus' ? 'cockpit_airbus' : 'cockpit_boeing';
+      return profile.manufacturer === 'airbus' ? 'cockpit_airbus' : null;
+    },
+
+    _mountRealCockpitGLB(root, fallbackShell, state, type) {
+      const key = this.getCockpitGLBKey(type);
+      if (!key || typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') return false;
+      if (typeof this.unpackGLBBundle === 'function') this.unpackGLBBundle();
+      const buf = this.glbBuffers && this.glbBuffers[key];
+      if (!buf) return false;
+
+      this._cockpitParsedCache = this._cockpitParsedCache || {};
+      const attachClone = (scene) => {
+        if (!scene || !this.cockpit3dGroup || this.cockpit3dGroup !== root) return;
+        const clone = scene.clone(true);
+        clone.name = `RealCAD_${key}`;
+        clone.traverse((c) => {
+          if (c.isMesh) {
+            c.castShadow = false;
+            c.receiveShadow = false;
+          }
+        });
+        root.add(clone);
+        // Hide procedural shell completely so ONLY the real textured CAD cockpit renders (zero overlap!)
+        if (fallbackShell) fallbackShell.visible = false;
+        // Position the 3 live glass screens flush on the real A320 PFD / ND / ECAM bays
+        if (state.liveScreenGroup) {
+          state.liveScreenGroup.visible = true;
+        }
+      };
+
+      if (this._cockpitParsedCache[key]) {
+        attachClone(this._cockpitParsedCache[key]);
+        return true;
+      }
+
+      try {
+        const loader = new THREE.GLTFLoader();
+        loader.parse(
+          buf.slice ? buf.slice(0) : buf,
+          '',
+          (gltf) => {
+            if (gltf && gltf.scene) {
+              this._cockpitParsedCache[key] = gltf.scene;
+              attachClone(gltf.scene);
+            }
+          },
+          () => {}
+        );
+        return true;
+      } catch (_) {
+        return false;
+      }
     },
 
     _createCockpitScreenTexture(width = 256, height = 256) {
@@ -401,34 +452,39 @@
       });
       const whiteMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.1 });
 
-      // Soft cockpit interior light (warmer amber floodlight at night)
+      // Soft cockpit interior lights so real textured CAD panels & instruments are crisp day & night
       if (typeof THREE.PointLight === 'function') {
-        const domeLight = new THREE.PointLight(0xffeedd, 0.70, 14);
-        domeLight.position.set(0.6, 1.0, -1.6);
+        const domeLight = new THREE.PointLight(0xfff5e8, 1.5, 16);
+        domeLight.position.set(0.6, 0.8, -1.4);
         root.add(domeLight);
         state.domeLight = domeLight;
       }
+
+      const shellGroup = new THREE.Group();
+      shellGroup.name = 'ProceduralCockpitShell';
+      root.add(shellGroup);
+      const targetGroup = shellGroup;
 
       if (profile.windowStyle === 'open_biplane') {
         const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.82, metalness: 0.05 });
         [-1.85, 1.85].forEach((sx) => {
           const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 8), woodMat);
           strut.position.set(sx, 0.2, -2.8);
-          root.add(strut);
+          targetGroup.add(strut);
         });
         const topSpar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.10, 0.22), woodMat);
         topSpar.position.set(0, 1.65, -2.8);
-        root.add(topSpar);
+        targetGroup.add(topSpar);
         const cradleBar = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 0.24), woodMat);
         cradleBar.position.set(0, -1.15, -2.4);
-        root.add(cradleBar);
+        targetGroup.add(cradleBar);
 
         const leverPivot = new THREE.Group();
         leverPivot.position.set(-0.95, -1.15, -2.1);
         const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.0, 8), woodMat);
         stick.position.set(0, 0.5, 0);
         leverPivot.add(stick);
-        root.add(leverPivot);
+        targetGroup.add(leverPivot);
         state.sidestickPivot = leverPivot;
 
         const thrPivot = new THREE.Group();
@@ -436,7 +492,7 @@
         const thr = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.85, 8), metalMat);
         thr.position.set(0, 0.42, 0);
         thrPivot.add(thr);
-        root.add(thrPivot);
+        targetGroup.add(thrPivot);
         state.throttlePivots.push(thrPivot);
       } else {
         const mcpTex = this._makeMCPTexture(profile);
@@ -461,57 +517,57 @@
         );
         centerPost.position.set(1.12, (topY - 0.85) * 0.5, -3.28);
         centerPost.rotation.x = isNarrowVisor ? -0.58 : -0.36;
-        root.add(centerPost);
+        targetGroup.add(centerPost);
 
         // Left A-pillar (Captain's front/side windshield divider)
         const leftAPillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, topY + 1.3, 0.24), frameMat);
         leftAPillar.position.set(-1.55, (topY - 0.85) * 0.5, -2.92);
         leftAPillar.rotation.x = -0.30;
         leftAPillar.rotation.z = isBoeingV ? -0.15 : -0.09;
-        root.add(leftAPillar);
+        targetGroup.add(leftAPillar);
 
         // Right A-pillar (First Officer's front/side windshield divider)
         const rightAPillar = new THREE.Mesh(new THREE.BoxGeometry(0.18, topY + 1.3, 0.24), frameMat);
         rightAPillar.position.set(3.72, (topY - 0.85) * 0.5, -2.92);
         rightAPillar.rotation.x = -0.30;
         rightAPillar.rotation.z = isBoeingV ? 0.15 : 0.09;
-        root.add(rightAPillar);
+        targetGroup.add(rightAPillar);
 
         // Left & Right B-pillars (aft edge of side windows) + enclosed cockpit aft cabin walls
         const leftBPillar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.2, 0.45), frameMat);
         leftBPillar.position.set(-2.22, 0.15, -0.45);
-        root.add(leftBPillar);
+        targetGroup.add(leftBPillar);
 
         const rightBPillar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.2, 0.45), frameMat);
         rightBPillar.position.set(4.35, 0.15, -0.45);
-        root.add(rightBPillar);
+        targetGroup.add(rightBPillar);
 
         // Lower side cockpit walls (below side windows, extending full length so looking left/right is 100% enclosed)
         const leftLowerWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.85, 4.6), darkMat);
         leftLowerWall.position.set(-2.15, -1.58, -1.25);
-        root.add(leftLowerWall);
+        targetGroup.add(leftLowerWall);
 
         const rightLowerWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.85, 4.6), darkMat);
         rightLowerWall.position.set(4.30, -1.58, -1.25);
-        root.add(rightLowerWall);
+        targetGroup.add(rightLowerWall);
 
         // Upper side window headers (left & right eaves)
         const leftEave = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.45, 4.6), frameMat);
         leftEave.position.set(-2.05, topY + 0.12, -1.25);
-        root.add(leftEave);
+        targetGroup.add(leftEave);
 
         const rightEave = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.45, 4.6), frameMat);
         rightEave.position.set(4.20, topY + 0.12, -1.25);
-        root.add(rightEave);
+        targetGroup.add(rightEave);
 
         // Upper windshield brow header & textured Overhead Switch Panel
         const topHeader = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.28, 0.65), frameMat);
         topHeader.position.set(1.08, topY + 0.04, -2.85);
-        root.add(topHeader);
+        targetGroup.add(topHeader);
 
         const ceilingDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.20, 4.6), darkMat);
         ceilingDeck.position.set(1.08, topY + 0.34, -1.0);
-        root.add(ceilingDeck);
+        targetGroup.add(ceilingDeck);
 
         const overheadMat = ohTex
           ? new THREE.MeshBasicMaterial({ map: ohTex })
@@ -519,16 +575,16 @@
         const overheadPanel = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.75), overheadMat);
         overheadPanel.position.set(1.10, topY + 0.08, -1.92);
         overheadPanel.rotation.x = Math.PI / 2 + 0.24;
-        root.add(overheadPanel);
+        targetGroup.add(overheadPanel);
 
         // Floor deck & lower nose bulkhead (prevents seeing runway through dashboard gaps)
         const floorDeck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.16, 4.8), darkMat);
         floorDeck.position.set(1.08, -2.42, -1.4);
-        root.add(floorDeck);
+        targetGroup.add(floorDeck);
 
         const lowerNoseBulkhead = new THREE.Mesh(new THREE.BoxGeometry(6.6, 1.65, 0.26), darkMat);
         lowerNoseBulkhead.position.set(1.08, -1.70, -3.38);
-        root.add(lowerNoseBulkhead);
+        targetGroup.add(lowerNoseBulkhead);
 
         // Classic Boeing 737-200 / MD-80 Signature Upper Eyebrow Windows (아이브로우 창문)
         if (profile.hasEyebrowWindows) {
@@ -542,7 +598,7 @@
             brow.position.set(bx, topY + 0.16, -2.68);
             brow.rotation.x = 0.42;
             brow.rotation.z = idx === 0 ? 0.10 : -0.10;
-            root.add(brow);
+            targetGroup.add(brow);
           });
         }
 
@@ -551,47 +607,47 @@
         // =====================================================================
         const glareshield = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.18, 1.25), coamingMat);
         glareshield.position.set(1.08, -0.80, -3.05);
-        root.add(glareshield);
+        targetGroup.add(glareshield);
 
         // Overhanging padded brow lip
         const browLip = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.10, 0.42), coamingMat);
         browLip.position.set(1.08, -0.82, -2.55);
-        root.add(browLip);
+        targetGroup.add(browLip);
 
         // Textured MCP / FCU Autopilot Panel with glowing amber LEDs & green AP buttons
         const mcpFaceMat = mcpTex ? new THREE.MeshBasicMaterial({ map: mcpTex }) : panelMat;
         const mcpBody = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.34, 0.30), darkMat);
         mcpBody.position.set(1.12, -0.68, -2.92);
-        root.add(mcpBody);
+        targetGroup.add(mcpBody);
         const mcpFace = new THREE.Mesh(new THREE.PlaneGeometry(2.50, 0.32), mcpFaceMat);
         mcpFace.position.set(1.12, -0.68, -2.76);
-        root.add(mcpFace);
+        targetGroup.add(mcpFace);
 
         // MCP rotary knobs (SPD, HDG, ALT, V/S)
         [0.24, 0.84, 1.44, 2.02].forEach((kx) => {
           const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.10, 12), metalMat);
           knob.rotation.x = Math.PI / 2;
           knob.position.set(kx, -0.74, -2.72);
-          root.add(knob);
+          targetGroup.add(knob);
         });
 
         // Master Warning light (flashes red during stall/emergency)
         const masterWarnMat = new THREE.MeshBasicMaterial({ color: 0x3b1212 });
         const masterWarn = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.05), masterWarnMat);
         masterWarn.position.set(-0.42, -0.70, -2.74);
-        root.add(masterWarn);
+        targetGroup.add(masterWarn);
         state.masterWarnLight = masterWarn;
 
         // Main sloped instrument panel backing
         const mainDash = new THREE.Mesh(new THREE.BoxGeometry(6.3, 1.28, 0.34), panelMat);
         mainDash.position.set(1.08, -1.48, -3.08);
         mainDash.rotation.x = -0.16;
-        root.add(mainDash);
+        targetGroup.add(mainDash);
 
         // Captain's left armrest & side console
         const leftConsole = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 2.8), darkMat);
         leftConsole.position.set(-1.82, -1.42, -1.85);
-        root.add(leftConsole);
+        targetGroup.add(leftConsole);
 
         // =====================================================================
         // 3. LIVE GLASS DISPLAYS (CAPTAIN PFD/ND + CENTER EICAS + FO ND/PFD)
@@ -600,7 +656,7 @@
           const bezel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.08, 0.06), gripMat);
           bezel.position.set(x, y, z - 0.02);
           bezel.rotation.x = -0.16;
-          root.add(bezel);
+          targetGroup.add(bezel);
 
           const screenMat = new THREE.MeshBasicMaterial({
             color: 0xffffff,
@@ -609,7 +665,7 @@
           const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), screenMat);
           plane.position.set(x, y, z + 0.02);
           plane.rotation.x = -0.16;
-          root.add(plane);
+          targetGroup.add(plane);
         };
 
         // Captain PFD & ND
@@ -621,11 +677,28 @@
         addScreen(state.screens.nd,   2.58, -1.34, -2.86, 0.84, 0.80);
         addScreen(state.screens.pfd,  3.50, -1.34, -2.86, 0.84, 0.80);
 
+        // Dedicated live screen overlay group aligned to the real A320 CAD flightdeck screen bays
+        const liveScreenGroup = new THREE.Group();
+        liveScreenGroup.name = 'RealCAD_LiveScreens';
+        liveScreenGroup.visible = false;
+        const addCadScreen = (screenObj, x, y, z, w, h) => {
+          const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, map: screenObj.texture || null });
+          const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+          mesh.position.set(x, y, z);
+          mesh.rotation.x = -0.22;
+          liveScreenGroup.add(mesh);
+        };
+        addCadScreen(state.screens.pfd,   -0.38, -1.14, -2.60, 0.56, 0.54);
+        addCadScreen(state.screens.nd,     0.28, -1.14, -2.60, 0.56, 0.54);
+        addCadScreen(state.screens.eicas,  1.50, -1.14, -2.60, 0.54, 0.52);
+        root.add(liveScreenGroup);
+        state.liveScreenGroup = liveScreenGroup;
+
         // Landing Gear Handle + 3-Green Indicator between EICAS and FO ND
         const gearHousing = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.56, 0.10), darkMat);
         gearHousing.position.set(1.94, -1.26, -2.86);
         gearHousing.rotation.x = -0.16;
-        root.add(gearHousing);
+        targetGroup.add(gearHousing);
 
         const gearPivot = new THREE.Group();
         gearPivot.position.set(1.94, -1.32, -2.79);
@@ -637,14 +710,14 @@
         gearWheelKnob.rotation.z = Math.PI / 2;
         gearWheelKnob.position.set(0, 0, 0.26);
         gearPivot.add(gearWheelKnob);
-        root.add(gearPivot);
+        targetGroup.add(gearPivot);
         state.gearLeverPivot = gearPivot;
 
         [-0.075, 0, 0.075].forEach((gx) => {
           const glMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
           const gl = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.052, 0.04), glMat);
           gl.position.set(1.94 + gx, -1.06, -2.82);
-          root.add(gl);
+          targetGroup.add(gl);
           state.gearLights.push(gl);
         });
 
@@ -654,7 +727,7 @@
         if (profile.controlType === 'sidestick') {
           const stickBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.18, 14), gripMat);
           stickBase.position.set(-1.58, -1.16, -2.14);
-          root.add(stickBase);
+          targetGroup.add(stickBase);
 
           const stickPivot = new THREE.Group();
           stickPivot.position.set(-1.58, -1.10, -2.14);
@@ -670,13 +743,13 @@
           );
           apBtn.position.set(0.055, 0.45, 0.02);
           stickPivot.add(apBtn);
-          root.add(stickPivot);
+          targetGroup.add(stickPivot);
           state.sidestickPivot = stickPivot;
 
           // Airbus Captain Folding Tray Table
           const tray = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.56), panelMat);
           tray.position.set(-0.22, -1.82, -2.35);
-          root.add(tray);
+          targetGroup.add(tray);
         } else {
           // BOEING / DOUGLAS / CONCORDE CENTER CONTROL YOKE
           const colPivot = new THREE.Group();
@@ -723,7 +796,7 @@
           }
 
           colPivot.add(wheelPivot);
-          root.add(colPivot);
+          targetGroup.add(colPivot);
           state.yokeColumnPivot = colPivot;
           state.yokeWheelPivot = wheelPivot;
         }
@@ -733,7 +806,7 @@
         // =====================================================================
         const pedestal = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.85, 1.85), darkMat);
         pedestal.position.set(1.18, -2.04, -2.22);
-        root.add(pedestal);
+        targetGroup.add(pedestal);
 
         if (pedTex) {
           const pedTop = new THREE.Mesh(
@@ -742,7 +815,7 @@
           );
           pedTop.rotation.x = -Math.PI / 2;
           pedTop.position.set(1.18, -1.605, -2.22);
-          root.add(pedTop);
+          targetGroup.add(pedTop);
         }
 
         // Boeing signature black/white striped Stabilizer Trim Wheels
@@ -751,10 +824,10 @@
             const trimWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 20), gripMat);
             trimWheel.rotation.z = Math.PI / 2;
             trimWheel.position.set(1.18 + tx, -1.80, -2.25);
-            root.add(trimWheel);
+            targetGroup.add(trimWheel);
             const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.68, 0.08), whiteMat);
             stripe.position.set(1.18 + tx, -1.80, -2.25);
-            root.add(stripe);
+            targetGroup.add(stripe);
           });
         }
 
@@ -793,7 +866,7 @@
           revPivot.add(revHandle);
           tPivot.add(revPivot);
 
-          root.add(tPivot);
+          targetGroup.add(tPivot);
           state.throttlePivots.push(tPivot);
           state.reverserPivots.push(revPivot);
         }
@@ -807,7 +880,7 @@
         const spKnob = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.09), whiteMat);
         spKnob.position.set(0, 0.34, 0);
         spPivot.add(spKnob);
-        root.add(spPivot);
+        targetGroup.add(spPivot);
         state.spoilerLeverPivot = spPivot;
 
         // Flap Lever
@@ -819,7 +892,7 @@
         const flKnob = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.10), whiteMat);
         flKnob.position.set(0, 0.34, 0);
         flPivot.add(flKnob);
-        root.add(flPivot);
+        targetGroup.add(flPivot);
         state.flapLeverPivot = flPivot;
       }
 
@@ -828,6 +901,9 @@
       this._cockpit3d = state;
       this._cockpitBuiltType = type;
       this._drawCockpitScreens(state, 0);
+      // If a real textured CAD cockpit GLB is bundled (e.g. Airbus A320), mount it cleanly
+      // and hide the procedural shell so there is ZERO overlap!
+      this._mountRealCockpitGLB(root, targetGroup, state, type);
       return root;
     },
 
