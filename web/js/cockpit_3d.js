@@ -157,6 +157,49 @@
           }
         });
         root.add(clone);
+        // Seal cockpit floor, forward pedal bulkhead, and lower sidewalls so runway/ground never shows through
+        const floorMat = new THREE.MeshStandardMaterial({
+          color: 0x1c2430,
+          roughness: 0.90,
+          metalness: 0.08
+        });
+        const tubMat = new THREE.MeshStandardMaterial({
+          color: 0x151c26,
+          roughness: 0.88,
+          metalness: 0.10
+        });
+        const floorEnclosure = new THREE.Group();
+        floorEnclosure.name = `RealCAD_FloorEnclosure_${key}`;
+        const floorDeck = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.20, 9.2), floorMat);
+        floorDeck.position.set(1.45, -3.40, -0.35);
+        floorEnclosure.add(floorDeck);
+        const frontBulkhead = new THREE.Mesh(new THREE.BoxGeometry(10.8, 3.0, 0.20), tubMat);
+        frontBulkhead.position.set(1.45, -2.10, -4.05);
+        floorEnclosure.add(frontBulkhead);
+        const leftKick = new THREE.Mesh(new THREE.BoxGeometry(0.20, 2.2, 8.8), tubMat);
+        leftKick.position.set(-3.40, -2.35, -0.35);
+        floorEnclosure.add(leftKick);
+        const rightKick = new THREE.Mesh(new THREE.BoxGeometry(0.20, 2.2, 8.8), tubMat);
+        rightKick.position.set(6.30, -2.35, -0.35);
+        floorEnclosure.add(rightKick);
+        const rearWall = new THREE.Mesh(new THREE.BoxGeometry(10.8, 5.2, 0.20), tubMat);
+        rearWall.position.set(1.45, -0.80, 3.80);
+        floorEnclosure.add(rearWall);
+        clone.add(floorEnclosure);
+
+        // Bind real animated CAD control nodes (sidesticks, thrust levers, flap/speedbrake/gear levers)
+        if (typeof clone.getObjectByName === 'function') {
+          state.cadControls = {
+            sidestickL: clone.getObjectByName('Sidestick_L') || null,
+            sidestickR: clone.getObjectByName('Sidestick_R') || null,
+            throttleL: clone.getObjectByName('Throttle_L') || null,
+            throttleR: clone.getObjectByName('Throttle_R') || null,
+            flapLever: clone.getObjectByName('FlapLever') || null,
+            speedbrakeLever: clone.getObjectByName('SpeedbrakeLever') || null,
+            gearLever: clone.getObjectByName('GearLever') || null
+          };
+        }
+
         // Hide procedural shell completely so ONLY the real textured CAD cockpit renders (zero overlap!)
         if (fallbackShell) fallbackShell.visible = false;
         // Position the 3 live glass screens flush on the real A320 PFD / ND / ECAM bays
@@ -978,6 +1021,40 @@
         const isGearDown = (this.gearPhase === 'DOWN' || this.gearPhase === 'EXTENDING');
         const gTarget = isGearDown ? -0.35 : 0.42;
         state.gearLeverPivot.rotation.x += (gTarget - state.gearLeverPivot.rotation.x) * lerpFactor;
+      }
+
+      // Animate real CAD cockpit GLB control nodes when mounted
+      const cad = state.cadControls;
+      if (cad) {
+        if (cad.sidestickL) {
+          cad.sidestickL.rotation.x = state._smoothPitch * 0.28;
+          cad.sidestickL.rotation.z = -state._smoothRoll * 0.28;
+        }
+        if (cad.sidestickR) {
+          cad.sidestickR.rotation.x = state._smoothPitch * 0.28;
+          cad.sidestickR.rotation.z = -state._smoothRoll * 0.28;
+        }
+        const targetCadThr = this.reverseThrustActive ? 0.30 : (-thr * 0.72);
+        if (cad.throttleL) {
+          cad.throttleL.rotation.x += (targetCadThr - cad.throttleL.rotation.x) * lerpFactor;
+        }
+        if (cad.throttleR) {
+          cad.throttleR.rotation.x += (targetCadThr - cad.throttleR.rotation.x) * lerpFactor;
+        }
+        if (cad.flapLever) {
+          const flapIdx = Math.max(0, Math.min(3, Number(this.flapIndex) || 0));
+          const flCadTarget = (flapIdx / 3) * 0.65;
+          cad.flapLever.rotation.x += (flCadTarget - cad.flapLever.rotation.x) * lerpFactor;
+        }
+        if (cad.speedbrakeLever) {
+          const spCadTarget = this.spoilerExtended ? 0.65 : 0.0;
+          cad.speedbrakeLever.rotation.x += (spCadTarget - cad.speedbrakeLever.rotation.x) * lerpFactor;
+        }
+        if (cad.gearLever) {
+          const isGearDown = (this.gearPhase === 'DOWN' || this.gearPhase === 'EXTENDING');
+          const gCadTarget = isGearDown ? 0.28 : -0.28;
+          cad.gearLever.rotation.x += (gCadTarget - cad.gearLever.rotation.x) * lerpFactor;
+        }
       }
       if (state.gearLights.length > 0) {
         const hex = this.gearPhase === 'DOWN'
