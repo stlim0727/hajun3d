@@ -58,9 +58,9 @@ test('Incheon Airport remains at the playable -45000 route and stays visible wit
   assert.equal(incheonPos.y, 0, 'Incheon airport group must stay at y = 0');
   assert.equal(incheonPos.z, 0, 'Incheon airport group must stay at z = 0 (meshes at z = -45000)');
 
-  // applyAirfieldMinimalism hides departure GLB ground but keeps Incheon runways and terminals visible
+  // applyAirfieldMinimalism keeps real OSM departure GLB and Incheon runways/terminals visible
   game.applyAirfieldMinimalism();
-  assert.equal(departureGlbNode.visible, false, 'Departure GLB airfield ground should be hidden');
+  assert.equal(departureGlbNode.visible, true, 'Real OSM Gimhae departure GLB should remain visible over 3D Tiles');
   assert.equal(incheonRunwayNode.visible, true, 'Incheon runways must remain visible');
   assert.equal(incheonTerminalNode.visible, true, 'Incheon terminals and tower must remain visible');
   assert.ok(
