@@ -1476,10 +1476,15 @@
     parseAndMountGLB('airport', ['models/airport.glb', 'assets/models/airport.glb'], (scene, buf) => {
       if (this.airportGroup) {
         while (this.airportGroup.children.length > 0) this.airportGroup.remove(this.airportGroup.children[0]);
-        if (typeof this.applyEnvironmentTexturesToGLB === 'function') {
+        if (typeof this.applyEnvironmentTexturesToGLB === 'function' && !scene.getObjectByName('Gimhae_RKPK_Airport')) {
           this.applyEnvironmentTexturesToGLB(scene, 'airport');
         }
-        scene.traverse((c) => { if (c.isMesh) c.receiveShadow = true; });
+        scene.traverse((c) => {
+          if (c.isMesh) {
+            c.castShadow = true;
+            c.receiveShadow = true;
+          }
+        });
         scene.name = 'DepartureAirfieldGLB';
         this.airportGroup.add(scene);
         this.glbAirportBuffer = buf;

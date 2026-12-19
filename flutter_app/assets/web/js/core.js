@@ -442,7 +442,8 @@ class AirplaneGame {
         if (patterns.some(pattern => pattern.test(object.name || ''))) object.visible = false;
       });
     };
-    hideMatching(this.airportGroup, [/^DepartureAirfieldGLB$/, /^RunwayShoulder$/]);
+    // Keep DepartureAirfieldGLB (real OSM 2-runway + 212-building Gimhae RKPK airport) visible over 3D Tiles!
+    hideMatching(this.airportGroup, [/^RunwayShoulder$/]);
     const pavement = this.airportGroup?.getObjectByName('RunwayPavement');
     if (pavement) pavement.scale.x = 60 / pavement.geometry.parameters.width;
 

@@ -22,7 +22,7 @@
     { id: 'airplane', name: 'Airplane (Standard)', category: 'aircraft', icon: '🛫', desc: '표준 항공기 베이스 GLB 모델', file: 'airplane.glb' },
 
     // Airports & Environments
-    { id: 'airport', name: '출발 공항 (Runway 36L)', category: 'environment', icon: '🛫', desc: '활주로 36L, 관제탑 및 터미널 게이트', file: 'airport.glb' },
+    { id: 'airport', name: '김해국제공항 (RKPK · 출발 공항)', category: 'environment', icon: '🛫', desc: '위성 실측 평행 활주로 2본(18R/36L·18L/36R), 유도로 189개, 탑승교 17개, 국내·국제선 청사·관제탑·격납고 등 212개 실측 건물', file: 'airport.glb' },
     { id: 'incheon_airport', name: '인천국제공항 메가 허브', category: 'environment', icon: '🏢', desc: '대형 허브 공항 터미널 및 다중 활주로', file: 'incheon_airport.glb' },
     { id: 'gimpo_airport', name: '김포국제공항 (RKSS)', category: 'environment', icon: '🛫', desc: '위성 실측 평행 활주로 2본(14L/32R·14R/32L), 유도로·탑승교 25개, 국내·국제선 청사·관제탑·롯데몰·격납고 등 339개 실측 건물', file: 'gimpo_airport.glb' },
     { id: 'terrain', name: '대륙 지형 · 산맥', category: 'environment', icon: '⛰️', desc: '비행 경로 대륙 지형 및 산악 모델', file: 'terrain.glb' },
