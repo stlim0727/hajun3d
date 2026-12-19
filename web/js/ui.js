@@ -1032,15 +1032,30 @@
     this.buildAircraft(this.currentPlaneType);
     const baseAnchor = this.defaultGeoAnchor
       || (typeof window !== 'undefined' ? (window.DEFAULT_GEO_ANCHOR || window.GEO_ANCHOR) : null);
+    const isKoreaRegion = place.lat >= 32 && place.lat <= 39 && place.lon >= 124 && place.lon <= 132;
+    const isGimpoPlace = (place.id === 'RKSS') || (Math.abs(place.lat - 37.5583) < 0.05 && Math.abs(place.lon - 126.7910) < 0.05);
     let local = { x: 0, z: 0 };
-    if (typeof window !== 'undefined' && window.Geodesy && typeof window.Geodesy.wgs84ToGame === 'function' && baseAnchor) {
-      local = window.Geodesy.wgs84ToGame(place.lat, place.lon, baseAnchor);
-    } else if (typeof window !== 'undefined' && typeof window.geoLocalDelta === 'function') {
-      local = window.geoLocalDelta({ lat: place.lat, lon: place.lon, old: { x: 0, z: 0 } }).local;
+    if (isKoreaRegion) {
+      if (typeof window !== 'undefined' && window.Geodesy && typeof window.Geodesy.wgs84ToGame === 'function' && baseAnchor) {
+        local = window.Geodesy.wgs84ToGame(place.lat, place.lon, baseAnchor);
+      } else if (typeof window !== 'undefined' && typeof window.geoLocalDelta === 'function') {
+        local = window.geoLocalDelta({ lat: place.lat, lon: place.lon, old: { x: 0, z: 0 } }).local;
+      }
     }
-    this.setupAirborneCruiseState(local.x, 1100 + (Number(place.elevationM) || 0), local.z);
+
+    const spawnMode = place.spawnMode || 'cruise';
+    const aglM = spawnMode === 'scenic' ? 350 : 1100;
+    const hasKnownElev = Number.isFinite(place.elevationM) && !place.elevationUnknown;
+    const groundElevM = hasKnownElev ? Number(place.elevationM) : 0;
+    const spawnAlt = spawnMode === 'runway'
+      ? Math.max(0, groundElevM)
+      : (hasKnownElev ? groundElevM + aglM : Math.max(2500, aglM));
+    const headingDeg = Number.isFinite(place.headingDeg) ? ((place.headingDeg % 360) + 360) % 360 : undefined;
+
+    this.setupAirborneCruiseState(local.x, spawnAlt, local.z);
     this.flightPhase = 'CLIMB_CRUISE';
-    this.phaseDisplay.textContent = `${place.name} 상공 비행 (Selected Place)`;
+    const modeLabel = spawnMode === 'scenic' ? '저고도 경관 비행' : '상공 비행';
+    this.phaseDisplay.textContent = `${place.name} ${modeLabel} (Selected Place)`;
     this.startTime = Date.now();
     this.isStalling = false;
     this.clearGPWS();
@@ -1052,25 +1067,59 @@
 
     let token = typeof window !== 'undefined' ? (window.GEO_ION_TOKEN || '') : '';
     try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
-    const isGimpoPlace = (place.id === 'RKSS') || (Math.abs(place.lat - 37.5583) < 0.05 && Math.abs(place.lon - 126.7910) < 0.05);
-    const tilesOn = typeof this.retargetGeo === 'function'
-      && this.retargetGeo(
-        { lat: place.lat, lon: place.lon, height: Number(place.elevationM) || 0 },
-        {
-          ionToken: token,
-          simAnchor: { x: local.x, y: 0, z: local.z },
-          flatZones: isGimpoPlace
-            ? [{ minX: local.x - 2400, maxX: local.x + 2400, minZ: local.z - 2400, maxZ: local.z + 2400, height: 0, blendMargin: 600 }]
-            : []
+
+    const runwayZone = (!isKoreaRegion && Number.isFinite(place.runwayLengthM) && place.runwayLengthM > 0)
+      ? {
+          cx: local.x,
+          cz: local.z,
+          halfW: Math.max(250, (place.runwayWidthM || 60) * 4),
+          halfL: Math.max(1200, place.runwayLengthM * 0.65),
+          targetY: -1.2
         }
-      );
+      : null;
+
+    const anchorNext = { lat: place.lat, lon: place.lon, height: groundElevM };
+    if (headingDeg !== undefined) anchorNext.headingDeg = headingDeg;
+
+    const retargetOptions = {
+      ionToken: token,
+      simAnchor: { x: local.x, y: 0, z: local.z },
+      runwayZone
+    };
+    if (isGimpoPlace) {
+      retargetOptions.flatZones = [
+        { minX: local.x - 2400, maxX: local.x + 2400, minZ: local.z - 2400, maxZ: local.z + 2400, height: 0, blendMargin: 600 }
+      ];
+    } else if (!runwayZone) {
+      retargetOptions.flatZones = [];
+    }
+
+    const tilesOn = typeof this.retargetGeo === 'function'
+      && this.retargetGeo(anchorNext, retargetOptions);
     if (typeof this.alignGimpoAirportToActiveGeo === 'function') {
       this.alignGimpoAirportToActiveGeo();
     }
+
+    // Sync shareable URL query params without reloading.
+    if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function' && window.location) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('geoLat', place.lat.toFixed(5));
+        url.searchParams.set('geoLon', place.lon.toFixed(5));
+        if (headingDeg !== undefined) url.searchParams.set('geoHeading', headingDeg.toFixed(1));
+        else url.searchParams.delete('geoHeading');
+        window.history.replaceState(null, '', url.toString());
+      } catch (_) { /* file:// or sandboxed iframe */ }
+    }
+
+    if (typeof window !== 'undefined' && window.LocationPicker && typeof window.LocationPicker.recordRecent === 'function') {
+      window.LocationPicker.recordRecent(place);
+    }
+
     const tilesActive = Boolean(this.geoLayer) || Boolean(tilesOn);
     this.showPopup(tilesActive
-      ? `📍 ${place.name} 상공 비행 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 선택 지점 기준 타일 프레임`
-      : `📍 ${place.name} 상공 비행 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 타일 프레임 사용 불가`);
+      ? `📍 ${place.name} ${modeLabel} 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 선택 지점 기준 타일 프레임`
+      : `📍 ${place.name} ${modeLabel} 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 타일 프레임 사용 불가`);
     this.startJetSound();
   },
 

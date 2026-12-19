@@ -895,7 +895,10 @@
         </label>
         <label class="setup-field">
           <span class="setup-label">출발 장소</span>
-          <select id="place-select" aria-label="비행 시작 장소 선택"></select>
+          <div class="setup-place-row">
+            <select id="place-select" aria-label="비행 시작 장소 선택"></select>
+            <button id="open-map-picker-btn" class="btn-secondary map-picker-trigger" type="button" onclick="window.openPlacePicker()" title="지도에서 전 세계 위치 선택">🗺️ 지도</button>
+          </div>
         </label>
       </div>
 
@@ -1105,6 +1108,7 @@
         </div>
       </div>
       <div class="help-actions">
+        <button id="settings-location-btn" class="btn-secondary" type="button" onclick="window.closeSettings(); window.openPlacePicker();">🗺️ 위치 이동</button>
         <button id="settings-new-flight-btn" class="btn-secondary" type="button" onclick="window.openLobby()">🔄 새 비행 시작</button>
         <button id="settings-done-btn" class="btn-primary" type="button" onclick="window.closeSettings()">비행으로 돌아가기</button>
       </div>
@@ -1128,6 +1132,8 @@
   <script src="js/input.js?v=20261219c"></script>
   <script src="js/emergency.js"></script>
   <script src="js/speech.js"></script>
+  <script src="js/airports_global.js?v=20261219a"></script>
+  <script src="js/location_picker.js?v=20261219a"></script>
   <script src="js/ui.js?v=20261219a"></script>
   <script src="js/build_info.js"></script>
   <script src="js/build_info_ui.js"></script>
