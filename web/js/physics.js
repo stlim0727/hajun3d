@@ -384,7 +384,7 @@
     if (Math.abs(this.touchRudder || 0) > 0.01) {
       rudderInput = this.touchRudder;
     }
-    if (this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder && Math.abs(this.hotasState.yaw) > 0.12) {
+    if (this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder && Math.abs(this.hotasState.yaw) > 0.02) {
       rudderInput = this.hotasState.yaw;
     }
 
@@ -409,7 +409,7 @@
       } else if (Math.abs(rollInput) > 0.06) {
         steerWheel = -rollInput * 0.42;
       }
-      if (this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder && Math.abs(this.hotasState.yaw) > 0.12) {
+      if (this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder && Math.abs(this.hotasState.yaw) > 0.02) {
         steerWheel = -this.hotasState.yaw * 0.55;
       }
       this.controlSurfaces.noseWheelGroup.rotation.y = THREE.MathUtils.lerp(
@@ -674,7 +674,7 @@
     if (Math.abs(this.touchRudder || 0) > 0.02) {
       rudder = this.touchRudder;
     }
-    if (this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder && Math.abs(this.hotasState.yaw) > 0.12) {
+    if (this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder && Math.abs(this.hotasState.yaw) > 0.02) {
       rudder = this.hotasState.yaw;
     }
     if (this.isOnGround) {

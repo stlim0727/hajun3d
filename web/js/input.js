@@ -990,9 +990,23 @@
   onGamepadConnected(pad) {
     if (!pad) return;
     const name = pad.id || 'HOTAS Flight Stick';
+    const idLower = name.toLowerCase();
+    const axes = pad.axes || [];
     this.hotasState.connected = true;
     this.hotasState.id = pad.id;
     this.hotasState.rawName = name;
+    this.hotasState.twistAxisBaselines = null;
+
+    // Auto-detect Thrustmaster T.Flight HOTAS One / HOTAS 4 / HOTAS X:
+    // On Windows DirectInput (Chrome/Edge), Stick Twist (Rz) is Axes[5] (whereas TCA Airbus uses Axes[3]).
+    const isTFlightHotas = (idLower.includes('hotas') || idLower.includes('t.flight')) && !idLower.includes('tca') && !idLower.includes('airbus');
+    if (isTFlightHotas && axes.length >= 6) {
+      this.hotasState.mode = 'hotas_one';
+      this.hotasState.throttleAxisIndex = 2;
+      this.hotasState.rudderAxisIndex = 5;
+      this.hotasState.useTwistRudder = true;
+      this.hotasState.yawCenter = typeof axes[5] === 'number' ? axes[5] : 0;
+    }
 
     const hotasBtn = document.getElementById('hotas-btn');
     const hotasStatusText = document.getElementById('hotas-status-text');
@@ -1128,9 +1142,38 @@
       }
     }
 
-    // ★ 4. 러더 (Rudder): 스틱 손잡이 좌우 비틀기 (Twist Rudder - Axes[3])
-    // 16% 견고한 중립 데드존으로 손을 뗐을 때 0.000 완전 중립 보장
-    const rudIdx = this.hotasState.rudderAxisIndex ?? 3;
+    // ★ 4. 러더 (Rudder): 스틱 손잡이 좌우 비틀기 (Twist Rudder - HOTAS One: Axes[5] / TCA: Axes[3] / 자동 축 감지)
+    // 기본 축이 비활성이어도 사용자가 스틱을 비틀면 활성 비틀기 축([5, 3, 4, 6])을 자동 감지해 즉시 러더로 연결합니다.
+    let rudIdx = this.hotasState.rudderAxisIndex ?? 3;
+    if (this.hotasState.useTwistRudder) {
+      if (!this.hotasState.twistAxisBaselines) {
+        this.hotasState.twistAxisBaselines = {};
+        for (const cIdx of [3, 4, 5, 6]) {
+          if (cIdx !== thrIdx && axes.length > cIdx && typeof axes[cIdx] === 'number' && Math.abs(axes[cIdx]) <= 1.05) {
+            this.hotasState.twistAxisBaselines[cIdx] = axes[cIdx];
+          }
+        }
+      }
+      const curRudVal = (rudIdx >= 0 && axes.length > rudIdx && typeof axes[rudIdx] === 'number') ? axes[rudIdx] : 0;
+      const curRudMoving = Math.abs(curRudVal - (this.hotasState.yawCenter || 0)) > 0.14;
+      if (!curRudMoving && this.hotasState.twistAxisBaselines) {
+        for (const cIdx of [5, 3, 4, 6]) {
+          if (cIdx === rudIdx || cIdx === thrIdx || axes.length <= cIdx) continue;
+          const v = axes[cIdx];
+          const base = this.hotasState.twistAxisBaselines[cIdx];
+          if (typeof v === 'number' && typeof base === 'number' && Math.abs(v) <= 1.05 && Math.abs(v - base) > 0.22) {
+            rudIdx = cIdx;
+            this.hotasState.rudderAxisIndex = cIdx;
+            this.hotasState.yawCenter = base;
+            this.hotasState.prevRawYaw = v;
+            if (cIdx === 5) this.hotasState.mode = 'hotas_one';
+            this.showPopup(`🎮 [HOTAS 러더 자동 감지] 스틱 비틀기(축 ${cIdx})가 러더에 연결되었습니다!`);
+            break;
+          }
+        }
+      }
+    }
+
     if (this.hotasState.useTwistRudder && rudIdx >= 0 && axes.length > rudIdx && typeof axes[rudIdx] === 'number') {
       const rawYaw = axes[rudIdx];
       const yawDelta = Math.abs(rawYaw - (this.hotasState.prevRawYaw ?? rawYaw));
@@ -1142,7 +1185,7 @@
       }
 
       const offsetYaw = rawYaw - (this.hotasState.yawCenter || 0);
-      const rudDeadzone = 0.16; // 16% 견고한 중립 데드존
+      const rudDeadzone = 0.10; // 10% 중립 데드존으로 정밀 조향 + 완전 중립 보장
 
       if (Math.abs(offsetYaw) <= rudDeadzone) {
         this.hotasState.yaw = 0.0; // 손을 뗐을 때 0.000 완전 중립 보장
@@ -1150,7 +1193,7 @@
         const sign = Math.sign(offsetYaw);
         const norm = (Math.abs(offsetYaw) - rudDeadzone) / (1.0 - rudDeadzone);
         const clamped = Math.min(1.0, Math.max(0.0, norm));
-        this.hotasState.yaw = sign * Math.pow(clamped, 1.2);
+        this.hotasState.yaw = sign * Math.pow(clamped, 1.15);
       }
     } else {
       this.hotasState.yaw = 0.0;
@@ -1243,13 +1286,17 @@
   },
 
   toggleHOTASAxisMode() {
-    const modes = ['tca_airbus', 'tca_airbus_swap', 'tca_airbus_locked_rudder'];
+    const modes = ['hotas_one', 'tca_airbus', 'tca_airbus_swap', 'tca_airbus_locked_rudder'];
     const currentIdx = modes.indexOf(this.hotasState.mode || 'tca_airbus');
     const nextMode = modes[(currentIdx + 1) % modes.length];
     this.hotasState.mode = nextMode;
     this.hotasState.lastThrottleRaw = null;
 
-    if (nextMode === 'tca_airbus') {
+    if (nextMode === 'hotas_one') {
+      this.hotasState.throttleAxisIndex = 2; // 스로틀: 축 2
+      this.hotasState.rudderAxisIndex = 5;   // HOTAS One 손잡이 비틀기 러더: 축 5
+      this.hotasState.useTwistRudder = true;
+    } else if (nextMode === 'tca_airbus') {
       this.hotasState.throttleAxisIndex = 2; // 스크롤: 축 2
       this.hotasState.rudderAxisIndex = 3;   // 손잡이 비틀기 러더: 축 3
       this.hotasState.useTwistRudder = true;
@@ -1265,6 +1312,7 @@
     }
 
     const titles = {
+      hotas_one: '🎮 T.Flight HOTAS One (스로틀: 축 2 / 스틱 비틀기 러더: 축 5)',
       tca_airbus: '✈️ 에어버스 TCA (스크롤: 축 2 / 손잡이 비틀기 러더: 축 3) [기본]',
       tca_airbus_swap: '🔄 축 맞바꿈 (스크롤: 축 3 / 비틀기 러더: 축 2)',
       tca_airbus_locked_rudder: '🛡️ 러더 중립 고정 (스크롤: 축 2 / 러더: 0% 고정)'
@@ -1325,6 +1373,7 @@
     if (badge) {
       const mode = this.hotasState.mode || 'tca_airbus';
       const titles = {
+        hotas_one: '🎮 T.Flight HOTAS One (스로틀: 축 2 / 스틱 비틀기 러더: 축 5)',
         tca_airbus: '✈️ 에어버스 TCA (스크롤: 축 2 / 손잡이 비틀기 러더: 축 3) [기본]',
         tca_airbus_swap: '🔄 축 맞바꿈 (스크롤: 축 3 / 비틀기 러더: 축 2)',
         tca_airbus_locked_rudder: '🛡️ 러더 중립 고정 (스크롤: 축 2 / 러더: 0% 고정)'
