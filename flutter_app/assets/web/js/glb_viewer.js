@@ -24,6 +24,7 @@
     // Airports & Environments
     { id: 'airport', name: '출발 공항 (Runway 36L)', category: 'environment', icon: '🛫', desc: '활주로 36L, 관제탑 및 터미널 게이트', file: 'airport.glb' },
     { id: 'incheon_airport', name: '인천국제공항 메가 허브', category: 'environment', icon: '🏢', desc: '대형 허브 공항 터미널 및 다중 활주로', file: 'incheon_airport.glb' },
+    { id: 'gimpo_airport', name: '김포국제공항 (RKSS)', category: 'environment', icon: '🛫', desc: '위성 실측 평행 활주로 2본(14L/32R·14R/32L), 유도로·탑승교 25개, 국내·국제선 청사·관제탑·롯데몰·격납고 등 339개 실측 건물', file: 'gimpo_airport.glb' },
     { id: 'terrain', name: '대륙 지형 · 산맥', category: 'environment', icon: '⛰️', desc: '비행 경로 대륙 지형 및 산악 모델', file: 'terrain.glb' },
     { id: 'haeundae', name: '해운대 해변', category: 'environment', icon: '🏖️', desc: '부산 해운대 해안선 및 백사장 지형', file: 'haeundae.glb' },
     { id: 'world_environment', name: '월드 통합 환경', category: 'environment', icon: '🌍', desc: '전체 하늘·바다·지형 환경 모델', file: 'world_environment.glb' },

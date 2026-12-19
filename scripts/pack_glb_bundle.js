@@ -25,6 +25,7 @@ const modelKeys = {
   cockpit_boeing: 'cockpit_boeing.glb',
   airport: 'airport.glb',
   incheon_airport: 'incheon_airport.glb',
+  gimpo_airport: 'gimpo_airport.glb',
   terrain: 'terrain.glb',
   haeundae: 'haeundae.glb',
   world_environment: 'world_environment.glb'

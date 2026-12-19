@@ -32,6 +32,37 @@
     return { x: this.JEJU_AIRPORT.fallbackX, z: this.JEJU_AIRPORT.fallbackZ };
   },
 
+  // 김포국제공항 (RKSS) 실측 위성·OSM 기반 2활주로(14L/32R · 14R/32L) + 339개 건물 GLB 정렬
+  GIMPO_AIRPORT: Object.freeze({ lat: 37.5583, lon: 126.7910, elevationM: 18 }),
+
+  initGimpoAirport() {
+    if (this.gimpoAirportGroup) return this.gimpoAirportGroup;
+    if (typeof THREE === 'undefined' || !this.scene) return null;
+    this.gimpoAirportGroup = new THREE.Group();
+    this.gimpoAirportGroup.name = 'gimpoAirportGroup';
+    this.scene.add(this.gimpoAirportGroup);
+    this.alignGimpoAirportToActiveGeo();
+    return this.gimpoAirportGroup;
+  },
+
+  alignGimpoAirportToActiveGeo() {
+    if (!this.gimpoAirportGroup) return false;
+    const anchor = this.geoAnchor || (typeof window !== 'undefined' && (window.GEO_ANCHOR || window.DEFAULT_GEO_ANCHOR));
+    if (!anchor || typeof window === 'undefined' || !window.Geodesy || typeof window.Geodesy.wgs84ToGame !== 'function') {
+      return false;
+    }
+    const simBase = this.geoSimAnchorBase || (typeof window !== 'undefined' && window.GEO_SIM_ANCHOR) || { x: 0, z: 0 };
+    const local = window.Geodesy.wgs84ToGame(this.GIMPO_AIRPORT.lat, this.GIMPO_AIRPORT.lon, anchor);
+    this.gimpoAirportGroup.position.set(
+      local.x + (Number(simBase.x) || 0),
+      1.95,
+      local.z + (Number(simBase.z) || 0)
+    );
+    this.gimpoAirportGroup.rotation.set(0, ((Number(anchor.headingDeg) || 0) * Math.PI) / 180, 0);
+    this.gimpoAirportGroup.visible = true;
+    return true;
+  },
+
   createRunwayAsphaltTexture(repeatY = 380) {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');

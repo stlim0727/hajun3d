@@ -1524,6 +1524,26 @@
       }
     });
 
+    // 3-B. 김포국제공항 (RKSS: 실측 평행 활주로 14L/32R · 14R/32L, 유도로·탑승교 25개, 국내·국제선 청사·관제탑·롯데몰·격납고 339개 건물)
+    parseAndMountGLB('gimpo_airport', ['models/gimpo_airport.glb', 'assets/models/gimpo_airport.glb'], (scene, buf) => {
+      const group = (typeof this.initGimpoAirport === 'function') ? this.initGimpoAirport() : this.gimpoAirportGroup;
+      if (group) {
+        while (group.children.length > 0) group.remove(group.children[0]);
+        scene.traverse((c) => {
+          if (c.isMesh) {
+            c.castShadow = true;
+            c.receiveShadow = true;
+          }
+        });
+        scene.name = 'GimpoAirportGLB';
+        group.add(scene);
+        this.glbGimpoBuffer = buf;
+        if (typeof this.alignGimpoAirportToActiveGeo === 'function') {
+          this.alignGimpoAirportToActiveGeo();
+        }
+      }
+    });
+
     // 4. 지형, 산맥, 해양, 대륙, 섬, 선박 (120km 대양, 50km 대륙, 열대 섬, 대산맥)
     parseAndMountGLB('terrain', ['models/terrain.glb', 'assets/models/terrain.glb', 'models/mountains_terrain.glb'], (scene, buf) => {
       if (this.terrainGroup) {

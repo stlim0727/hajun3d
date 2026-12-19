@@ -457,6 +457,7 @@ class AirplaneGame {
     if (!window.geoLocalDelta || !window.GEO_POINTS) return;
     const haeundae = window.geoLocalDelta(window.GEO_POINTS.haeundae);
     if (this.cityGroup) this.cityGroup.position.set(haeundae.x, haeundae.y, haeundae.z);
+    if (typeof this.alignGimpoAirportToActiveGeo === 'function') this.alignGimpoAirportToActiveGeo();
   }
 
   // Physics ground height from Terrarium elevation tiles (visual layer is 3D Tiles only).
@@ -803,6 +804,7 @@ class AirplaneGame {
       if (this[name]) this[name].visible = false;
     });
     this.applyAirfieldMinimalism();
+    if (typeof this.alignGimpoAirportToActiveGeo === 'function') this.alignGimpoAirportToActiveGeo();
     return true;
   }
 

@@ -655,6 +655,7 @@
     try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
     let tilesActive = Boolean(this.geoLayer);
     if (typeof this.retargetGeo === 'function' && (token || this.geoLayer)) {
+      const isGimpoTarget = (Math.abs(targetLat - 37.5583) < 0.05 && Math.abs(targetLon - 126.7910) < 0.05);
       const retargeted = isDefaultAirport
         ? this.retargetGeo(this.defaultGeoAnchor || baseAnchor, {
             ionToken: token,
@@ -666,7 +667,13 @@
           })
         : this.retargetGeo(
             { lat: targetLat, lon: targetLon, height: targetElev },
-            { ionToken: token, simAnchor: { x: target.x, y: 0, z: target.z } }
+            {
+              ionToken: token,
+              simAnchor: { x: target.x, y: 0, z: target.z },
+              flatZones: isGimpoTarget
+                ? [{ minX: target.x - 2400, maxX: target.x + 2400, minZ: target.z - 2400, maxZ: target.z + 2400, height: 0, blendMargin: 600 }]
+                : []
+            }
           );
       tilesActive = Boolean(retargeted) || Boolean(this.geoLayer);
     }
@@ -1045,11 +1052,21 @@
 
     let token = typeof window !== 'undefined' ? (window.GEO_ION_TOKEN || '') : '';
     try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
+    const isGimpoPlace = (place.id === 'RKSS') || (Math.abs(place.lat - 37.5583) < 0.05 && Math.abs(place.lon - 126.7910) < 0.05);
     const tilesOn = typeof this.retargetGeo === 'function'
       && this.retargetGeo(
         { lat: place.lat, lon: place.lon, height: Number(place.elevationM) || 0 },
-        { ionToken: token, simAnchor: { x: local.x, y: 0, z: local.z } }
+        {
+          ionToken: token,
+          simAnchor: { x: local.x, y: 0, z: local.z },
+          flatZones: isGimpoPlace
+            ? [{ minX: local.x - 2400, maxX: local.x + 2400, minZ: local.z - 2400, maxZ: local.z + 2400, height: 0, blendMargin: 600 }]
+            : []
+        }
       );
+    if (typeof this.alignGimpoAirportToActiveGeo === 'function') {
+      this.alignGimpoAirportToActiveGeo();
+    }
     const tilesActive = Boolean(this.geoLayer) || Boolean(tilesOn);
     this.showPopup(tilesActive
       ? `📍 ${place.name} 상공 비행 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 선택 지점 기준 타일 프레임`
