@@ -1,0 +1,605 @@
+/**
+ * location_picker.js — Google Maps-style lazy-loaded Location Picker modal.
+ *
+ * Loads Leaflet CSS/JS only when opened so it adds zero cost during flight.
+ * Works offline / on file:// with GlobalAirports + raw lat/lon input, and
+ * adds interactive map tiles, Photon geocoding, live Terrarium elevation
+ * sampling, heading control, recent history and spawn mode selection online.
+ */
+(function (root) {
+  'use strict';
+
+  const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+  const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+  const RECENT_KEY = 'hajun3d.recentPlaces';
+  const MAX_RECENT = 8;
+
+  const BASEMAPS = {
+    dark: {
+      label: '지도',
+      url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+      attr: '&copy; OSM &copy; CARTO'
+    },
+    sat: {
+      label: '위성',
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      attr: 'Tiles &copy; Esri'
+    }
+  };
+
+  let modalEl = null;
+  let map = null;
+  let baseLayer = null;
+  let pinMarker = null;
+  let airportLayer = null;
+  let leafletPromise = null;
+  let currentFilter = 'all';
+  let currentBasemap = 'dark';
+  let selectedPlace = null;
+  let elevSeq = 0;
+  let geocodeTimer = null;
+  let geocodeAbort = null;
+
+  function dir() {
+    return root.GlobalAirports || null;
+  }
+
+  function gameRef() {
+    return root.airplaneGame || null;
+  }
+
+  function readRecent() {
+    try {
+      const raw = root.localStorage && root.localStorage.getItem(RECENT_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function recordRecent(place) {
+    if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return;
+    try {
+      const list = readRecent().filter((item) => {
+        if (place.id && item.id === place.id) return false;
+        return Math.hypot(item.lat - place.lat, item.lon - place.lon) > 0.01;
+      });
+      list.unshift({
+        id: place.id || `PIN-${place.lat.toFixed(3)},${place.lon.toFixed(3)}`,
+        name: place.name || `${place.lat.toFixed(3)}, ${place.lon.toFixed(3)}`,
+        lat: Number(place.lat.toFixed(5)),
+        lon: Number(place.lon.toFixed(5)),
+        elevationM: Number.isFinite(place.elevationM) ? Math.round(place.elevationM) : 0,
+        elevationUnknown: Boolean(place.elevationUnknown),
+        headingDeg: Number.isFinite(place.headingDeg) ? Math.round(place.headingDeg) : 0,
+        runwayLengthM: place.runwayLengthM || null,
+        modeled: Boolean(place.modeled),
+        type: place.type || 'pin',
+        icon: place.icon || '📍'
+      });
+      if (root.localStorage) {
+        root.localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, MAX_RECENT)));
+      }
+    } catch (_) { /* storage disabled */ }
+  }
+
+  function cardinal(deg) {
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const norm = ((Number(deg) || 0) % 360 + 360) % 360;
+    return dirs[Math.round(norm / 45) % 8];
+  }
+
+  function ensureLeaflet() {
+    if (root.L && typeof root.L.map === 'function') return Promise.resolve(root.L);
+    if (leafletPromise) return leafletPromise;
+    leafletPromise = new Promise((resolve, reject) => {
+      if (typeof document === 'undefined') {
+        reject(new Error('document unavailable'));
+        return;
+      }
+      if (!document.querySelector('link[data-lp-leaflet]')) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = LEAFLET_CSS;
+        link.dataset.lpLeaflet = '1';
+        document.head.appendChild(link);
+      }
+      const script = document.createElement('script');
+      script.src = LEAFLET_JS;
+      script.async = true;
+      script.dataset.lpLeaflet = '1';
+      script.onload = () => {
+        if (root.L && typeof root.L.map === 'function') resolve(root.L);
+        else reject(new Error('Leaflet failed to initialize'));
+      };
+      script.onerror = () => reject(new Error('Leaflet CDN unavailable'));
+      document.head.appendChild(script);
+    });
+    return leafletPromise;
+  }
+
+  function pinIconHtml(headingDeg) {
+    const h = Number.isFinite(headingDeg) ? headingDeg : 0;
+    return `<div class="lp-pin-wrap" style="transform:rotate(${h}deg)">
+      <div class="lp-pin-arrow"></div>
+      <div class="lp-pin-core">✈</div>
+    </div>`;
+  }
+
+  function escapeHtml(text) {
+    return String(text || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function buildModal() {
+    if (modalEl) return modalEl;
+    modalEl = document.createElement('div');
+    modalEl.id = 'location-picker-modal';
+    modalEl.className = 'lp-modal hidden';
+    modalEl.setAttribute('role', 'dialog');
+    modalEl.setAttribute('aria-modal', 'true');
+    modalEl.setAttribute('aria-label', '세계 위치 선택기');
+    modalEl.innerHTML = `
+      <div class="lp-shell">
+        <div class="lp-topbar">
+          <div class="lp-search-wrap">
+            <span class="lp-search-icon" aria-hidden="true">🔍</span>
+            <input id="lp-search-input" class="lp-search-input" type="search"
+              placeholder="공항(KJFK, ICN), 도시, 랜드마크 또는 좌표 (37.5, 127.0)"
+              autocomplete="off" />
+          </div>
+          <button id="lp-basemap-btn" class="lp-chip lp-basemap-btn" type="button" title="지도/위성 전환">🛰️ 위성</button>
+          <button id="lp-close-btn" class="lp-close-btn" type="button" aria-label="닫기">✕</button>
+        </div>
+
+        <div class="lp-filters" role="tablist" aria-label="장소 필터">
+          <button class="lp-chip active" data-filter="all" type="button">전체</button>
+          <button class="lp-chip" data-filter="airports" type="button">공항</button>
+          <button class="lp-chip" data-filter="scenic" type="button">경관</button>
+          <button class="lp-chip" data-filter="recent" type="button">최근</button>
+          <button class="lp-chip lp-random-btn" id="lp-random-btn" type="button">🎲 랜덤</button>
+        </div>
+
+        <div class="lp-body">
+          <aside class="lp-results" id="lp-results" aria-label="검색 결과"></aside>
+          <div class="lp-map-wrap">
+            <div id="lp-map" class="lp-map"></div>
+            <div id="lp-map-fallback" class="lp-map-fallback hidden">
+              오프라인 모드 — 왼쪽 목록이나 좌표 검색으로 위치를 선택하세요.
+            </div>
+          </div>
+        </div>
+
+        <div class="lp-sheet">
+          <div class="lp-sheet-info">
+            <div class="lp-sheet-title-row">
+              <span id="lp-place-icon" class="lp-place-icon">📍</span>
+              <strong id="lp-place-name">김해국제공항 (RKPK)</strong>
+              <span id="lp-place-badge" class="lp-badge">모델링 활주로</span>
+            </div>
+            <div id="lp-place-meta" class="lp-place-meta">35.1652°, 128.9390° · 표고 4 m</div>
+          </div>
+
+          <div class="lp-sheet-controls">
+            <label class="lp-heading-ctl">
+              <span>방향 <strong id="lp-heading-val">354° N</strong></span>
+              <input id="lp-heading-slider" type="range" min="0" max="359" value="354" />
+            </label>
+
+            <div class="lp-modes" role="group" aria-label="스폰 고도 모드">
+              <button class="lp-mode-btn active" data-mode="cruise" type="button">순항 +1,100m</button>
+              <button class="lp-mode-btn" data-mode="scenic" type="button">경관 +350m</button>
+              <button class="lp-mode-btn" data-mode="runway" id="lp-mode-runway" type="button">활주로 구역</button>
+            </div>
+
+            <button id="lp-fly-btn" class="lp-fly-btn" type="button">✈️ 여기서 비행 시작</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modalEl);
+
+    modalEl.querySelector('#lp-close-btn').addEventListener('click', close);
+    modalEl.addEventListener('click', (e) => {
+      if (e.target === modalEl) close();
+    });
+    modalEl.querySelector('#lp-basemap-btn').addEventListener('click', toggleBasemap);
+    modalEl.querySelector('#lp-random-btn').addEventListener('click', pickRandom);
+    modalEl.querySelector('#lp-fly-btn').addEventListener('click', launchSelected);
+
+    const searchInput = modalEl.querySelector('#lp-search-input');
+    searchInput.addEventListener('input', () => handleSearchInput(searchInput.value));
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const coords = dir() && dir().parseCoords(searchInput.value);
+        if (coords) {
+          selectPlace({
+            id: `PIN-${coords.lat.toFixed(4)},${coords.lon.toFixed(4)}`,
+            name: `지정 좌표 (${coords.lat.toFixed(3)}°, ${coords.lon.toFixed(3)}°)`,
+            lat: coords.lat,
+            lon: coords.lon,
+            elevationM: 0,
+            elevationUnknown: true,
+            headingDeg: selectedPlace ? selectedPlace.headingDeg : 0,
+            type: 'pin',
+            icon: '📍'
+          }, { pan: true, sampleElev: true });
+        }
+      } else if (e.key === 'Escape') {
+        close();
+      }
+    });
+
+    modalEl.querySelectorAll('.lp-filters [data-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        modalEl.querySelectorAll('.lp-filters [data-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderResults(searchInput.value);
+      });
+    });
+
+    modalEl.querySelectorAll('.lp-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled || !selectedPlace) return;
+        selectedPlace.spawnMode = btn.dataset.mode;
+        modalEl.querySelectorAll('.lp-mode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
+    const headingSlider = modalEl.querySelector('#lp-heading-slider');
+    headingSlider.addEventListener('input', () => {
+      const h = Number(headingSlider.value) || 0;
+      if (selectedPlace) selectedPlace.headingDeg = h;
+      modalEl.querySelector('#lp-heading-val').textContent = `${h}° ${cardinal(h)}`;
+      updatePinMarker();
+    });
+
+    return modalEl;
+  }
+
+  function renderResults(query = '', onlineItems = []) {
+    if (!modalEl) return;
+    const container = modalEl.querySelector('#lp-results');
+    const api = dir();
+    let items = [];
+
+    const coords = api && api.parseCoords(query);
+    if (coords) {
+      items.push({
+        id: `PIN-${coords.lat.toFixed(4)},${coords.lon.toFixed(4)}`,
+        name: `좌표로 이동: ${coords.lat.toFixed(4)}°, ${coords.lon.toFixed(4)}°`,
+        lat: coords.lat,
+        lon: coords.lon,
+        elevationM: 0,
+        elevationUnknown: true,
+        headingDeg: 0,
+        type: 'pin',
+        icon: '📍'
+      });
+    }
+
+    if (currentFilter === 'recent') {
+      items = items.concat(readRecent());
+    } else if (api) {
+      items = items.concat(api.search(query, currentFilter, 30));
+    }
+
+    if (onlineItems && onlineItems.length) {
+      items = items.concat(onlineItems);
+    }
+
+    if (!items.length) {
+      container.innerHTML = `<div class="lp-empty">일치하는 장소가 없습니다.</div>`;
+      return;
+    }
+
+    container.innerHTML = items.map((item, idx) => {
+      const sub = item.icao
+        ? `${item.iata || ''} ${item.icao} · ${item.city || item.country || ''}`
+        : `${item.lat.toFixed(3)}°, ${item.lon.toFixed(3)}°`;
+      return `<button class="lp-result-item" data-idx="${idx}" type="button">
+        <span class="lp-result-icon">${escapeHtml(item.icon || '📍')}</span>
+        <span class="lp-result-text">
+          <span class="lp-result-name">${escapeHtml(item.name)}</span>
+          <span class="lp-result-sub">${escapeHtml(sub)}</span>
+        </span>
+      </button>`;
+    }).join('');
+
+    container.querySelectorAll('.lp-result-item').forEach((el) => {
+      el.addEventListener('click', () => {
+        const picked = items[Number(el.dataset.idx)];
+        if (picked) selectPlace(picked, { pan: true, sampleElev: Boolean(picked.elevationUnknown) });
+      });
+    });
+  }
+
+  function handleSearchInput(query) {
+    renderResults(query);
+    if (geocodeTimer) clearTimeout(geocodeTimer);
+    if (geocodeAbort) {
+      geocodeAbort.abort();
+      geocodeAbort = null;
+    }
+    const q = String(query || '').trim();
+    if (q.length < 3 || (dir() && dir().parseCoords(q)) || currentFilter === 'recent') return;
+    geocodeTimer = setTimeout(async () => {
+      if (typeof fetch !== 'function') return;
+      try {
+        geocodeAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5`;
+        const res = await fetch(url, { signal: geocodeAbort ? geocodeAbort.signal : undefined });
+        if (!res.ok) return;
+        const data = await res.json();
+        const features = (data && Array.isArray(data.features)) ? data.features : [];
+        const online = features
+          .filter((f) => f && f.geometry && Array.isArray(f.geometry.coordinates))
+          .map((f) => {
+            const p = f.properties || {};
+            const lon = Number(f.geometry.coordinates[0]);
+            const lat = Number(f.geometry.coordinates[1]);
+            const label = [p.name, p.city || p.state, p.country].filter(Boolean).join(', ');
+            return {
+              id: `GEO-${lat.toFixed(4)},${lon.toFixed(4)}`,
+              name: label || `${lat.toFixed(3)}, ${lon.toFixed(3)}`,
+              lat,
+              lon,
+              elevationM: 0,
+              elevationUnknown: true,
+              headingDeg: 0,
+              type: 'geo',
+              icon: '🌐'
+            };
+          });
+        renderResults(query, online);
+      } catch (_) {
+        // Offline or aborted; keep local results.
+      }
+    }, 320);
+  }
+
+  function updatePinMarker() {
+    if (!map || !root.L || !selectedPlace) return;
+    const icon = root.L.divIcon({
+      className: 'lp-pin-div',
+      html: pinIconHtml(selectedPlace.headingDeg),
+      iconSize: [44, 44],
+      iconAnchor: [22, 22]
+    });
+    if (!pinMarker) {
+      pinMarker = root.L.marker([selectedPlace.lat, selectedPlace.lon], { icon, draggable: true }).addTo(map);
+      pinMarker.on('dragend', () => {
+        const ll = pinMarker.getLatLng();
+        selectPlace({
+          id: `PIN-${ll.lat.toFixed(4)},${ll.lng.toFixed(4)}`,
+          name: `드롭 핀 (${ll.lat.toFixed(3)}°, ${ll.lng.toFixed(3)}°)`,
+          lat: ll.lat,
+          lon: ll.lng,
+          elevationM: 0,
+          elevationUnknown: true,
+          headingDeg: selectedPlace ? selectedPlace.headingDeg : 0,
+          type: 'pin',
+          icon: '📍'
+        }, { pan: false, sampleElev: true });
+      });
+    } else {
+      pinMarker.setLatLng([selectedPlace.lat, selectedPlace.lon]);
+      pinMarker.setIcon(icon);
+    }
+  }
+
+  function updateSheet() {
+    if (!modalEl || !selectedPlace) return;
+    const api = dir();
+    modalEl.querySelector('#lp-place-icon').textContent = selectedPlace.icon || '📍';
+    modalEl.querySelector('#lp-place-name').textContent = selectedPlace.name;
+
+    const badge = modalEl.querySelector('#lp-place-badge');
+    const runwayBtn = modalEl.querySelector('#lp-mode-runway');
+    if (selectedPlace.modeled) {
+      badge.textContent = '모델링 활주로';
+      badge.className = 'lp-badge modeled';
+      runwayBtn.disabled = false;
+    } else if (selectedPlace.runwayLengthM) {
+      badge.textContent = `순항 · 활주로 구역 ${selectedPlace.runwayLengthM}m`;
+      badge.className = 'lp-badge global';
+      runwayBtn.disabled = false;
+    } else {
+      badge.textContent = '순항 전용';
+      badge.className = 'lp-badge cruise';
+      runwayBtn.disabled = true;
+      if (selectedPlace.spawnMode === 'runway') selectedPlace.spawnMode = 'cruise';
+    }
+
+    const mode = selectedPlace.spawnMode || 'cruise';
+    modalEl.querySelectorAll('.lp-mode-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
+
+    const elevText = selectedPlace.elevationUnknown
+      ? '표고 확인 중…'
+      : `표고 ${Math.round(selectedPlace.elevationM || 0)} m`;
+    const nearest = api && api.nearestAirport(selectedPlace.lat, selectedPlace.lon);
+    const nearText = nearest
+      ? ` · 최근접 ${nearest.airport.iata || nearest.airport.icao} (${nearest.distanceKm.toFixed(0)} km, ${Math.round(nearest.bearingDeg)}°)`
+      : '';
+    modalEl.querySelector('#lp-place-meta').textContent =
+      `${selectedPlace.lat.toFixed(4)}°, ${selectedPlace.lon.toFixed(4)}° · ${elevText}${nearText}`;
+
+    const h = Math.round(((selectedPlace.headingDeg || 0) % 360 + 360) % 360);
+    modalEl.querySelector('#lp-heading-slider').value = String(h);
+    modalEl.querySelector('#lp-heading-val').textContent = `${h}° ${cardinal(h)}`;
+  }
+
+  function selectPlace(place, options = {}) {
+    selectedPlace = {
+      ...place,
+      headingDeg: Number.isFinite(place.headingDeg) ? place.headingDeg : 0,
+      spawnMode: place.spawnMode || 'cruise'
+    };
+    updateSheet();
+    updatePinMarker();
+    if (options.pan && map) {
+      map.setView([selectedPlace.lat, selectedPlace.lon], place.type === 'airport' ? 11 : 10, { animate: true });
+    }
+    if (options.sampleElev) {
+      const seq = ++elevSeq;
+      const g = gameRef();
+      if (g && typeof g.sampleSpawnElevationM === 'function') {
+        g.sampleSpawnElevationM(selectedPlace.lat, selectedPlace.lon, 0).then((res) => {
+          if (seq !== elevSeq || !selectedPlace) return;
+          if (res && res.sampled) {
+            selectedPlace.elevationM = res.elevationM;
+            selectedPlace.elevationUnknown = false;
+            updateSheet();
+          } else {
+            const meta = modalEl && modalEl.querySelector('#lp-place-meta');
+            if (meta) {
+              meta.textContent = meta.textContent.replace('표고 확인 중…', '표고 미확인 (안전 고도 자동 적용)');
+            }
+          }
+        });
+      }
+    }
+  }
+
+  function toggleBasemap() {
+    if (!map || !root.L) return;
+    currentBasemap = currentBasemap === 'dark' ? 'sat' : 'dark';
+    const def = BASEMAPS[currentBasemap];
+    if (baseLayer) map.removeLayer(baseLayer);
+    baseLayer = root.L.tileLayer(def.url, { attribution: def.attr, maxZoom: 18 }).addTo(map);
+    const btn = modalEl.querySelector('#lp-basemap-btn');
+    btn.textContent = currentBasemap === 'dark' ? '🛰️ 위성' : '🗺️ 지도';
+  }
+
+  function pickRandom() {
+    const api = dir();
+    if (!api) return;
+    const pool = currentFilter === 'scenic' ? 'scenic' : (currentFilter === 'airports' ? 'airports' : 'all');
+    const picked = api.randomPreset(pool);
+    if (picked) selectPlace(picked, { pan: true });
+  }
+
+  function syncLobbyLabel(place) {
+    const labelEl = document.getElementById('place-picker-label');
+    if (labelEl && place) labelEl.textContent = place.name;
+    const selectEl = document.getElementById('place-select');
+    if (selectEl && place) {
+      let opt = Array.from(selectEl.options).find((o) => o.value === place.id);
+      if (!opt) {
+        opt = document.createElement('option');
+        opt.value = place.id || `${place.lat},${place.lon}`;
+        opt.textContent = place.name;
+        selectEl.appendChild(opt);
+      }
+      opt.dataset.lat = String(place.lat);
+      opt.dataset.lon = String(place.lon);
+      opt.dataset.elev = String(place.elevationM || 0);
+      selectEl.value = opt.value;
+    }
+  }
+
+  function launchSelected() {
+    if (!selectedPlace) return;
+    recordRecent(selectedPlace);
+    syncLobbyLabel(selectedPlace);
+    close();
+    if (root.ScreenFlow && typeof root.ScreenFlow.beginGame === 'function') {
+      root.ScreenFlow.beginGame();
+    }
+    const g = gameRef() || (typeof root.initGame === 'function' ? root.initGame() : null);
+    if (g && typeof g.startAtPlace === 'function') {
+      g.startAtPlace(selectedPlace);
+    }
+  }
+
+  async function initMap() {
+    if (map) {
+      setTimeout(() => map.invalidateSize(), 60);
+      return;
+    }
+    try {
+      const L = await ensureLeaflet();
+      const mapEl = modalEl.querySelector('#lp-map');
+      const fallbackEl = modalEl.querySelector('#lp-map-fallback');
+      fallbackEl.classList.add('hidden');
+      map = L.map(mapEl, { zoomControl: true, worldCopyJump: true })
+        .setView([selectedPlace.lat, selectedPlace.lon], 5);
+      const def = BASEMAPS[currentBasemap];
+      baseLayer = L.tileLayer(def.url, { attribution: def.attr, maxZoom: 18 }).addTo(map);
+
+      airportLayer = L.layerGroup().addTo(map);
+      const api = dir();
+      if (api) {
+        for (const a of api.airports) {
+          const color = a.modeled ? '#38bdf8' : '#a78bfa';
+          L.circleMarker([a.lat, a.lon], {
+            radius: a.modeled ? 6 : 4,
+            color,
+            fillColor: color,
+            fillOpacity: 0.85,
+            weight: 1.5
+          }).on('click', () => selectPlace(a, { pan: false })).bindTooltip(`${a.iata} · ${a.name}`).addTo(airportLayer);
+        }
+        for (const s of api.scenic) {
+          L.circleMarker([s.lat, s.lon], {
+            radius: 5,
+            color: '#f59e0b',
+            fillColor: '#fbbf24',
+            fillOpacity: 0.9,
+            weight: 1.5
+          }).on('click', () => selectPlace(s, { pan: false })).bindTooltip(`${s.icon} ${s.name}`).addTo(airportLayer);
+        }
+      }
+
+      map.on('click', (e) => {
+        selectPlace({
+          id: `PIN-${e.latlng.lat.toFixed(4)},${e.latlng.lng.toFixed(4)}`,
+          name: `선택 지점 (${e.latlng.lat.toFixed(3)}°, ${e.latlng.lng.toFixed(3)}°)`,
+          lat: e.latlng.lat,
+          lon: e.latlng.lng,
+          elevationM: 0,
+          elevationUnknown: true,
+          headingDeg: selectedPlace ? selectedPlace.headingDeg : 0,
+          type: 'pin',
+          icon: '📍'
+        }, { pan: false, sampleElev: true });
+      });
+
+      updatePinMarker();
+      setTimeout(() => map.invalidateSize(), 120);
+    } catch (_) {
+      const fallbackEl = modalEl && modalEl.querySelector('#lp-map-fallback');
+      if (fallbackEl) fallbackEl.classList.remove('hidden');
+    }
+  }
+
+  function open(initialPlace) {
+    buildModal();
+    const api = dir();
+    if (!selectedPlace) {
+      selectedPlace = initialPlace || (api && api.airports[0]) || {
+        id: 'RKPK', name: '김해국제공항 (RKPK)', lat: 35.1652, lon: 128.9390, elevationM: 4, headingDeg: 353.9, modeled: true, icon: '🛫'
+      };
+    } else if (initialPlace) {
+      selectedPlace = { ...initialPlace };
+    }
+    modalEl.classList.remove('hidden');
+    renderResults(modalEl.querySelector('#lp-search-input').value);
+    updateSheet();
+    initMap();
+  }
+
+  function close() {
+    if (modalEl) modalEl.classList.add('hidden');
+  }
+
+  const api = { open, close, recordRecent, readRecent, syncLobbyLabel };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.LocationPicker = api;
+})(typeof window !== 'undefined' ? window : globalThis);

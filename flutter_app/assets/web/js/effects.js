@@ -1404,6 +1404,17 @@
 
   // 공항 및 육지 대륙 영역 판정 (바다 vs 육지 지면)
   isOverAirport(x, z) {
+    // 0. 동적 글로벌 공항 활주로 구역 (Procedural global runway zone)
+    const rz = this.activeRunwayZone;
+    if (rz && Number.isFinite(rz.halfW) && Number.isFinite(rz.halfL)) {
+      const cx = rz.cx || 0;
+      const cz = rz.cz || 0;
+      if (Math.abs(x - cx) <= rz.halfW && Math.abs(z - cz) <= rz.halfL) return true;
+    }
+    // Outside the default Korea anchor, skip hardcoded Gimhae/Incheon/Jeju boxes.
+    if (typeof this.isDefaultGeoAnchor === 'function' && !this.isDefaultGeoAnchor()) {
+      return false;
+    }
     // 1. 출발 초대형 해상 공항 섬: X [-700, 700], Z [-2200, 2200]
     if (x >= -700 && x <= 700 && z >= -2200 && z <= 2200) return true;
     // 2. 목적지 거대 대륙 육지 전체 (Z <= -28000): 드넓은 대륙 평야 및 육지 공항

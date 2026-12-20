@@ -636,14 +636,27 @@ class AirplaneGame {
     mesh.geometry = curvedGeo;
   }
 
+  // True when the active geo anchor matches the default Gimhae/Korea anchor.
+  isDefaultGeoAnchor() {
+    if (!this.defaultGeoAnchor || !this.geoAnchor) return true;
+    return Math.abs(this.geoAnchor.lat - this.defaultGeoAnchor.lat) < 1e-4
+      && Math.abs(this.geoAnchor.lon - this.defaultGeoAnchor.lon) < 1e-4;
+  }
+
   // GPU vertex-shader flatten + day/night tint for streamed 3D Tiles over Gimhae & Incheon Airport
-  // so real-world mountain tiles never poke through runways and unlit photogrammetry darkens at night.
+  // (or an active global procedural runway zone) so real-world terrain never pokes through runways
+  // and unlit photogrammetry darkens at night.
   applyGeoTilesFlattenZones() {
     if (!this._geoTilesGroup || typeof THREE === 'undefined') return;
     if (!this._geoFlattenUniforms) {
       this._geoFlattenUniforms = {
         uSceneOffset: { value: new THREE.Vector3() },
-        uGeoDaylightTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) }
+        uGeoDaylightTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
+        uGeoKoreaFlattenEnabled: { value: 1.0 },
+        uGeoCustomFlattenEnabled: { value: 0.0 },
+        uGeoCustomFlattenCenter: { value: new THREE.Vector2(0, 0) },
+        uGeoCustomFlattenHalfSize: { value: new THREE.Vector2(300, 1800) },
+        uGeoCustomFlattenY: { value: -1.2 }
       };
     }
     if (this.scene && this.scene.position) {
@@ -653,6 +666,17 @@ class AirplaneGame {
       this._geoFlattenUniforms.uGeoDaylightTint.value.set(0.16, 0.20, 0.30);
     } else {
       this._geoFlattenUniforms.uGeoDaylightTint.value.set(1.0, 1.0, 1.0);
+    }
+    const useKoreaFlatten = this.isDefaultGeoAnchor();
+    this._geoFlattenUniforms.uGeoKoreaFlattenEnabled.value = useKoreaFlatten ? 1.0 : 0.0;
+    const rz = this.activeRunwayZone;
+    if (rz && Number.isFinite(rz.halfW) && Number.isFinite(rz.halfL)) {
+      this._geoFlattenUniforms.uGeoCustomFlattenEnabled.value = 1.0;
+      this._geoFlattenUniforms.uGeoCustomFlattenCenter.value.set(rz.cx || 0, rz.cz || 0);
+      this._geoFlattenUniforms.uGeoCustomFlattenHalfSize.value.set(rz.halfW, rz.halfL);
+      this._geoFlattenUniforms.uGeoCustomFlattenY.value = Number.isFinite(rz.targetY) ? rz.targetY : -1.2;
+    } else {
+      this._geoFlattenUniforms.uGeoCustomFlattenEnabled.value = 0.0;
     }
 
     this._geoFlattenFrame = (this._geoFlattenFrame || 0) + 1;
@@ -666,27 +690,48 @@ class AirplaneGame {
         if (typeof prevCompile === 'function') prevCompile(shader, renderer);
         shader.uniforms.uGeoFlattenSceneOffset = uniformsRef.uSceneOffset;
         shader.uniforms.uGeoDaylightTint = uniformsRef.uGeoDaylightTint;
+        shader.uniforms.uGeoKoreaFlattenEnabled = uniformsRef.uGeoKoreaFlattenEnabled;
+        shader.uniforms.uGeoCustomFlattenEnabled = uniformsRef.uGeoCustomFlattenEnabled;
+        shader.uniforms.uGeoCustomFlattenCenter = uniformsRef.uGeoCustomFlattenCenter;
+        shader.uniforms.uGeoCustomFlattenHalfSize = uniformsRef.uGeoCustomFlattenHalfSize;
+        shader.uniforms.uGeoCustomFlattenY = uniformsRef.uGeoCustomFlattenY;
         shader.vertexShader =
           'uniform vec3 uGeoFlattenSceneOffset;\n' +
+          'uniform float uGeoKoreaFlattenEnabled;\n' +
+          'uniform float uGeoCustomFlattenEnabled;\n' +
+          'uniform vec2 uGeoCustomFlattenCenter;\n' +
+          'uniform vec2 uGeoCustomFlattenHalfSize;\n' +
+          'uniform float uGeoCustomFlattenY;\n' +
           shader.vertexShader.replace(
             '#include <project_vertex>',
             `vec4 wpGeoFlat = modelMatrix * vec4( transformed, 1.0 );
             vec3 simPosGeoFlat = wpGeoFlat.xyz - uGeoFlattenSceneOffset;
-            // Incheon Airport + 2.5km approach corridor (x: -2400..2200, z: -49500..-40500)
-            float icnDx = max(max(-2400.0 - simPosGeoFlat.x, simPosGeoFlat.x - 2200.0), 0.0);
-            float icnDz = max(max(-49500.0 - simPosGeoFlat.z, simPosGeoFlat.z - (-40500.0)), 0.0);
-            float icnFactor = 1.0 - smoothstep(0.0, 1400.0, length(vec2(icnDx, icnDz)));
-            if (icnFactor > 0.0) {
-              float targetWorldY = -1.5 + uGeoFlattenSceneOffset.y;
-              wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), icnFactor);
+            if (uGeoKoreaFlattenEnabled > 0.5) {
+              // Incheon Airport + 2.5km approach corridor (x: -2400..2200, z: -49500..-40500)
+              float icnDx = max(max(-2400.0 - simPosGeoFlat.x, simPosGeoFlat.x - 2200.0), 0.0);
+              float icnDz = max(max(-49500.0 - simPosGeoFlat.z, simPosGeoFlat.z - (-40500.0)), 0.0);
+              float icnFactor = 1.0 - smoothstep(0.0, 1400.0, length(vec2(icnDx, icnDz)));
+              if (icnFactor > 0.0) {
+                float targetWorldY = -1.5 + uGeoFlattenSceneOffset.y;
+                wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), icnFactor);
+              }
+              // Gimhae Airport runway corridor (x: -900..900, z: -2600..2600)
+              float pusDx = max(max(-900.0 - simPosGeoFlat.x, simPosGeoFlat.x - 900.0), 0.0);
+              float pusDz = max(max(-2600.0 - simPosGeoFlat.z, simPosGeoFlat.z - 2600.0), 0.0);
+              float pusFactor = 1.0 - smoothstep(0.0, 500.0, length(vec2(pusDx, pusDz)));
+              if (pusFactor > 0.0) {
+                float targetWorldY = -1.2 + uGeoFlattenSceneOffset.y;
+                wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), pusFactor);
+              }
             }
-            // Gimhae Airport runway corridor (x: -900..900, z: -2600..2600)
-            float pusDx = max(max(-900.0 - simPosGeoFlat.x, simPosGeoFlat.x - 900.0), 0.0);
-            float pusDz = max(max(-2600.0 - simPosGeoFlat.z, simPosGeoFlat.z - 2600.0), 0.0);
-            float pusFactor = 1.0 - smoothstep(0.0, 500.0, length(vec2(pusDx, pusDz)));
-            if (pusFactor > 0.0) {
-              float targetWorldY = -1.2 + uGeoFlattenSceneOffset.y;
-              wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), pusFactor);
+            if (uGeoCustomFlattenEnabled > 0.5) {
+              float cDx = max(abs(simPosGeoFlat.x - uGeoCustomFlattenCenter.x) - uGeoCustomFlattenHalfSize.x, 0.0);
+              float cDz = max(abs(simPosGeoFlat.z - uGeoCustomFlattenCenter.y) - uGeoCustomFlattenHalfSize.y, 0.0);
+              float cFactor = 1.0 - smoothstep(0.0, 450.0, length(vec2(cDx, cDz)));
+              if (cFactor > 0.0) {
+                float targetWorldY = uGeoCustomFlattenY + uGeoFlattenSceneOffset.y;
+                wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), cFactor);
+              }
             }
             vec4 mvPosition = viewMatrix * wpGeoFlat;
             gl_Position = projectionMatrix * mvPosition;`
@@ -761,9 +806,9 @@ class AirplaneGame {
     const defaultFocus = [];
     if (isKoreaRegion) {
       defaultFocus.push({ x: worldSimAnchor.x, y: 0, z: worldSimAnchor.z, radius: 500000, maxAltitude: 25000, maxDepth: 19 });
-    }
-    if (jejuFocus) {
-      defaultFocus.push({ x: jejuFocus.x, y: 0, z: jejuFocus.z, radius: 12000, maxAltitude: 2000, maxDepth: 19 });
+      if (jejuFocus) {
+        defaultFocus.push({ x: jejuFocus.x, y: 0, z: jejuFocus.z, radius: 12000, maxAltitude: 2000, maxDepth: 19 });
+      }
     }
     const focusSource = Array.isArray(options.focusAnchors) && options.focusAnchors.length
       ? options.focusAnchors
@@ -773,6 +818,9 @@ class AirplaneGame {
     const renderFocusAnchors = focusBase.map(anchor => ({ ...anchor }));
     this.geoRenderFocusAnchors = renderFocusAnchors;
     const prevSceneChildren = Array.isArray(this.scene.children) ? this.scene.children.length : 0;
+    const nearAnchorMaxDepth = Number.isFinite(options.nearAnchorMaxDepth)
+      ? options.nearAnchorMaxDepth
+      : (isKoreaRegion ? 17 : 20);
     this.geoLayer = window.HajunGeoTiles.create({
       ionToken: token,
       lat: next.lat,
@@ -783,7 +831,7 @@ class AirplaneGame {
       worldAnchor: worldSimAnchor,
       simAnchorBase: this.geoSimAnchorBase,
       simAnchorRender: renderSimAnchor,
-      nearAnchorMaxDepth: 17,
+      nearAnchorMaxDepth,
       errorTarget: options.errorTarget !== undefined ? options.errorTarget : this.getGeoTilesErrorTarget(),
       focusAnchors: focusBase,
       focusAnchorsRender: renderFocusAnchors,
@@ -795,11 +843,29 @@ class AirplaneGame {
     if (!this.geoLayer) return false;
     this._captureGeoTilesGroup(prevSceneChildren);
 
-    const flatZones = options.flatZones !== undefined
-      ? options.flatZones
-      : ((this.defaultGeoAnchor && Math.abs(next.lat - this.defaultGeoAnchor.lat) < 1e-4 && Math.abs(next.lon - this.defaultGeoAnchor.lon) < 1e-4)
-          ? undefined
-          : []);
+    this.activeRunwayZone = options.runwayZone ? { ...options.runwayZone } : null;
+    const isDefaultAnchor = this.defaultGeoAnchor
+      && Math.abs(next.lat - this.defaultGeoAnchor.lat) < 1e-4
+      && Math.abs(next.lon - this.defaultGeoAnchor.lon) < 1e-4;
+    let flatZones;
+    if (options.flatZones !== undefined) {
+      flatZones = options.flatZones;
+    } else if (isDefaultAnchor) {
+      flatZones = undefined;
+    } else if (this.activeRunwayZone && Number.isFinite(this.activeRunwayZone.halfW) && Number.isFinite(this.activeRunwayZone.halfL)) {
+      const cx = this.activeRunwayZone.cx || worldSimAnchor.x;
+      const cz = this.activeRunwayZone.cz || worldSimAnchor.z;
+      flatZones = [{
+        minX: cx - this.activeRunwayZone.halfW,
+        maxX: cx + this.activeRunwayZone.halfW,
+        minZ: cz - this.activeRunwayZone.halfL,
+        maxZ: cz + this.activeRunwayZone.halfL,
+        height: 0,
+        blendMargin: 450
+      }];
+    } else {
+      flatZones = [];
+    }
     this.enableTerrainProvider({ simOffset: worldSimAnchor, flatZones });
     ['terrainGroup', 'islandsGroup', 'mountainsGroup', 'treesGroup'].forEach(name => {
       if (this[name]) this[name].visible = false;
@@ -807,6 +873,37 @@ class AirplaneGame {
     this.applyAirfieldMinimalism();
     if (typeof this.alignGimpoAirportToActiveGeo === 'function') this.alignGimpoAirportToActiveGeo();
     return true;
+  }
+
+  // Sample real Terrarium terrain elevation (metres MSL) at any WGS84 lat/lon.
+  async sampleSpawnElevationM(lat, lon, fallbackElevM = 0, timeoutMs = 1800) {
+    const TP = typeof window !== 'undefined' ? window.TerrainProvider : null;
+    const TE = typeof window !== 'undefined' ? window.TileEngine : null;
+    if (!TP || !TE || typeof TP.decodeTerrarium !== 'function' || typeof TP.lonLatToTilePixel !== 'function') {
+      return { elevationM: fallbackElevM, sampled: false };
+    }
+    try {
+      if (!this._spawnElevationEngine) {
+        this._spawnElevationEngine = TE.create({ maxBytes: 8 * 1024 * 1024, maxConcurrent: 2, timeoutMs });
+      }
+      const zoom = 11;
+      const tp = TP.lonLatToTilePixel(lon, lat, zoom);
+      const timer = new Promise((_, reject) => setTimeout(() => reject(new Error('elev timeout')), timeoutMs));
+      const pixels = await Promise.race([
+        this._spawnElevationEngine.loadTile(zoom, tp.x, tp.y),
+        timer
+      ]);
+      const px = Math.max(0, Math.min(255, Math.floor(tp.px)));
+      const py = Math.max(0, Math.min(255, Math.floor(tp.py)));
+      const idx = (py * 256 + px) * 4;
+      const elev = TP.decodeTerrarium(pixels[idx], pixels[idx + 1], pixels[idx + 2]);
+      if (Number.isFinite(elev)) {
+        return { elevationM: Math.max(0, Math.round(elev)), sampled: true };
+      }
+    } catch (_) {
+      // Offline or tile timeout: fall back cleanly.
+    }
+    return { elevationM: fallbackElevM, sampled: false };
   }
 
   /** Keep the 3D Tiles tangent plane centered near the aircraft during long-distance cruise. */

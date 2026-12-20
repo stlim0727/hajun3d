@@ -1261,18 +1261,62 @@
       this.toggleEmergencyPanel();
     }
 
-    // D-Pad POV Hat (Buttons 12, 13, 14, 15): 피치/롤 미세 트림
-    if (isJustPressed(12)) {
-      this.planeGroup.rotateX(-0.012);
+    // D-Pad / POV Hat (top-left cap button on HOTAS One): smooth 8-way camera look-around
+    // Supports both standard Gamepad buttons (12:Up, 13:Down, 14:Left, 15:Right) and
+    // Windows DirectInput POV Hat axis (axes[9]: -1.0..+1.0 in 8 steps, >1.1 = centered).
+    let hatX = 0;
+    let hatY = 0;
+    if (isPressed(12)) hatY -= 1;
+    if (isPressed(13)) hatY += 1;
+    if (isPressed(14)) hatX -= 1;
+    if (isPressed(15)) hatX += 1;
+    if (hatX === 0 && hatY === 0 && axes.length > 9 && typeof axes[9] === 'number' && axes[9] >= -1.05 && axes[9] <= 1.05) {
+      const hatDirs = [
+        [0, -1],  // N  (-1.000)
+        [1, -1],  // NE (-0.714)
+        [1, 0],   // E  (-0.429)
+        [1, 1],   // SE (-0.143)
+        [0, 1],   // S  (+0.143)
+        [-1, 1],  // SW (+0.429)
+        [-1, 0],  // W  (+0.714)
+        [-1, -1]  // NW (+1.000)
+      ];
+      const step = Math.max(0, Math.min(7, Math.round(((axes[9] + 1.0) / 2.0) * 7)));
+      hatX = hatDirs[step][0];
+      hatY = hatDirs[step][1];
     }
-    if (isJustPressed(13)) {
-      this.planeGroup.rotateX(0.012);
-    }
-    if (isJustPressed(14)) {
-      this.planeGroup.rotateZ(0.015);
-    }
-    if (isJustPressed(15)) {
-      this.planeGroup.rotateZ(-0.015);
+    if ((hatX !== 0 || hatY !== 0) && !this.isDestroyed && !this.screenPaused) {
+      const cs = typeof this.ensureCameraState === 'function' ? this.ensureCameraState() : this.cameraState;
+      if (cs) {
+        const len = Math.hypot(hatX, hatY) || 1;
+        const step = 1.65 * Math.min(0.05, Math.max(0.008, dt || 0.016));
+        const dYaw = (hatX / len) * step;
+        const dPitch = (hatY / len) * step;
+        switch (this.cameraMode) {
+          case '1st':
+            cs.lookYaw = Math.max(-2.1, Math.min(2.1, (cs.lookYaw || 0) + dYaw * 0.85));
+            cs.lookPitch = Math.max(-0.85, Math.min(0.95, (cs.lookPitch ?? -0.06) + dPitch * 0.85));
+            break;
+          case 'wing':
+            cs.wingLookYaw = Math.max(-1.2, Math.min(1.2, (cs.wingLookYaw || 0) + dYaw * 0.75));
+            cs.wingLookPitch = Math.max(-0.7, Math.min(0.7, (cs.wingLookPitch || 0) + dPitch * 0.75));
+            break;
+          case 'drone':
+            cs.droneOrbitAngle = (cs.droneOrbitAngle || 0) - dYaw;
+            cs.dronePitch = Math.max(-0.2, Math.min(0.9, (cs.dronePitch ?? 0.28) + dPitch * 0.5));
+            break;
+          case 'gear':
+            cs.gearLookYaw = Math.max(-1.2, Math.min(1.2, (cs.gearLookYaw || 0) - dYaw * 0.75));
+            cs.gearLookPitch = Math.max(-0.8, Math.min(0.8, (cs.gearLookPitch || 0) + dPitch * 0.75));
+            break;
+          case '3rd':
+          default:
+            cs.chaseYaw = (cs.chaseYaw || 0) - dYaw;
+            cs.chasePitch = Math.max(-1.1, Math.min(1.0, (cs.chasePitch || 0) + dPitch));
+            break;
+        }
+        if (typeof this.updatePovResetButton === 'function') this.updatePovResetButton();
+      }
     }
 
     for (let b = 0; b < buttons.length; b++) {

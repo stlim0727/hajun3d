@@ -102,3 +102,45 @@ test('Auto-detects active twist rudder axis on generic HOTAS when default axis 3
   assert.equal(game.hotasState.rudderAxisIndex, 4);
   assert.ok(game.hotasState.yaw > 0.4, `Expected auto-detected axis 4 to drive yaw, got ${game.hotasState.yaw}`);
 });
+
+test('HOTAS One POV Hat (buttons 12-15 and DirectInput axis 9) pans camera look-around', () => {
+  const pressed = (p) => ({ pressed: p });
+  const pad = {
+    id: 'T.Flight Hotas One (Vendor: 044f Product: b68d)',
+    connected: true,
+    axes: [0, 0, 1.0, 0, 0, 0, 0, 0, 0, 3.2857],
+    buttons: Array.from({ length: 16 }, () => pressed(false))
+  };
+  const game = createHarness(pad);
+  game.cameraMode = '1st';
+  game.cameraState = {
+    chaseYaw: 0, chasePitch: 0,
+    lookYaw: 0, lookPitch: -0.06,
+    wingLookYaw: 0, wingLookPitch: 0,
+    droneOrbitAngle: 0, dronePitch: 0.28,
+    gearLookYaw: 0, gearLookPitch: 0
+  };
+
+  // Centered axis 9 should not move camera
+  game.pollHOTAS(0.02);
+  assert.equal(game.cameraState.lookYaw, 0);
+  assert.equal(game.cameraState.lookPitch, -0.06);
+
+  // DirectInput POV Hat Right (E = -0.429) in 1st-person cockpit mode
+  pad.axes[9] = -0.42857;
+  game.pollHOTAS(0.02);
+  assert.ok(game.cameraState.lookYaw > 0, `Expected lookYaw > 0 when hat pushed right, got ${game.cameraState.lookYaw}`);
+
+  // DirectInput POV Hat Up (N = -1.0) in 1st-person cockpit mode
+  pad.axes[9] = -1.0;
+  const prevPitch = game.cameraState.lookPitch;
+  game.pollHOTAS(0.02);
+  assert.ok(game.cameraState.lookPitch < prevPitch, 'Expected lookPitch to move up when hat pushed up');
+
+  // Switch to 3rd-person chase mode and hold Button 14 (Left)
+  pad.axes[9] = 3.2857;
+  game.cameraMode = '3rd';
+  pad.buttons[14] = pressed(true);
+  game.pollHOTAS(0.02);
+  assert.ok(game.cameraState.chaseYaw > 0, `Expected chaseYaw > 0 when button 14 (left) held, got ${game.cameraState.chaseYaw}`);
+});

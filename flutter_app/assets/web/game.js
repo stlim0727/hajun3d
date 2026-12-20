@@ -233,11 +233,21 @@ window.startJejuFlyover = function() {
 
 window.openPlacePicker = function() {
   if (!window.airplaneGame) initGame();
+  if (window.LocationPicker && typeof window.LocationPicker.open === 'function') {
+    const current = window.airplaneGame && typeof window.airplaneGame.getSelectedPlace === 'function'
+      ? window.airplaneGame.getSelectedPlace()
+      : null;
+    window.LocationPicker.open(current);
+    return;
+  }
   const panel = document.getElementById('place-picker-panel');
   if (panel) panel.classList.remove('hidden');
 };
 
 window.closePlacePicker = function() {
+  if (window.LocationPicker && typeof window.LocationPicker.close === 'function') {
+    window.LocationPicker.close();
+  }
   const panel = document.getElementById('place-picker-panel');
   if (panel) panel.classList.add('hidden');
 };
