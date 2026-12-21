@@ -529,27 +529,89 @@
     airportLayer.clearLayers();
     const zoom = map.getZoom();
     const bounds = map.getBounds().pad(0.15);
+    const shouldCluster = zoom < 8;
+    const cellPx = zoom <= 3 ? 62 : (zoom <= 5 ? 54 : 46);
     const showMedium = zoom >= 5;
-    const maxAirports = zoom >= 8 ? 600 : (zoom >= 5 ? 450 : 350);
-    let count = 0;
+    const clusters = shouldCluster ? new Map() : null;
 
     for (let i = 0; i < api.airports.length; i++) {
       const a = api.airports[i];
-      if (!a.modeled && !showMedium && a.tier > 1) continue;
       if (!bounds.contains([a.lat, a.lon])) continue;
-      if (!a.modeled && count >= maxAirports) continue;
-      const color = a.modeled ? '#38bdf8' : (a.tier === 1 ? '#a78bfa' : '#94a3b8');
-      const radius = a.modeled ? 6 : (a.tier === 1 ? 4.2 : 3);
-      root.L.circleMarker([a.lat, a.lon], {
-        radius,
-        color,
-        fillColor: color,
-        fillOpacity: a.modeled ? 0.92 : (a.tier === 1 ? 0.8 : 0.65),
-        weight: a.modeled ? 1.8 : 1
-      }).on('click', () => selectPlace(a, { pan: false }))
-        .bindTooltip(`${a.iata || a.icao} · ${a.name}`)
-        .addTo(airportLayer);
-      count++;
+      if (a.modeled) {
+        root.L.circleMarker([a.lat, a.lon], {
+          radius: 6,
+          color: '#38bdf8',
+          fillColor: '#38bdf8',
+          fillOpacity: 0.92,
+          weight: 1.8
+        }).on('click', () => selectPlace(a, { pan: false }))
+          .bindTooltip(`${a.iata || a.icao} · ${a.name}`)
+          .addTo(airportLayer);
+        continue;
+      }
+      if (!shouldCluster) {
+        const color = a.tier === 1 ? '#a78bfa' : '#94a3b8';
+        const radius = a.tier === 1 ? 4.5 : 3.2;
+        root.L.circleMarker([a.lat, a.lon], {
+          radius,
+          color,
+          fillColor: color,
+          fillOpacity: a.tier === 1 ? 0.85 : 0.72,
+          weight: 1
+        }).on('click', () => selectPlace(a, { pan: false }))
+          .bindTooltip(`${a.iata || a.icao} · ${a.name}`)
+          .addTo(airportLayer);
+        continue;
+      }
+      // Cluster all airports in viewport (even medium ones at low zoom!) so counts stay accurate.
+      const pt = map.latLngToContainerPoint([a.lat, a.lon]);
+      const key = `${Math.floor(pt.x / cellPx)}:${Math.floor(pt.y / cellPx)}`;
+      let bucket = clusters.get(key);
+      if (!bucket) {
+        bucket = { count: 0, latSum: 0, lonSum: 0, sample: a, hasTier1: false };
+        clusters.set(key, bucket);
+      }
+      bucket.count++;
+      bucket.latSum += a.lat;
+      bucket.lonSum += a.lon;
+      if (a.tier === 1 && !bucket.hasTier1) {
+        bucket.hasTier1 = true;
+        bucket.sample = a;
+      }
+    }
+
+    if (clusters) {
+      for (const bucket of clusters.values()) {
+        const lat = bucket.latSum / bucket.count;
+        const lon = bucket.lonSum / bucket.count;
+        if (bucket.count === 1) {
+          const a = bucket.sample;
+          if (!showMedium && a.tier > 1) continue;
+          const color = a.tier === 1 ? '#a78bfa' : '#94a3b8';
+          const radius = a.tier === 1 ? 4.2 : 3;
+          root.L.circleMarker([a.lat, a.lon], {
+            radius,
+            color,
+            fillColor: color,
+            fillOpacity: a.tier === 1 ? 0.82 : 0.65,
+            weight: 1
+          }).on('click', () => selectPlace(a, { pan: false }))
+            .bindTooltip(`${a.iata || a.icao} · ${a.name}`)
+            .addTo(airportLayer);
+          continue;
+        }
+        const size = Math.min(54, Math.max(26, 20 + Math.round(Math.log2(bucket.count) * 5.2)));
+        const icon = root.L.divIcon({
+          className: 'lp-cluster-div',
+          html: `<div class="lp-cluster-circle" style="width:${size}px;height:${size}px">${bucket.count}</div>`,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2]
+        });
+        root.L.marker([lat, lon], { icon })
+          .on('click', () => map.setView([lat, lon], Math.min(10, zoom + 2), { animate: true }))
+          .bindTooltip(`${bucket.count}개 공항 · 탭해서 확대`)
+          .addTo(airportLayer);
+      }
     }
 
     for (let i = 0; i < api.scenic.length; i++) {
