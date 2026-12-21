@@ -34,11 +34,10 @@ test('climb input raises the elevator trailing edge', () => {
   assert.ok(state.targetElevator < 0, `expected negative elevator, got ${state.targetElevator}`);
 });
 
-test('right roll drives ailerons and coordinated right rudder', () => {
+test('right roll drives only ailerons without moving rudder', () => {
   const state = visualState({ keys: { left: false, right: true, up: false, down: false } });
   assert.ok(state.targetAileron > 0, `expected right-roll aileron, got ${state.targetAileron}`);
-  // Coordinated flight yaws the nose the same way as the roll, not against it.
-  assert.ok(state.targetRudder > 0, `expected coordinated right rudder, got ${state.targetRudder}`);
+  assert.equal(state.targetRudder, 0, `expected rudder to stay centered on roll input, got ${state.targetRudder}`);
 });
 
 test('right rudder input yaws the nose right', () => {
@@ -46,8 +45,22 @@ test('right rudder input yaws the nose right', () => {
   assert.ok(state.targetRudder > 0, `expected right rudder, got ${state.targetRudder}`);
 });
 
-test('left roll mirrors aileron and rudder directions', () => {
+test('left roll drives only ailerons without moving rudder', () => {
   const state = visualState({ keys: { left: true, right: false, up: false, down: false } });
   assert.ok(state.targetAileron < 0, `expected left-roll aileron, got ${state.targetAileron}`);
-  assert.ok(state.targetRudder < 0, `expected coordinated left rudder, got ${state.targetRudder}`);
+  assert.equal(state.targetRudder, 0, `expected rudder to stay centered on roll input, got ${state.targetRudder}`);
+});
+
+test('HOTAS twist rudder drives rudder independently from stick roll', () => {
+  const state = visualState({
+    hotasState: { connected: true, useTwistRudder: true, roll: 0.8, pitch: 0, yaw: 0 }
+  });
+  assert.ok(state.targetAileron > 0, `expected right-roll aileron, got ${state.targetAileron}`);
+  assert.equal(state.targetRudder, 0, `expected neutral rudder when stick is only tilted, got ${state.targetRudder}`);
+
+  const twisted = visualState({
+    hotasState: { connected: true, useTwistRudder: true, roll: 0, pitch: 0, yaw: -0.7 }
+  });
+  assert.equal(twisted.targetAileron, 0, `expected neutral aileron when stick is only twisted, got ${twisted.targetAileron}`);
+  assert.ok(twisted.targetRudder < 0, `expected left rudder on left twist, got ${twisted.targetRudder}`);
 });
