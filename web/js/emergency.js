@@ -482,40 +482,49 @@
     }
   },
 
-  // 1번 엔진 화염 & 연기 파티클 생성
+  // 1번 엔진 화염 & 연기 파티클 생성 (부드러운 소프트 빌보드 스프라이트)
   createEngineFireParticles() {
-    if (this.engineExhaustPoints.length === 0) return;
+    if (!this.engineExhaustPoints || this.engineExhaustPoints.length === 0) return;
     const leftEnginePos = this.engineExhaustPoints[0].clone().applyQuaternion(this.planeGroup.quaternion).add(this.planeGroup.position);
-
-    // 1. 실제 항공유 붉은 화염 (Realistic Red Engine Fire)
-    const fireGeo = new THREE.BoxGeometry(0.9, 0.9, 1.2);
-    const fireColors = [0xb91c1c, 0xdc2626, 0xef4444, 0xf97316];
-    const fireMat = new THREE.MeshBasicMaterial({
-      color: fireColors[Math.floor(Math.random() * fireColors.length)],
-      transparent: true,
-      opacity: 0.85
-    });
-    const fireP = new THREE.Mesh(fireGeo, fireMat);
-    fireP.position.copy(leftEnginePos).add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8));
     const backward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.planeGroup.quaternion);
-    fireP.velocity = backward.multiplyScalar(this.speed * 0.6 + 2.0).add(new THREE.Vector3((Math.random() - 0.5) * 1.5, Math.random() * 2.0, 0));
-    fireP.life = 0.45;
-    this.particles.push(fireP);
-    this.scene.add(fireP);
 
-    // 2. 짙은 검은 연기
-    const smokeGeo = new THREE.DodecahedronGeometry(1.2, 0);
-    const smokeMat = new THREE.MeshBasicMaterial({
-      color: 0x1e293b,
-      transparent: true,
-      opacity: 0.65
-    });
-    const smokeP = new THREE.Mesh(smokeGeo, smokeMat);
-    smokeP.position.copy(leftEnginePos).add(new THREE.Vector3((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.2, 2.0));
-    smokeP.velocity = backward.multiplyScalar(this.speed * 0.4 + 1.0).add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 1.5 + Math.random() * 1.5, 0));
-    smokeP.life = 0.9;
-    this.particles.push(smokeP);
-    this.scene.add(smokeP);
+    // 1. 실제 항공유 붉은-주황 화염
+    const fireColors = [0xfbbf24, 0xf97316, 0xef4444, 0xdc2626];
+    const fireColor = fireColors[Math.floor(Math.random() * fireColors.length)];
+    const fireP = typeof this.createSoftParticleSprite === 'function'
+      ? this.createSoftParticleSprite('fire', {
+          color: fireColor,
+          opacity: 0.85,
+          scale: 3.4 + Math.random() * 1.4,
+          growRate: 1.7,
+          life: 0.42 + Math.random() * 0.14
+        })
+      : null;
+    if (fireP) {
+      fireP.position.copy(leftEnginePos).add(new THREE.Vector3((Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8));
+      fireP.velocity = backward.clone().multiplyScalar(this.speed * 0.6 + 2.0).add(new THREE.Vector3((Math.random() - 0.5) * 1.5, Math.random() * 2.0, 0));
+      this.particles.push(fireP);
+      this.scene.add(fireP);
+    }
+
+    // 2. 부드럽게 퍼지는 짙은 검은 연기
+    const smokeColors = [0x1e293b, 0x334155, 0x475569];
+    const smokeColor = smokeColors[Math.floor(Math.random() * smokeColors.length)];
+    const smokeP = typeof this.createSoftParticleSprite === 'function'
+      ? this.createSoftParticleSprite('smoke', {
+          color: smokeColor,
+          opacity: 0.64,
+          scale: 4.5 + Math.random() * 2.4,
+          growRate: 3.6,
+          life: 1.2 + Math.random() * 0.4
+        })
+      : null;
+    if (smokeP) {
+      smokeP.position.copy(leftEnginePos).add(new THREE.Vector3((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.2, 2.0));
+      smokeP.velocity = backward.clone().multiplyScalar(this.speed * 0.4 + 1.0).add(new THREE.Vector3((Math.random() - 0.5) * 1.6, 1.5 + Math.random() * 1.8, 0));
+      this.particles.push(smokeP);
+      this.scene.add(smokeP);
+    }
   },
 
   // 비상 상황 실시간 물리 업데이트

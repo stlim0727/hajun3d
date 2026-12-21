@@ -10,20 +10,127 @@
   const SPEED_EFFECT_STORAGE_KEY = 'hajun3d_speed_effect_intensity';
 
   Object.assign(AirplaneGame.prototype, {
+  // 공용 소프트 연기·화염 텍스처 (1회 생성 캐시, Zero-GC)
+  getSoftSmokeTexture() {
+    if (this._softSmokeTex !== undefined) return this._softSmokeTex;
+    if (typeof document === 'undefined' || typeof THREE === 'undefined' || typeof THREE.CanvasTexture !== 'function') {
+      this._softSmokeTex = null;
+      return null;
+    }
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      this._softSmokeTex = null;
+      return null;
+    }
+    ctx.clearRect(0, 0, size, size);
+    // 여러 겹의 방사형 퍼프를 중첩해 부드럽고 불규칙한 실제 연기 실루엣 생성
+    const puffs = [
+      { x: 64, y: 64, r: 44, a: 0.42 },
+      { x: 46, y: 58, r: 34, a: 0.34 },
+      { x: 82, y: 60, r: 32, a: 0.32 },
+      { x: 58, y: 46, r: 30, a: 0.28 },
+      { x: 70, y: 78, r: 30, a: 0.26 },
+      { x: 48, y: 76, r: 24, a: 0.22 },
+      { x: 80, y: 74, r: 24, a: 0.22 }
+    ];
+    for (let i = 0; i < puffs.length; i++) {
+      const pf = puffs[i];
+      const g = ctx.createRadialGradient(pf.x, pf.y, pf.r * 0.08, pf.x, pf.y, pf.r);
+      g.addColorStop(0.0, `rgba(255, 255, 255, ${pf.a})`);
+      g.addColorStop(0.55, `rgba(235, 238, 244, ${pf.a * 0.55})`);
+      g.addColorStop(1.0, 'rgba(220, 224, 232, 0.0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(pf.x, pf.y, pf.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    this._softSmokeTex = tex;
+    return tex;
+  },
+
+  getSoftFireTexture() {
+    if (this._softFireTex !== undefined) return this._softFireTex;
+    if (typeof document === 'undefined' || typeof THREE === 'undefined' || typeof THREE.CanvasTexture !== 'function') {
+      this._softFireTex = null;
+      return null;
+    }
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      this._softFireTex = null;
+      return null;
+    }
+    ctx.clearRect(0, 0, size, size);
+    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 58);
+    g.addColorStop(0.0, 'rgba(255, 250, 220, 0.95)');
+    g.addColorStop(0.28, 'rgba(255, 190, 70, 0.85)');
+    g.addColorStop(0.58, 'rgba(239, 68, 68, 0.52)');
+    g.addColorStop(1.0, 'rgba(153, 27, 27, 0.0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(64, 64, 58, 0, Math.PI * 2);
+    ctx.fill();
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    this._softFireTex = tex;
+    return tex;
+  },
+
+  createSoftParticleSprite(kind, options = {}) {
+    if (typeof THREE === 'undefined' || typeof THREE.Sprite !== 'function' || typeof THREE.SpriteMaterial !== 'function') {
+      return null;
+    }
+    const isFire = kind === 'fire';
+    const tex = isFire ? this.getSoftFireTexture() : this.getSoftSmokeTexture();
+    const color = options.color !== undefined ? options.color : (isFire ? 0xff7b29 : 0x334155);
+    const baseOpacity = options.opacity !== undefined ? options.opacity : (isFire ? 0.88 : 0.65);
+    const mat = new THREE.SpriteMaterial({
+      map: tex || undefined,
+      color,
+      transparent: true,
+      opacity: baseOpacity,
+      depthWrite: false,
+      blending: (isFire && THREE.AdditiveBlending !== undefined) ? THREE.AdditiveBlending : THREE.NormalBlending
+    });
+    if (mat.rotation !== undefined) mat.rotation = Math.random() * Math.PI * 2;
+    const sprite = new THREE.Sprite(mat);
+    const baseScale = options.scale !== undefined ? options.scale : (isFire ? 2.8 : 3.2);
+    sprite.scale.set(baseScale, baseScale, 1);
+    sprite.isSoftSmoke = !isFire;
+    sprite.isSoftFire = isFire;
+    sprite.baseScale = baseScale;
+    sprite.growRate = options.growRate !== undefined ? options.growRate : (isFire ? 1.6 : 2.8);
+    sprite.baseOpacity = baseOpacity;
+    sprite.spinSpeed = (Math.random() - 0.5) * (isFire ? 2.2 : 1.1);
+    sprite.maxLife = options.life !== undefined ? options.life : (isFire ? 0.45 : 1.0);
+    sprite.life = sprite.maxLife;
+    sprite.disposeMaterial = true;
+    return sprite;
+  },
+
   // AI 항공기 굵고 웅장한 선명한 제트 비행운 파티클 (하늘에 뚜렷이 남음)
   createContrailParticle(pos, quat, sideOffset = 0) {
     if (!this.scene) return;
-    const geo = new THREE.SphereGeometry(4.8, 6, 6);
-    const mat = new THREE.MeshBasicMaterial({
+    const p = this.createSoftParticleSprite('smoke', {
       color: 0xffffff,
-      transparent: true,
-      opacity: 0.65
+      opacity: 0.48,
+      scale: 9.5,
+      growRate: 2.2,
+      life: 1.0
     });
-    const p = new THREE.Mesh(geo, mat);
+    if (!p) return;
     const offset = new THREE.Vector3(sideOffset, 0, 16).applyQuaternion(quat);
     p.position.copy(pos).add(offset);
     p.isContrail = true;
-    p.life = 1.0;
     this.scene.add(p);
     this.particles.push(p);
   },
@@ -32,13 +139,14 @@
   createTouchdownSmoke(pos) {
     if (!this.scene) return;
     for (let i = 0; i < 14; i++) {
-      const geo = new THREE.SphereGeometry(1.6 + Math.random() * 1.8, 6, 6);
-      const mat = new THREE.MeshBasicMaterial({
+      const p = this.createSoftParticleSprite('smoke', {
         color: 0xf1f5f9,
-        transparent: true,
-        opacity: 0.75
+        opacity: 0.58,
+        scale: 3.4 + Math.random() * 2.8,
+        growRate: 2.6,
+        life: 0.9 + Math.random() * 0.35
       });
-      const p = new THREE.Mesh(geo, mat);
+      if (!p) continue;
       p.position.set(
         pos.x + (Math.random() - 0.5) * 8,
         pos.y + 0.8 + Math.random() * 1.5,
@@ -49,7 +157,6 @@
         1.5 + Math.random() * 2.5,
         (Math.random() - 0.5) * 3
       );
-      p.life = 0.8;
       this.scene.add(p);
       this.particles.push(p);
     }
@@ -1077,17 +1184,31 @@
 
     if (!this._dmgSparkMat) {
       this._dmgSparkMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
-      this._dmgFireMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
-      this._dmgSmokeMat = new THREE.MeshBasicMaterial({ color: 0x1f2937, transparent: true, opacity: 0.78 });
-      this._dmgGeo = new THREE.BoxGeometry(0.45, 0.45, 1.05);
+      this._dmgSparkGeo = new THREE.BoxGeometry(0.14, 0.14, 0.85);
     }
 
-    const pGeo = this.sharedExhaustGeo || this._dmgGeo;
-    const pMat = kind === 'fire' ? this._dmgFireMat : (kind === 'smoke' ? this._dmgSmokeMat : this._dmgSparkMat);
     const limit = Math.min(count, 50 - this.particles.length);
 
     for (let i = 0; i < limit; i++) {
-      const p = new THREE.Mesh(pGeo, pMat);
+      let p = null;
+      if (kind === 'fire' || kind === 'smoke') {
+        const isFire = kind === 'fire';
+        const smokeColors = [0x1e293b, 0x334155, 0x475569];
+        const fireColors = [0xf97316, 0xef4444, 0xfbbf24];
+        p = this.createSoftParticleSprite(kind, {
+          color: isFire
+            ? fireColors[Math.floor(Math.random() * fireColors.length)]
+            : smokeColors[Math.floor(Math.random() * smokeColors.length)],
+          opacity: isFire ? 0.85 : 0.62,
+          scale: isFire ? (2.0 + Math.random() * 1.2) : (2.6 + Math.random() * 1.8),
+          growRate: isFire ? 1.8 : 3.4,
+          life: isFire ? (0.35 + Math.random() * 0.18) : (0.95 + Math.random() * 0.45)
+        });
+      }
+      if (!p) {
+        p = new THREE.Mesh(this._dmgSparkGeo, this._dmgSparkMat);
+        p.life = 0.25 + Math.random() * 0.15;
+      }
       p.position.copy(worldPos).add(new THREE.Vector3(
         (Math.random() - 0.5) * 0.8,
         (Math.random() - 0.5) * 0.5,
@@ -1099,14 +1220,12 @@
           Math.random() * 2.5 + 0.5,
           (Math.random() - 0.5) * 4.0
         ).addScaledVector(backward, Math.max(2, (this.speed || 0) * 0.4));
-        p.life = 0.25 + Math.random() * 0.15;
       } else {
         p.velocity = backward.clone().multiplyScalar(Math.max(4, (this.speed || 0) * 0.65)).add(new THREE.Vector3(
-          (Math.random() - 0.5) * 1.4,
-          Math.random() * 1.8 + 0.4,
-          (Math.random() - 0.5) * 1.4
+          (Math.random() - 0.5) * 1.6,
+          Math.random() * 2.0 + 0.5,
+          (Math.random() - 0.5) * 1.6
         ));
-        p.life = kind === 'fire' ? 0.35 : 0.65;
       }
       this.particles.push(p);
       this.scene.add(p);
@@ -1809,27 +1928,30 @@
     this.particles.push(flashCore);
     this.scene.add(flashCore);
 
-    // 2. 다단계 실제 항공유 붉은 화염구 (Realistic Red/Crimson Aviation Fireball Cluster)
-    const fireGeo = new THREE.SphereGeometry(3.2, 10, 10);
-    const fireColors = [0x991b1b, 0xb91c1c, 0xdc2626, 0xef4444, 0xea580c, 0xf97316];
-    for (let i = 0; i < 65; i++) {
+    // 2. 다단계 실제 항공유 화염구 (Soft Volumetric Fireball Sprites)
+    const fireColors = [0xffedd5, 0xfbbf24, 0xf97316, 0xef4444, 0xdc2626];
+    for (let i = 0; i < 48; i++) {
       const color = fireColors[Math.floor(Math.random() * fireColors.length)];
-      const p = new THREE.Mesh(fireGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.92 }));
+      const p = this.createSoftParticleSprite('fire', {
+        color,
+        opacity: 0.88,
+        scale: 8 + Math.random() * 10,
+        growRate: 2.4,
+        life: 0.85 + Math.random() * 0.45
+      });
+      if (!p) continue;
       p.position.copy(pos);
-      const scaleJitter = 0.7 + Math.random() * 0.75;
-      p.scale.setScalar(scaleJitter);
       const angle = Math.random() * Math.PI * 2;
-      const spd = 3.8 + Math.random() * 7.8;
-      p.velocity = new THREE.Vector3(Math.cos(angle) * spd, 2.8 + Math.random() * 6.8, Math.sin(angle) * spd);
-      p.life = 0.85 + Math.random() * 0.45;
+      const spd = 3.2 + Math.random() * 6.8;
+      p.velocity = new THREE.Vector3(Math.cos(angle) * spd, 2.5 + Math.random() * 6.0, Math.sin(angle) * spd);
       this.particles.push(p);
       this.scene.add(p);
     }
 
     // 3. 방사형 충격 불꽃 스트릭 (High-Velocity Red-Orange Ember Streaks)
-    const streakGeo = new THREE.BoxGeometry(0.22, 0.22, 2.1);
+    const streakGeo = new THREE.BoxGeometry(0.18, 0.18, 2.1);
     const streakColors = [0xdc2626, 0xef4444, 0xf97316, 0xfbbf24];
-    for (let k = 0; k < 36; k++) {
+    for (let k = 0; k < 32; k++) {
       const color = streakColors[Math.floor(Math.random() * streakColors.length)];
       const streak = new THREE.Mesh(streakGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 }));
       streak.position.copy(pos);
@@ -1849,17 +1971,22 @@
       this.scene.add(streak);
     }
 
-    // 4. 하늘로 치솟는 짙은 검은 항공유 연기 기둥 (Thick Black Jet-Fuel Smoke Column)
-    const smokeGeo = new THREE.DodecahedronGeometry(4.5, 1);
-    const smokeColors = [0x0f172a, 0x1e293b, 0x27272a];
-    for (let s = 0; s < 50; s++) {
+    // 4. 하늘로 치솟는 짙은 검은 항공유 연기 기둥 (Soft Billowing Jet-Fuel Smoke Column)
+    const smokeColors = [0x0f172a, 0x1e293b, 0x334155, 0x3f3f46];
+    for (let s = 0; s < 42; s++) {
       const color = smokeColors[Math.floor(Math.random() * smokeColors.length)];
-      const smoke = new THREE.Mesh(smokeGeo, new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.88, roughness: 1.0 }));
+      const smoke = this.createSoftParticleSprite('smoke', {
+        color,
+        opacity: 0.72,
+        scale: 12 + Math.random() * 14,
+        growRate: 3.1,
+        life: 1.9 + Math.random() * 1.1
+      });
+      if (!smoke) continue;
       smoke.position.copy(pos);
-      smoke.position.x += (Math.random() - 0.5) * 8;
-      smoke.position.z += (Math.random() - 0.5) * 8;
-      smoke.velocity = new THREE.Vector3((Math.random() - 0.5) * 1.5, 5.0 + Math.random() * 6.0, (Math.random() - 0.5) * 1.5);
-      smoke.life = 1.8 + Math.random() * 0.8;
+      smoke.position.x += (Math.random() - 0.5) * 10;
+      smoke.position.z += (Math.random() - 0.5) * 10;
+      smoke.velocity = new THREE.Vector3((Math.random() - 0.5) * 2.2, 4.5 + Math.random() * 6.0, (Math.random() - 0.5) * 2.2);
       this.particles.push(smoke);
       this.scene.add(smoke);
     }
@@ -2022,11 +2149,22 @@
   updateParticles(dt) {
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
-      p.life -= (p.isContrail ? 0.012 : 0.02);
+      p.life -= (p.isContrail ? 0.012 : (p.isSoftSmoke ? 0.018 : 0.02));
 
       if (p.isShockwave) {
         p.scale.multiplyScalar(1.08);
         p.material.opacity = p.life;
+      } else if (p.isSoftSmoke || p.isSoftFire) {
+        if (p.velocity) p.position.addScaledVector(p.velocity, dt * 12);
+        const progress = 1 - Math.max(0, p.life / (p.maxLife || 1));
+        const scale = (p.baseScale || 3) * (1 + progress * ((p.growRate || 2.5) - 1));
+        p.scale.set(scale, scale, 1);
+        if (p.material) {
+          p.material.opacity = (p.baseOpacity || 0.65) * Math.max(0, 1 - progress * progress);
+          if (p.material.rotation !== undefined && p.spinSpeed) {
+            p.material.rotation += p.spinSpeed * dt;
+          }
+        }
       } else if (p.isContrail) {
         p.scale.multiplyScalar(1.02);
         p.material.opacity = p.life * 0.45;
@@ -2037,6 +2175,9 @@
 
       if (p.life <= 0) {
         this.scene.remove(p);
+        if (p.disposeMaterial && p.material && typeof p.material.dispose === 'function') {
+          p.material.dispose();
+        }
         this.particles.splice(i, 1);
       }
     }
