@@ -522,9 +522,57 @@
     }
   }
 
+  function renderVisibleMarkers() {
+    if (!map || !airportLayer || !root.L) return;
+    const api = dir();
+    if (!api) return;
+    airportLayer.clearLayers();
+    const zoom = map.getZoom();
+    const bounds = map.getBounds().pad(0.15);
+    const showMedium = zoom >= 5;
+    const maxAirports = zoom >= 8 ? 600 : (zoom >= 5 ? 450 : 350);
+    let count = 0;
+
+    for (let i = 0; i < api.airports.length; i++) {
+      const a = api.airports[i];
+      if (!a.modeled && !showMedium && a.tier > 1) continue;
+      if (!bounds.contains([a.lat, a.lon])) continue;
+      if (!a.modeled && count >= maxAirports) continue;
+      const color = a.modeled ? '#38bdf8' : (a.tier === 1 ? '#a78bfa' : '#94a3b8');
+      const radius = a.modeled ? 6 : (a.tier === 1 ? 4.2 : 3);
+      root.L.circleMarker([a.lat, a.lon], {
+        radius,
+        color,
+        fillColor: color,
+        fillOpacity: a.modeled ? 0.92 : (a.tier === 1 ? 0.8 : 0.65),
+        weight: a.modeled ? 1.8 : 1
+      }).on('click', () => selectPlace(a, { pan: false }))
+        .bindTooltip(`${a.iata || a.icao} · ${a.name}`)
+        .addTo(airportLayer);
+      count++;
+    }
+
+    for (let i = 0; i < api.scenic.length; i++) {
+      const s = api.scenic[i];
+      if (!bounds.contains([s.lat, s.lon])) continue;
+      root.L.circleMarker([s.lat, s.lon], {
+        radius: 5,
+        color: '#f59e0b',
+        fillColor: '#fbbf24',
+        fillOpacity: 0.92,
+        weight: 1.5
+      }).on('click', () => selectPlace(s, { pan: false }))
+        .bindTooltip(`${s.icon} ${s.name}`)
+        .addTo(airportLayer);
+    }
+  }
+
   async function initMap() {
     if (map) {
-      setTimeout(() => map.invalidateSize(), 60);
+      setTimeout(() => {
+        map.invalidateSize();
+        renderVisibleMarkers();
+      }, 60);
       return;
     }
     try {
@@ -532,35 +580,15 @@
       const mapEl = modalEl.querySelector('#lp-map');
       const fallbackEl = modalEl.querySelector('#lp-map-fallback');
       fallbackEl.classList.add('hidden');
-      map = L.map(mapEl, { zoomControl: true, worldCopyJump: true })
+      map = L.map(mapEl, { zoomControl: true, worldCopyJump: true, preferCanvas: true })
         .setView([selectedPlace.lat, selectedPlace.lon], 5);
       const def = BASEMAPS[currentBasemap];
       mapEl.classList.toggle('lp-dark-tiles', Boolean(def.darkFilter));
       baseLayer = L.tileLayer(def.url, { attribution: def.attr, maxZoom: 18 }).addTo(map);
 
       airportLayer = L.layerGroup().addTo(map);
-      const api = dir();
-      if (api) {
-        for (const a of api.airports) {
-          const color = a.modeled ? '#38bdf8' : '#a78bfa';
-          L.circleMarker([a.lat, a.lon], {
-            radius: a.modeled ? 6 : 4,
-            color,
-            fillColor: color,
-            fillOpacity: 0.85,
-            weight: 1.5
-          }).on('click', () => selectPlace(a, { pan: false })).bindTooltip(`${a.iata} · ${a.name}`).addTo(airportLayer);
-        }
-        for (const s of api.scenic) {
-          L.circleMarker([s.lat, s.lon], {
-            radius: 5,
-            color: '#f59e0b',
-            fillColor: '#fbbf24',
-            fillOpacity: 0.9,
-            weight: 1.5
-          }).on('click', () => selectPlace(s, { pan: false })).bindTooltip(`${s.icon} ${s.name}`).addTo(airportLayer);
-        }
-      }
+      renderVisibleMarkers();
+      map.on('moveend zoomend', renderVisibleMarkers);
 
       map.on('click', (e) => {
         selectPlace({
