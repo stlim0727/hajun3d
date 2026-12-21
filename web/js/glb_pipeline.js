@@ -164,6 +164,7 @@
         md80: 45.1,
         concorde: 61.7,
         amphibian: 19.8,
+        atr72: 27.17,
         ancestor: 12.3
       };
     }
@@ -184,6 +185,8 @@
       scene.position.x = 0;
       if (type === 'amphibian') {
         scene.position.y = -box.min.y * scale - 4.72;
+      } else if (type === 'atr72') {
+        scene.position.y = -box.min.y * scale - 6.84;
       } else if (type.startsWith('a320')) {
         scene.position.y = -center.y * scale + 1.83;
       } else if (type === 'a350') {
@@ -197,7 +200,7 @@
       }
       scene.position.z = -center.z * scale;
 
-      if (type.startsWith('a320') || type === 'a350') {
+      if (type.startsWith('a320') || type === 'a350' || type === 'atr72') {
         scene.rotation.set(0, Math.PI, 0);
       } else {
         scene.rotation.set(0, 0, 0);
@@ -1450,15 +1453,18 @@
       tryFetch(0);
     };
 
-    // 1. 비행기 로드 (현재 기종 또는 기본 A320)
+    // 1. 비행기 로드 (현재 기종 또는 기본 A320 — atr72 등은 절대 저익 제트기로 폴백하지 않음)
     const planeName = this.currentPlaneType || 'a320';
-    parseAndMountGLB(planeName, [`models/${planeName}.glb`, `assets/models/${planeName}.glb`, 'models/airplane.glb'], (scene, buf, animations) => {
+    const planePaths = planeName === 'atr72'
+      ? [`models/${planeName}.glb`, `assets/models/${planeName}.glb`]
+      : [`models/${planeName}.glb`, `assets/models/${planeName}.glb`, 'models/airplane.glb'];
+    parseAndMountGLB(planeName, planePaths, (scene, buf, animations) => {
       this.applyGLBScene(scene, `${planeName}.glb`, animations);
       this.glbPlaneBuffer = buf;
     });
 
     // 모든 기종 백그라운드 프리페치 유지 (기종 변경 즉시 반응)
-    ['a320', 'a350', 'b737_max8', 'b737_200', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'ancestor'].forEach(m => {
+    ['a320', 'a350', 'b737_max8', 'b737_200', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'atr72', 'ancestor'].forEach(m => {
       if (!this.glbBuffers[m]) {
         fetch(`models/${m}.glb`)
           .then(r => r.ok ? r.arrayBuffer() : null)
@@ -1851,6 +1857,7 @@
       b747: 'B747-400 점보',
       concorde: '콩코드 초음속기',
       amphibian: 'CL-215 수륙양용기',
+      atr72: 'ATR 72-600 터보프롭',
       ancestor: '1903 조상 비행기'
     };
     const planeName = names[type] || type.toUpperCase();
