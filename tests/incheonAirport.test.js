@@ -91,13 +91,18 @@ test('Incheon Airport remains at the playable -45000 route and stays visible wit
 });
 
 test('applyGeoTilesFlattenZones patches 3D tile materials to flatten mountains over Incheon Airport and approach corridor', () => {
+  class Vector2 {
+    constructor(x = 0, y = 0) { this.x = x; this.y = y; }
+    set(x, y) { this.x = x; this.y = y; return this; }
+    copy(v) { this.x = v.x; this.y = v.y; return this; }
+  }
   class Vector3 {
     constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
     set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
     copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
   }
   const sandbox = {
-    THREE: { Vector3 },
+    THREE: { Vector2, Vector3 },
     window: {},
     document: { getElementById: () => null },
     location: { protocol: 'http:', hostname: 'localhost' },

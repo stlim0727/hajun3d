@@ -11,6 +11,11 @@ const uiSource = fs.readFileSync(path.resolve(__dirname, '../web/js/ui.js'), 'ut
 const effectsSource = fs.readFileSync(path.resolve(__dirname, '../web/js/effects.js'), 'utf8');
 
 function createThreeStub() {
+  class Vector2 {
+    constructor(x = 0, y = 0) { this.x = x; this.y = y; }
+    set(x, y) { this.x = x; this.y = y; return this; }
+    copy(v) { this.x = v.x; this.y = v.y; return this; }
+  }
   class Vector3 {
     constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
     set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
@@ -57,6 +62,7 @@ function createThreeStub() {
     }
   }
   return {
+    Vector2,
     Vector3,
     Color,
     BufferAttribute,
