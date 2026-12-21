@@ -530,7 +530,7 @@
     const zoom = map.getZoom();
     const bounds = map.getBounds().pad(0.15);
     const shouldCluster = zoom < 8;
-    const cellPx = zoom <= 3 ? 62 : (zoom <= 5 ? 54 : 46);
+    const cellPx = zoom <= 3 ? 38 : (zoom <= 5 ? 32 : 28);
     const showMedium = zoom >= 5;
     const clusters = shouldCluster ? new Map() : null;
 
