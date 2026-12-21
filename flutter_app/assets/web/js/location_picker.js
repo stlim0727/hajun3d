@@ -17,13 +17,15 @@
   const BASEMAPS = {
     dark: {
       label: '지도',
-      url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-      attr: '&copy; OSM &copy; CARTO'
+      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      attr: '&copy; OpenStreetMap contributors',
+      darkFilter: true
     },
     sat: {
       label: '위성',
       url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      attr: 'Tiles &copy; Esri'
+      attr: 'Tiles &copy; Esri',
+      darkFilter: false
     }
   };
 
@@ -473,6 +475,8 @@
     const def = BASEMAPS[currentBasemap];
     if (baseLayer) map.removeLayer(baseLayer);
     baseLayer = root.L.tileLayer(def.url, { attribution: def.attr, maxZoom: 18 }).addTo(map);
+    const mapEl = modalEl.querySelector('#lp-map');
+    if (mapEl) mapEl.classList.toggle('lp-dark-tiles', Boolean(def.darkFilter));
     const btn = modalEl.querySelector('#lp-basemap-btn');
     btn.textContent = currentBasemap === 'dark' ? '🛰️ 위성' : '🗺️ 지도';
   }
@@ -531,6 +535,7 @@
       map = L.map(mapEl, { zoomControl: true, worldCopyJump: true })
         .setView([selectedPlace.lat, selectedPlace.lon], 5);
       const def = BASEMAPS[currentBasemap];
+      mapEl.classList.toggle('lp-dark-tiles', Boolean(def.darkFilter));
       baseLayer = L.tileLayer(def.url, { attribution: def.attr, maxZoom: 18 }).addTo(map);
 
       airportLayer = L.layerGroup().addTo(map);

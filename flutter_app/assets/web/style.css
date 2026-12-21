@@ -4780,6 +4780,9 @@ a.landmark-name:hover {
 
 .lp-map-wrap { position: relative; flex: 1; min-width: 0; background: #0f172a; }
 .lp-map { width: 100%; height: 100%; }
+.lp-map.lp-dark-tiles .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
 .lp-map-fallback {
   position: absolute;
   inset: 0;
