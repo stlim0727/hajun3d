@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Sky Explorer 3D - 3D 비행기 게임</title>
-  <link rel="stylesheet" href="style.css?v=20261221b">
+  <link rel="stylesheet" href="style.css?v=20261221c">
   <!-- Unified Three.js + GLTF/GLB pipeline + optional 3D Tiles (offline-safe local bundle) -->
   <script src="js/three_core_bundle.js?v=20261123f"></script>
   <!-- Headless 120 Hz 6-DOF Physics Core (@stlim0727/flightsim-core); precedes geo/tile adapters -->
@@ -893,13 +893,19 @@
             <option value="ancestor">1903 조상 비행기</option>
           </select>
         </label>
-        <label class="setup-field">
+        <div class="setup-field">
           <span class="setup-label">출발 장소</span>
           <div class="setup-place-row">
-            <select id="place-select" aria-label="비행 시작 장소 선택"></select>
-            <button id="open-map-picker-btn" class="btn-secondary map-picker-trigger" type="button" onclick="window.openPlacePicker()" title="지도에서 전 세계 위치 선택">🗺️ 지도</button>
+            <label class="setup-place-col">
+              <span class="setup-sublabel">빠른 선택</span>
+              <select id="place-select" aria-label="출발 장소 빠른 선택 (프리셋)"></select>
+            </label>
+            <div class="setup-place-col">
+              <span class="setup-sublabel">세계 지도</span>
+              <button id="open-map-picker-btn" class="btn-secondary map-picker-trigger" type="button" onclick="window.openPlacePicker()" title="지도에서 전 세계 위치 선택">🗺️ 지도 선택</button>
+            </div>
           </div>
-        </label>
+        </div>
       </div>
 
       <p class="lobby-hint">

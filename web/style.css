@@ -4640,17 +4640,50 @@ a.landmark-name:hover {
    Google Maps-style Location Picker Modal
    ============================================================================ */
 .setup-place-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
-  align-items: center;
+  align-items: stretch;
 }
-.setup-place-row select { flex: 1; min-width: 0; }
-.map-picker-trigger {
-  white-space: nowrap;
-  padding: 6px 10px;
-  font-size: 12px;
+.setup-place-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.setup-sublabel {
+  font-size: 10px;
   font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.4px;
+}
+.setup-place-row select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+}
+.map-picker-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
   border-radius: 8px;
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.map-picker-trigger:hover {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.22);
 }
 
 .lp-modal {
