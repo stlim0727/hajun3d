@@ -600,7 +600,7 @@
             .addTo(airportLayer);
           continue;
         }
-        const size = Math.min(54, Math.max(26, 20 + Math.round(Math.log2(bucket.count) * 5.2)));
+        const size = Math.min(34, Math.max(20, 15 + Math.round(Math.log2(bucket.count) * 3.2)));
         const icon = root.L.divIcon({
           className: 'lp-cluster-div',
           html: `<div class="lp-cluster-circle" style="width:${size}px;height:${size}px">${bucket.count}</div>`,
