@@ -653,6 +653,32 @@
       map.on('moveend zoomend', renderVisibleMarkers);
 
       map.on('click', (e) => {
+        const api = dir();
+        if (api && e.containerPoint) {
+          const snapPx = (L.Browser && L.Browser.mobile) ? 26 : 20;
+          let best = null;
+          let bestScore = Infinity;
+          const checkList = (list) => {
+            for (let i = 0; i < list.length; i++) {
+              const p = list[i];
+              const pxDist = map.latLngToContainerPoint([p.lat, p.lon]).distanceTo(e.containerPoint);
+              if (pxDist > snapPx) continue;
+              // Slightly favor modeled airports and tier-1 hubs when dots overlap.
+              const bonus = p.modeled ? 6 : (p.type === 'scenic' ? 3 : (p.tier === 1 ? 2 : 0));
+              const score = pxDist - bonus;
+              if (score < bestScore) {
+                bestScore = score;
+                best = p;
+              }
+            }
+          };
+          checkList(api.airports);
+          checkList(api.scenic);
+          if (best) {
+            selectPlace(best, { pan: false });
+            return;
+          }
+        }
         selectPlace({
           id: `PIN-${e.latlng.lat.toFixed(4)},${e.latlng.lng.toFixed(4)}`,
           name: `선택 지점 (${e.latlng.lat.toFixed(3)}°, ${e.latlng.lng.toFixed(3)}°)`,
