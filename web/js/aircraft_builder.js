@@ -816,6 +816,8 @@
     this.landingGears = [];
     this.wheels = [];
     this.turbofans = [];
+    this.propellerBlades = [];
+    this.propellerDisks = [];
     this.engineExhaustPoints = [];
     this.debrisPieces = [];
     this.isNoseDented = false;
@@ -2559,11 +2561,35 @@
         spinner.position.set(0, 0, -3.2);
         eng.add(spinner);
 
+        // 3엽 가변 피치 프로펠러 허브 (페더링 지원)
+        const propHub = new THREE.Group();
+        propHub.position.set(0, 0, -2.82);
+        const bladeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.35 });
+        const tipMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+        for (let b = 0; b < 3; b++) {
+          const bladePivot = new THREE.Group();
+          bladePivot.rotation.z = (b / 3) * Math.PI * 2;
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.25, 0.06), bladeMat);
+          blade.position.set(0, 1.15, 0);
+          blade.rotation.y = 0.25;
+          blade.userData.basePitch = 0.25;
+          bladePivot.add(blade);
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.07), tipMat);
+          tip.position.set(0, 2.22, 0);
+          bladePivot.add(tip);
+          this.propellerBlades.push(blade);
+          propHub.add(bladePivot);
+        }
+        eng.add(propHub);
+        this.turbofans.push(propHub);
+
         const propDisk = new THREE.Mesh(
           new THREE.CircleGeometry(2.4, 24),
-          new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
         );
         propDisk.position.set(0, 0, -2.8);
+        propDisk.userData.baseOpacity = 0.24;
+        this.propellerDisks.push(propDisk);
         eng.add(propDisk);
 
         const exPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.8, 10), chromeMat);
@@ -2770,6 +2796,8 @@
           const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.95, 0.05), propBladeMat);
           blade.position.set(0, 1.05, 0);
           blade.rotation.y = 0.25;
+          blade.userData.basePitch = 0.25;
+          this.propellerBlades.push(blade);
           bladePivot.add(blade);
           const tip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.06), propTipMat);
           tip.position.set(0, 1.98, 0);
@@ -2785,6 +2813,8 @@
           new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
         );
         propDisk.position.set(0, 0, -2.58);
+        propDisk.userData.baseOpacity = 0.16;
+        this.propellerDisks.push(propDisk);
         eng.add(propDisk);
 
         eng.position.set(ex, 1.18, -1.65);
@@ -2945,9 +2975,12 @@
         pHub.rotation.x = Math.PI / 2;
         propAssembly.add(pHub);
 
-        // 2엽 목재 프로펠러 블레이드 (지름 2.4m)
+        // 2엽 목재 프로펠러 블레이드 (지름 2.4m, 페더링 지원)
         const bladeGeo = new THREE.BoxGeometry(0.18, 2.4, 0.05);
         const bladeMesh = new THREE.Mesh(bladeGeo, propMat);
+        bladeMesh.rotation.y = 0.22;
+        bladeMesh.userData.basePitch = 0.22;
+        this.propellerBlades.push(bladeMesh);
         propAssembly.add(bladeMesh);
 
         this.turbofans.push(propAssembly); // 엔진 스로틀/속도에 따라 고속 회전!

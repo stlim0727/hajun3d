@@ -492,6 +492,9 @@
         case 'KeyR':
           this.toggleReverseThrust();
           break;
+        case 'KeyH':
+          if (typeof this.togglePropFeather === 'function') this.togglePropFeather();
+          break;
         case 'KeyT':
           this.recenterGyro();
           break;

@@ -685,7 +685,8 @@
 
     const brakes = (this.keys.brake || this.isBellySliding) ? 1.0 : 0.0;
     const gearHandleDown = !this.isGearCollapsed && Boolean(this.gearExtended);
-    const activeThrottle = THREE.MathUtils.clamp(this.isEngineOff ? 0 : (this.throttle || 0), 0, 1);
+    const propFeathered = Boolean(this.isPropFeathered && typeof this.isPropellerAircraft === 'function' && this.isPropellerAircraft());
+    const activeThrottle = (this.isEngineOff || propFeathered) ? 0 : THREE.MathUtils.clamp(this.throttle || 0, 0, 1);
 
     if (this.tailFinDetached) {
       // JAL 123 전 유압 상실: 요크 상하(승강타) 불능 → 엔진 출력(스로틀)으로 피치/고도 조종, 좌우 롤은 요크 유지

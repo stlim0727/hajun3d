@@ -83,6 +83,9 @@
     if (activeBtn) activeBtn.classList.add('active');
 
     this.currentPlaneType = type;
+    this.isPropFeathered = false;
+    this._propPitchAngle = 0.25;
+    if (typeof this.updatePropFeatherUI === 'function') this.updatePropFeatherUI();
     this.groundY = (type === 'ancestor') ? 1.65 : 6.84;
     this.gearExtended = true;
     this.gearPhase = 'DOWN';
@@ -1338,6 +1341,39 @@
     if (this.reverserBtn) {
       if (this.reverseThrustActive) this.reverserBtn.classList.add('reverser-active');
       else this.reverserBtn.classList.remove('reverser-active');
+    }
+  },
+
+  isPropellerAircraft(type) {
+    const t = String(type || this.currentPlaneType || '').toLowerCase();
+    return t === 'atr72' || t === 'amphibian' || t === 'cl215' || t === 'ancestor';
+  },
+
+  togglePropFeather() {
+    if (!this.isPropellerAircraft()) {
+      this.showPopup('ℹ️ 제트기에는 프로펠러 페더링(Feathering) 기능이 없습니다. (ATR 72 · CL-215 · 1903 비행기 전용)');
+      return false;
+    }
+    this.isPropFeathered = !this.isPropFeathered;
+    this.updatePropFeatherUI();
+    if (this.isPropFeathered) {
+      this.showPopup('🪶 프로펠러 페더링(FEATHER) ON! 블레이드를 바람 방향으로 정렬해 항력을 최소화하고 추력을 차단합니다. (단축키 H)');
+    } else {
+      this.showPopup('🔄 프로펠러 언페더(UNFEATHER) 완료! 블레이드를 정상 운전 피치로 복귀시킵니다. (단축키 H)');
+    }
+    return this.isPropFeathered;
+  },
+
+  updatePropFeatherUI() {
+    const isProp = this.isPropellerAircraft();
+    const btn = document.getElementById('feather-btn');
+    const txt = document.getElementById('feather-text');
+    if (btn) {
+      btn.classList.toggle('hidden', !isProp);
+      btn.classList.toggle('reverser-active', Boolean(isProp && this.isPropFeathered));
+    }
+    if (txt) {
+      txt.textContent = this.isPropFeathered ? '페더링 ON' : '페더링 OFF';
     }
   },
 
