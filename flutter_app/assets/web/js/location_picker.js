@@ -655,16 +655,19 @@
       map.on('click', (e) => {
         const api = dir();
         if (api && e.containerPoint) {
-          const snapPx = (L.Browser && L.Browser.mobile) ? 26 : 20;
+          const snapPx = (L.Browser && L.Browser.mobile) ? 15 : 12;
+          const zoom = map.getZoom();
+          const showMedium = zoom >= 5;
           let best = null;
           let bestScore = Infinity;
           const checkList = (list) => {
             for (let i = 0; i < list.length; i++) {
               const p = list[i];
+              // Don't snap to hidden medium airports at low zoom.
+              if (p.type === 'airport' && !p.modeled && !showMedium && p.tier > 1) continue;
               const pxDist = map.latLngToContainerPoint([p.lat, p.lon]).distanceTo(e.containerPoint);
               if (pxDist > snapPx) continue;
-              // Slightly favor modeled airports and tier-1 hubs when dots overlap.
-              const bonus = p.modeled ? 6 : (p.type === 'scenic' ? 3 : (p.tier === 1 ? 2 : 0));
+              const bonus = p.modeled ? 3 : (p.type === 'scenic' ? 2 : (p.tier === 1 ? 1 : 0));
               const score = pxDist - bonus;
               if (score < bestScore) {
                 bestScore = score;
