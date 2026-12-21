@@ -221,10 +221,11 @@
     this.placeSelect = document.getElementById('place-select');
     this.placeCoords = document.getElementById('place-coords');
     if (this.placeSelect) {
+      const prevValue = this.placeSelect.value;
+      this.placeSelect.innerHTML = '';
       const placeholder = document.createElement('option');
       placeholder.value = '';
       placeholder.textContent = '기본 공항 선택 (Gimhae)';
-      placeholder.selected = true;
       this.placeSelect.appendChild(placeholder);
       for (const preset of this.getPlacePresets()) {
         const option = document.createElement('option');
@@ -234,6 +235,11 @@
         option.dataset.lon = String(preset.lon);
         option.dataset.elev = String(preset.elevationM || 0);
         this.placeSelect.appendChild(option);
+      }
+      if (prevValue && Array.from(this.placeSelect.options).some((o) => o.value === prevValue)) {
+        this.placeSelect.value = prevValue;
+      } else {
+        placeholder.selected = true;
       }
       this.placeSelect.addEventListener('change', () => this.updateSelectedPlaceReadout());
       this.updateSelectedPlaceReadout();
