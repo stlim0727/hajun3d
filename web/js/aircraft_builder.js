@@ -442,18 +442,20 @@
       : (type === 'dc10' ? 'HL7310'
       : (type === 'md80' ? 'HL7204'
       : (type === 'b737_200' ? 'HL7237'
+      : (type === 'atr72' ? 'HL5210'
       : (type === 'b737_max8' ? 'HL8378'
       : (type === 'a320' ? 'HL8031'
       : (type === 'a350' ? 'HL8500'
-      : (type === 'concorde' ? 'F-BTSC' : 'RESCUE-01')))))));
+      : (type === 'concorde' ? 'F-BTSC' : 'RESCUE-01'))))))));
     const modelTitle = (type === 'b747') ? 'BOEING 747-400'
       : (type === 'dc10' ? 'McDONNELL DOUGLAS DC-10'
       : (type === 'md80' ? 'MD-80 TWIN JET'
       : (type === 'b737_200' ? 'BOEING 737-200 ADV'
+      : (type === 'atr72' ? 'ATR 72-600'
       : (type === 'b737_max8' ? 'BOEING 737 MAX 8'
       : (type === 'a320' ? 'AIRBUS A320'
       : (type === 'a350' ? 'AIRBUS A350-900 XWB'
-      : (type === 'concorde' ? 'CONCORDE SST' : 'CANADAIR CL-215')))))));
+      : (type === 'concorde' ? 'CONCORDE SST' : 'CANADAIR CL-215'))))))));
 
     // 좌현(Port, X=1536) 텍스트
     ctx.save();
@@ -2646,6 +2648,189 @@
       makeGear(0, -0.6, -11.5, true, false);
       makeGear(-4.0, -0.6, 1.5, false, false);
       makeGear(4.0, -0.6, 1.5, false, false);
+    } else if (type === 'atr72') {
+      // ★ ATR 72-600 쌍발 터보프롭 지역 여객기 (High-wing, T-tail, Twin 6-blade turboprops)
+      const atrBellyMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.38, metalness: 0.15 });
+      const propBladeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.35 });
+      const propTipMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+      // 1. 슬림한 원통형 여객기 동체 (전장 ~27.2m)
+      const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 18.0, 20), fuselageMat);
+      fuselage.rotation.x = Math.PI / 2;
+      fuselage.castShadow = true;
+      fuselage.receiveShadow = true;
+      this.planeGroup.add(fuselage);
+
+      // 기수 노즈 콘
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(1.42, 18, 14), fuselageMat);
+      nose.scale.set(1.0, 0.96, 2.3);
+      nose.position.set(0, -0.05, -9.0);
+      this.planeGroup.add(nose);
+
+      const radome = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 }));
+      radome.scale.set(1.0, 0.95, 1.35);
+      radome.position.set(0, -0.14, -12.05);
+      this.planeGroup.add(radome);
+
+      // 조종석 윈드쉴드
+      const cockpitGlass = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.58, 1.4), glassMat);
+      cockpitGlass.position.set(0, 0.82, -10.3);
+      cockpitGlass.rotation.x = -0.38;
+      this.planeGroup.add(cockpitGlass);
+
+      // 테일 콘 (상향 경사)
+      const tailCone = new THREE.Mesh(new THREE.ConeGeometry(1.42, 6.2, 18), fuselageMat);
+      tailCone.rotation.x = Math.PI / 2 + 0.08;
+      tailCone.position.set(0, 0.25, 12.0);
+      this.planeGroup.add(tailCone);
+
+      // 측면 블루 도장 띠 (Cheatline)
+      const cheatLine = new THREE.Mesh(new THREE.BoxGeometry(2.88, 0.34, 17.5), atrBellyMat);
+      cheatLine.position.set(0, -0.25, 0);
+      this.planeGroup.add(cheatLine);
+
+      // 객실 창문열 (좌/우 16개씩)
+      const winGeo = new THREE.BoxGeometry(0.08, 0.34, 0.42);
+      for (let w = 0; w < 16; w++) {
+        const wz = -7.0 + w * 0.95;
+        [-1.4, 1.4].forEach(wx => {
+          const win = new THREE.Mesh(winGeo, glassMat);
+          win.position.set(wx, 0.32, wz);
+          this.planeGroup.add(win);
+        });
+      }
+
+      // 동체 하부 메인기어 수납 스폰슨 페어링
+      const sponson = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.95, 6.2), fuselageMat);
+      sponson.position.set(0, -1.15, 0.6);
+      sponson.castShadow = true;
+      this.planeGroup.add(sponson);
+
+      // 2. 고익(High-wing) 직선형 테이퍼 주익 (스팬 27.05m)
+      const wingGroup = new THREE.Group();
+      const centerWing = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.46, 2.7), wingMat);
+      centerWing.position.set(0, 1.48, -0.2);
+      centerWing.castShadow = true;
+      wingGroup.add(centerWing);
+
+      [-1, 1].forEach(sign => {
+        const isLeft = sign < 0;
+        const innerWing = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.36, 2.4), wingMat);
+        innerWing.position.set(sign * 8.4, 1.56, -0.1);
+        innerWing.rotation.z = sign * 0.02;
+        innerWing.castShadow = true;
+        wingGroup.add(innerWing);
+
+        // 가동 에일러론
+        const aileronPivot = new THREE.Group();
+        aileronPivot.position.set(sign * 10.6, 1.58, 1.1);
+        const aileronMesh = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 0.72), wingMat);
+        aileronMesh.position.set(0, 0, 0.36);
+        aileronPivot.add(aileronMesh);
+        wingGroup.add(aileronPivot);
+        if (isLeft) this.controlSurfaces.leftAileron = aileronPivot;
+        else this.controlSurfaces.rightAileron = aileronPivot;
+
+        // 가동 플랩
+        const flapPivot = new THREE.Group();
+        flapPivot.position.set(sign * 5.2, 1.44, 1.15);
+        const flapMesh = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.16, 0.85), wingMat);
+        flapMesh.position.set(0, 0, 0.42);
+        flapPivot.add(flapMesh);
+        wingGroup.add(flapPivot);
+        this.controlSurfaces.flaps.push(flapPivot);
+      });
+      this.planeGroup.add(wingGroup);
+      this.wingsMesh = wingGroup;
+
+      // 3. 쌍발 터보프롭 엔진 나셀 + 회전 6엽 프로펠러 (PW127XT-M)
+      [-4.1, 4.1].forEach(ex => {
+        const eng = new THREE.Group();
+        const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.50, 4.6, 16), fuselageMat);
+        nacelle.rotation.x = Math.PI / 2;
+        nacelle.castShadow = true;
+        eng.add(nacelle);
+
+        const intake = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.8, 12), chromeMat);
+        intake.rotation.x = Math.PI / 2;
+        intake.position.set(0, -0.35, -2.0);
+        eng.add(intake);
+
+        // 회전 프로펠러 허브 (turbofans 배열 연동)
+        const propHub = new THREE.Group();
+        propHub.position.set(0, 0, -2.55);
+        const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.1, 14), chromeMat);
+        spinner.rotation.x = -Math.PI / 2;
+        spinner.position.set(0, 0, -0.45);
+        propHub.add(spinner);
+
+        for (let b = 0; b < 6; b++) {
+          const bladePivot = new THREE.Group();
+          bladePivot.rotation.z = (b / 6) * Math.PI * 2;
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.95, 0.05), propBladeMat);
+          blade.position.set(0, 1.05, 0);
+          blade.rotation.y = 0.25;
+          bladePivot.add(blade);
+          const tip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.06), propTipMat);
+          tip.position.set(0, 1.98, 0);
+          bladePivot.add(tip);
+          propHub.add(bladePivot);
+        }
+        eng.add(propHub);
+        this.turbofans.push(propHub);
+
+        // 반투명 프로펠러 회전 블러 디스크
+        const propDisk = new THREE.Mesh(
+          new THREE.CircleGeometry(2.05, 24),
+          new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+        );
+        propDisk.position.set(0, 0, -2.58);
+        eng.add(propDisk);
+
+        eng.position.set(ex, 1.18, -1.65);
+        this.planeGroup.add(eng);
+        this.engineExhaustPoints.push(new THREE.Vector3(ex, 1.18, 0.85));
+      });
+
+      // 4. T-tail 수직 꼬리날개 & 가동 러더
+      const finGroup = new THREE.Group();
+      const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.32, 5.2, 3.2), atrBellyMat);
+      vFin.position.set(0, 3.4, 12.1);
+      vFin.rotation.x = -0.36;
+      vFin.castShadow = true;
+      finGroup.add(vFin);
+
+      const rudderPivot = new THREE.Group();
+      rudderPivot.position.set(0, 3.6, 13.7);
+      rudderPivot.rotation.x = -0.36;
+      const rudderMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 4.9, 1.15), fuselageMat);
+      rudderMesh.position.set(0, 0, 0.58);
+      rudderPivot.add(rudderMesh);
+      finGroup.add(rudderPivot);
+      this.controlSurfaces.rudder = rudderPivot;
+      this.planeGroup.add(finGroup);
+
+      // T-tail 상단 수평 꼬리날개 & 가동 엘리베이터
+      const hStabGroup = new THREE.Group();
+      hStabGroup.position.set(0, 5.95, 13.35);
+      const hStab = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.22, 1.85), wingMat);
+      hStab.castShadow = true;
+      hStabGroup.add(hStab);
+
+      const elevatorPivot = new THREE.Group();
+      elevatorPivot.position.set(0, 0, 0.92);
+      const elevMesh = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.16, 0.72), wingMat);
+      elevMesh.position.set(0, 0, 0.36);
+      elevatorPivot.add(elevMesh);
+      hStabGroup.add(elevatorPivot);
+      this.controlSurfaces.leftElevator = elevatorPivot;
+      this.controlSurfaces.rightElevator = elevatorPivot;
+      this.planeGroup.add(hStabGroup);
+
+      // 5. 수납형 랜딩 기어 (노즈 기어 + 스폰슨 메인 기어)
+      makeGear(0, -1.3, -9.8, true, true);
+      makeGear(-1.75, -1.3, 0.65, false, true);
+      makeGear(1.75, -1.3, 0.65, false, true);
     } else if (type === 'ancestor') {
       // ★ 1903 라이트 클래식 "조상 비행기" (Pioneer Ancestor Biplane)
       // 인류 최초의 비행기 형태를 재현한 복엽 구조, 목재 트러스, 회전 프로펠러 2기
@@ -2845,6 +3030,7 @@
       b747: { span: 32.0, wingY: -0.2, wingZ: 1.0, tailY: 10.5, tailZ: 29.5, topY: 5.2, topZ: -5, btmY: -4.5, btmZ: -2 },
       concorde: { span: 13.5, wingY: -0.2, wingZ: 8.5, tailY: 6.2, tailZ: 26.5, topY: 2.4, topZ: -4, btmY: -2.4, btmZ: -2 },
       amphibian: { span: 16.5, wingY: 3.2, wingZ: 0.5, tailY: 5.8, tailZ: 12.5, topY: 4.2, topZ: -1, btmY: -1.8, btmZ: -1 },
+      atr72: { span: 13.5, wingY: 1.55, wingZ: 0.1, tailY: 5.95, tailZ: 14.3, topY: 2.35, topZ: -1.2, btmY: -1.7, btmZ: -0.4 },
       ancestor: { span: 7.5, wingY: 1.8, wingZ: 0.2, tailY: 1.8, tailZ: 4.8, topY: 3.4, topZ: 0, btmY: -0.4, btmZ: 0 }
     };
 

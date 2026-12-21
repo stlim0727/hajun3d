@@ -72,6 +72,7 @@
       b747: 'B747-400 점보',
       concorde: '콩코드 초음속기',
       amphibian: 'CL-215 수륙양용기',
+      atr72: 'ATR 72-600 터보프롭',
       ancestor: '1903 조상 비행기'
     };
     const nameText = names[type] || type.toUpperCase();
@@ -2070,6 +2071,7 @@
       b747: 'B747-400 점보',
       concorde: '콩코드 초음속기',
       amphibian: 'CL-215 수륙양용기',
+      atr72: 'ATR 72-600 터보프롭',
       ancestor: '1903 조상 비행기'
     };
     const planeName = names[this.currentPlaneType] || '항공기';

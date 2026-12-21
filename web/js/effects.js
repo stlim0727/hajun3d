@@ -898,6 +898,7 @@
       b737_max8: 18.0,
       concorde: 12.8,
       amphibian: 16.2,
+      atr72: 13.5,
       ancestor: 7.4
     };
     const wingSpan = wingSpanByType[this.currentPlaneType] || 17.5;

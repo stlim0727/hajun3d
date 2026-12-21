@@ -1200,6 +1200,7 @@
       md80:            [0, 2.00, -19.7],
       concorde:        [0, 2.20, -22.3],
       amphibian:       [0, 1.45, -7.4],
+      atr72:           [0, 1.55, -10.8],
       ancestor:        [0, 0.90, -2.8]
     };
     const base = offsets[type] || offsets.a320;
