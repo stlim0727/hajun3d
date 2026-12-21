@@ -213,11 +213,12 @@
   },
 
   createRunwayAsphaltTexture(repeatY = 380) {
-    if (typeof document === 'undefined') return null;
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
 
     // 아스팔트 기본 바탕
     ctx.fillStyle = '#243044';

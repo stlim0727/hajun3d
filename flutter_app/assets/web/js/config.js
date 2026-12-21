@@ -343,6 +343,36 @@
         yawDamping: 1.7,
         transonicMachBuffet: 0.50
       },
+      atr72: {
+        name: 'ATR 72-600',
+        emptyWeightKg: 13600, // OEW (kg)
+        mtowKg: 23000,        // MTOW (kg)
+        mass: 21000,          // Typical Takeoff Mass (kg)
+        fuelCapacityKg: 5000, // Standard usable Jet-A1 fuel (kg)
+        wingArea: 61.0,       // m² (high-aspect-ratio straight tapered wing)
+        wingSpan: 27.05,      // m
+        meanChord: 2.35,      // m (MAC)
+        wingLoadingKgM2: 344.3, // 21,000 / 61.0 kg/m² (MTOW: 377.0)
+        aspectRatio: 12.0,    // b² / S
+        oswaldEff: 0.84,
+        cd0: 0.0245,
+        cl0: 0.28,
+        clAlpha: 5.55,
+        clMaxClean: 1.62,
+        clFlapBoostMax: 0.92,
+        stallAlphaClean: 0.255, // ~14.6°
+        numEngines: 2,
+        maxThrust: 72000,     // N (2 × P&WC PW127XT-M @ 2,475 shp / 6-blade props)
+        vRotateKmh: 195,      // ~105 kt
+        vStallCleanKmh: 165,  // ~89 kt
+        pitchAuthority: 0.62,
+        rollAuthority: 0.72,
+        pitchDamping: 1.75,
+        rollDamping: 1.95,
+        yawAuthority: 0.52,
+        yawDamping: 1.85,
+        transonicMachBuffet: 0.56
+      },
       ancestor: {
         name: '1903 Wright Flyer',
         emptyWeightKg: 274,   // 605 lb empty without pilot

@@ -872,6 +872,25 @@ class AirplaneGame {
     });
     this.applyAirfieldMinimalism();
     if (typeof this.alignGimpoAirportToActiveGeo === 'function') this.alignGimpoAirportToActiveGeo();
+    if (this.activeRunwayZone && Number.isFinite(this.activeRunwayZone.halfL)) {
+      if (typeof this.buildProceduralAirportRunway === 'function') {
+        const rz = this.activeRunwayZone;
+        const rwyLen = Number.isFinite(rz.length) && rz.length > 0
+          ? rz.length
+          : Math.round((rz.halfL * 2) / 1.3);
+        this.buildProceduralAirportRunway({
+          cx: rz.cx || worldSimAnchor.x,
+          cz: rz.cz || worldSimAnchor.z,
+          length: rwyLen,
+          width: rz.width || 46,
+          icao: rz.icao || '',
+          name: rz.name || '',
+          headingDeg: next.headingDeg
+        });
+      }
+    } else if (typeof this.clearProceduralAirportRunway === 'function') {
+      this.clearProceduralAirportRunway();
+    }
     return true;
   }
 
@@ -1071,12 +1090,30 @@ class AirplaneGame {
       this.updateSunShadowTarget();
     }
 
-    // 제트 엔진 티타늄 터보팬 블레이드 고속 회전 (스로틀 & 속도 연동 실기 회전)
+    // 제트 엔진 터보팬 / 프로펠러 블레이드 실시간 회전 및 페더링(Feathering) 피치 각도 보간
+    const propFeathered = Boolean(this.isPropFeathered && typeof this.isPropellerAircraft === 'function' && this.isPropellerAircraft());
     if (this.turbofans && this.turbofans.length > 0) {
-      const fanSpeed = this.isEngineOff ? 0 : (0.22 + this.throttle * 1.15 + (this.isOnGround ? 0 : this.speed * 0.25));
+      const fanSpeed = (this.isEngineOff || propFeathered) ? 0 : (0.22 + this.throttle * 1.15 + (this.isOnGround ? 0 : this.speed * 0.25));
       this.turbofans.forEach(fan => {
         fan.rotation.z += fanSpeed;
       });
+    }
+    if (this.propellerBlades && this.propellerBlades.length > 0) {
+      const targetPitch = propFeathered ? 1.45 : 0.25; // 약 83° 페더링 vs 14° 정상 운전 피치
+      const currentPitch = Number.isFinite(this._propPitchAngle) ? this._propPitchAngle : 0.25;
+      this._propPitchAngle = currentPitch + (targetPitch - currentPitch) * Math.min(1, dt * 3.5);
+      for (let i = 0; i < this.propellerBlades.length; i++) {
+        this.propellerBlades[i].rotation.y = this._propPitchAngle;
+      }
+    }
+    if (this.propellerDisks && this.propellerDisks.length > 0) {
+      for (let i = 0; i < this.propellerDisks.length; i++) {
+        const disk = this.propellerDisks[i];
+        if (!disk.material) continue;
+        const baseOp = Number.isFinite(disk.userData?.baseOpacity) ? disk.userData.baseOpacity : 0.16;
+        const targetOp = (propFeathered || this.isEngineOff) ? 0.0 : baseOp;
+        disk.material.opacity += (targetOp - disk.material.opacity) * Math.min(1, dt * 5.0);
+      }
     }
 
     // 지상 주행 시 바퀴 회전 애니메이션

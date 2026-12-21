@@ -109,6 +109,16 @@
       trimColor: 0x1a1e24,
       accentLabel: 'CL-215 AMPHIBIAN'
     },
+    atr72: {
+      manufacturer: 'atr',
+      controlType: 'yoke',
+      numEngines: 2,
+      windowStyle: 'airliner',
+      hasEyebrowWindows: false,
+      panelColor: 0x2c3440,
+      trimColor: 0x161b22,
+      accentLabel: 'ATR 72-600 TURBOPROP'
+    },
     ancestor: {
       manufacturer: 'wright',
       controlType: 'wright_levers',

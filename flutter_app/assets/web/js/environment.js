@@ -994,25 +994,89 @@
     this.airportGroup.add(this.beaconLight);
   },
 
+  // 공용 리얼 뭉게구름 소프트 퍼프 텍스처 (상단 순백 햇빛 + 하단 은은한 연청회색 음영)
+  getCloudPuffTexture() {
+    if (this._cloudPuffTex !== undefined) return this._cloudPuffTex;
+    if (typeof document === 'undefined' || typeof THREE === 'undefined' || typeof THREE.CanvasTexture !== 'function') {
+      this._cloudPuffTex = null;
+      return null;
+    }
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      this._cloudPuffTex = null;
+      return null;
+    }
+    ctx.clearRect(0, 0, size, size);
+
+    const lobes = [
+      { x: 128, y: 124, r: 86, top: [255, 255, 255], bot: [204, 216, 232], a: 0.42 },
+      { x: 86,  y: 138, r: 66, top: [252, 253, 255], bot: [198, 212, 230], a: 0.34 },
+      { x: 170, y: 136, r: 68, top: [252, 253, 255], bot: [198, 212, 230], a: 0.34 },
+      { x: 108, y: 98,  r: 58, top: [255, 255, 255], bot: [222, 230, 242], a: 0.38 },
+      { x: 150, y: 100, r: 56, top: [255, 255, 255], bot: [222, 230, 242], a: 0.36 },
+      { x: 128, y: 152, r: 60, top: [224, 232, 244], bot: [182, 198, 220], a: 0.26 }
+    ];
+    for (let i = 0; i < lobes.length; i++) {
+      const lb = lobes[i];
+      const g = ctx.createRadialGradient(lb.x, lb.y - lb.r * 0.22, lb.r * 0.08, lb.x, lb.y, lb.r);
+      g.addColorStop(0.0, `rgba(${lb.top[0]}, ${lb.top[1]}, ${lb.top[2]}, ${lb.a})`);
+      g.addColorStop(0.55, `rgba(${lb.bot[0]}, ${lb.bot[1]}, ${lb.bot[2]}, ${lb.a * 0.58})`);
+      g.addColorStop(1.0, 'rgba(200, 214, 232, 0.0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(lb.x, lb.y, lb.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    this._cloudPuffTex = tex;
+    return tex;
+  },
+
+  createCloudCluster(baseWidth, baseHeight, puffCount, opacity = 0.72) {
+    const group = new THREE.Group();
+    const tex = this.getCloudPuffTexture();
+    if (!tex || typeof THREE.Sprite !== 'function' || typeof THREE.SpriteMaterial !== 'function') {
+      return group;
+    }
+    for (let j = 0; j < puffCount; j++) {
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        color: j === puffCount - 1 ? 0xdbe6f4 : 0xffffff,
+        transparent: true,
+        opacity: opacity * (0.68 + Math.random() * 0.30),
+        depthWrite: false
+      });
+      if (mat.rotation !== undefined) mat.rotation = (Math.random() - 0.5) * 0.45;
+      const puff = new THREE.Sprite(mat);
+      const t = puffCount > 1 ? (j / (puffCount - 1)) - 0.5 : 0;
+      const w = baseWidth * (0.48 + Math.random() * 0.34);
+      const h = baseHeight * (0.65 + Math.random() * 0.45) * (1 - Math.abs(t) * 0.45);
+      puff.scale.set(w, h, 1);
+      puff.position.set(
+        t * baseWidth * 0.68 + (Math.random() - 0.5) * baseWidth * 0.14,
+        (Math.random() - 0.42) * baseHeight * 0.35 + (1 - Math.abs(t) * 1.6) * baseHeight * 0.14,
+        (Math.random() - 0.5) * baseWidth * 0.22
+      );
+      group.add(puff);
+    }
+    return group;
+  },
+
   initClouds() {
     if (!this.cloudsGroup) return;
     while (this.cloudsGroup.children.length > 0) this.cloudsGroup.remove(this.cloudsGroup.children[0]);
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.9,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.90,
-      flatShading: true
-    });
-    const cloudGeo = new THREE.DodecahedronGeometry(35, 1);
     for (let i = 0; i < 28; i++) {
-      const cloud = new THREE.Mesh(cloudGeo, cloudMat);
+      const cloud = this.createCloudCluster(420 + (i % 4) * 110, 140 + (i % 3) * 35, 5 + (i % 3), 0.72);
       const angle = (i / 28) * Math.PI * 2;
       const dist = 2000 + (i % 5) * 1500;
       const zBase = -1000 - i * 1500;
-      cloud.position.set(Math.cos(angle) * dist, 400 + (i % 4) * 80, zBase);
-      cloud.scale.set(3.5, 1.2, 2.5);
+      cloud.position.set(Math.cos(angle) * dist, 420 + (i % 4) * 90, zBase);
       this.cloudsGroup.add(cloud);
     }
   },
@@ -1553,39 +1617,32 @@
     });
     this.scene.add(this.mountainsGroup);
 
-    // 5. 하늘 3D 뭉게구름 & 저고도 스침 구름 (Speed Passing Clouds)
+    // 5. 하늘 다층 소프트 뭉게구름 & 저고도 스침 구름 (Realistic Soft Sprite Clouds)
     this.cloudsGroup = new THREE.Group();
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.9,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.92,
-      flatShading: true
-    });
-
-    for (let i = 0; i < 90; i++) {
-      const cloud = new THREE.Group();
-      const nBlobs = 4 + Math.floor(Math.random() * 5);
-      for (let j = 0; j < nBlobs; j++) {
-        const r = 40 + Math.random() * 50;
-        const blob = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), cloudMat);
-        blob.position.set((j - nBlobs / 2) * 45, (Math.random() - 0.5) * 25, (Math.random() - 0.5) * 35);
-        cloud.add(blob);
-      }
+    for (let i = 0; i < 72; i++) {
+      const cloud = this.createCloudCluster(
+        380 + Math.random() * 420,
+        120 + Math.random() * 90,
+        5 + Math.floor(Math.random() * 3),
+        0.74
+      );
       const dist = 1000 + Math.random() * 9000;
       const angle = Math.random() * Math.PI * 2;
-      cloud.position.set(Math.cos(angle) * dist, 350 + Math.random() * 650, Math.sin(angle) * dist - 22000);
+      cloud.position.set(Math.cos(angle) * dist, 380 + Math.random() * 680, Math.sin(angle) * dist - 22000);
       this.cloudsGroup.add(cloud);
     }
 
-    // 비행기 순항 고도 부근 저고도 스침 구름 (Low Altitude Speed Clouds: Y=70~140)
-    for (let c = 0; c < 35; c++) {
-      const lowCloud = new THREE.Mesh(new THREE.DodecahedronGeometry(25 + Math.random() * 30, 1), cloudMat);
+    // 비행기 순항 고도 부근 저고도 스침 구름 (Low Altitude Speed Clouds: Y=85~180)
+    for (let c = 0; c < 30; c++) {
+      const lowCloud = this.createCloudCluster(
+        180 + Math.random() * 180,
+        55 + Math.random() * 40,
+        3 + Math.floor(Math.random() * 2),
+        0.52
+      );
       const cDist = -1200 - Math.random() * 42000;
       const cSide = (Math.random() - 0.5) * 1200;
-      lowCloud.position.set(cSide, 85 + Math.random() * 95, cDist);
-      lowCloud.scale.set(1.8, 0.65, 1.4);
+      lowCloud.position.set(cSide, 95 + Math.random() * 95, cDist);
       this.cloudsGroup.add(lowCloud);
     }
 

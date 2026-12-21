@@ -168,7 +168,7 @@ test('HajunGeoTiles.update refreshes scene and camera world matrices after float
 
   const coreSrc = readFileSync('web/js/core.js', 'utf8');
   const applyStart = coreSrc.indexOf('applyFloatingOrigin() {');
-  const applySlice = coreSrc.slice(applyStart, applyStart + 1800);
+  const applySlice = coreSrc.slice(applyStart, applyStart + 2400);
   assert.ok(applySlice.includes('this.scene.updateMatrixWorld()'), 'applyFloatingOrigin must refresh scene.matrixWorld');
   assert.ok(applySlice.includes('this.camera.updateMatrixWorld()'), 'applyFloatingOrigin must refresh camera.matrixWorld');
 

@@ -372,7 +372,7 @@
       );
     }
 
-    // 3. 러더 & 노즈 휠: 방향 조향 (러더 입력 + 에일러론 협조)
+    // 3. 러더 & 노즈 휠: 러더 입력(스틱 비틀기 / 터치 러더)에만 독립 반응
     if (this.isTouchRudderReleasing) {
       this.touchRudder *= 0.82;
       if (Math.abs(this.touchRudder) < 0.01) {
@@ -384,16 +384,12 @@
     if (Math.abs(this.touchRudder || 0) > 0.01) {
       rudderInput = this.touchRudder;
     }
-    if (this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder && Math.abs(this.hotasState.yaw) > 0.02) {
+    const hasTwistRudder = Boolean(this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder);
+    if (hasTwistRudder && Math.abs(this.hotasState.yaw) > 0.02) {
       rudderInput = this.hotasState.yaw;
     }
 
-    let targetRudder = 0;
-    if (Math.abs(rudderInput) > 0.01) {
-      targetRudder = rudderInput * 0.55;
-    } else if (Math.abs(rollInput) > 0.06) {
-      targetRudder = rollInput * 0.35;
-    }
+    const targetRudder = Math.abs(rudderInput) > 0.01 ? rudderInput * 0.55 : 0;
 
     if (this.controlSurfaces.rudder) {
       this.controlSurfaces.rudder.rotation.y = THREE.MathUtils.lerp(
@@ -406,10 +402,10 @@
       let steerWheel = 0;
       if (Math.abs(this.touchRudder || 0) > 0.01) {
         steerWheel = -this.touchRudder * 0.55;
-      } else if (Math.abs(rollInput) > 0.06) {
+      } else if (!hasTwistRudder && Math.abs(rollInput) > 0.06) {
         steerWheel = -rollInput * 0.42;
       }
-      if (this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder && Math.abs(this.hotasState.yaw) > 0.02) {
+      if (hasTwistRudder && Math.abs(this.hotasState.yaw) > 0.02) {
         steerWheel = -this.hotasState.yaw * 0.55;
       }
       this.controlSurfaces.noseWheelGroup.rotation.y = THREE.MathUtils.lerp(
@@ -680,15 +676,17 @@
     if (this.isOnGround) {
       if (this.keys.left) rudder = Math.max(-1, rudder - 0.85);
       if (this.keys.right) rudder = Math.min(1, rudder + 0.85);
-      // HOTAS 스틱 / 모바일 터치 조이스틱 좌우 입력도 지상 노즈휠 조향(Tiller)에 연동
-      if (Math.abs(rudder) < 0.05 && Math.abs(aileron) > 0.05) {
+      // 트위스트 러더 미사용(모바일 터치 등)일 때만 좌우 기울임을 지상 노즈휠 조향에 연동
+      const hasTwistRudder = Boolean(this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder);
+      if (!hasTwistRudder && Math.abs(rudder) < 0.05 && Math.abs(aileron) > 0.05) {
         rudder = THREE.MathUtils.clamp(aileron * 0.9, -1, 1);
       }
     }
 
     const brakes = (this.keys.brake || this.isBellySliding) ? 1.0 : 0.0;
     const gearHandleDown = !this.isGearCollapsed && Boolean(this.gearExtended);
-    const activeThrottle = THREE.MathUtils.clamp(this.isEngineOff ? 0 : (this.throttle || 0), 0, 1);
+    const propFeathered = Boolean(this.isPropFeathered && typeof this.isPropellerAircraft === 'function' && this.isPropellerAircraft());
+    const activeThrottle = (this.isEngineOff || propFeathered) ? 0 : THREE.MathUtils.clamp(this.throttle || 0, 0, 1);
 
     if (this.tailFinDetached) {
       // JAL 123 전 유압 상실: 요크 상하(승강타) 불능 → 엔진 출력(스로틀)으로 피치/고도 조종, 좌우 롤은 요크 유지
@@ -1203,6 +1201,7 @@
       md80:            [0, 2.00, -19.7],
       concorde:        [0, 2.20, -22.3],
       amphibian:       [0, 1.45, -7.4],
+      atr72:           [0, 1.55, -10.8],
       ancestor:        [0, 0.90, -2.8]
     };
     const base = offsets[type] || offsets.a320;

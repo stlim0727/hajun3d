@@ -9,7 +9,7 @@ function loadEnv(files) {
     window: {},
     THREE,
     AirplaneGame: class AirplaneGame {},
-    document: { getElementById: () => null, querySelectorAll: () => [] },
+    document: { getElementById: () => null, querySelectorAll: () => [], createElement: () => ({ width: 512, height: 512, getContext: () => ({ fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', textBaseline: '', fillRect() {}, strokeRect() {}, fillText() {}, createLinearGradient: () => ({ addColorStop() {} }) }) }) },
     localStorage: { getItem: () => '' },
     location: { protocol: 'http:', hostname: 'localhost', href: 'http://localhost/' },
     history: { replaceState() {} },
@@ -66,13 +66,38 @@ test('resolveAirportRunwayMeta resolves Jeju & global airports and skips GLB-mod
 });
 
 test('retargetGeo builds and clears globalRunwayGroup based on runwayZone', () => {
-  const sandbox = loadEnv([
+  const sandbox = {
+    window: {},
+    THREE,
+    document: { getElementById: () => null, querySelectorAll: () => [], createElement: () => ({ width: 512, height: 512, getContext: () => ({ fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', textBaseline: '', fillRect() {}, strokeRect() {}, fillText() {}, createLinearGradient: () => ({ addColorStop() {} }) }) }) },
+    localStorage: { getItem: () => '' },
+    location: { protocol: 'http:', hostname: 'localhost', href: 'http://localhost/' },
+    history: { replaceState() {} },
+    URL,
+    URLSearchParams,
+    console,
+    Math,
+    Number,
+    String,
+    Boolean,
+    Object,
+    Array,
+    Date,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  for (const file of [
     'web/js/flightsim_core_bundle.js',
     'web/js/geodesy.js',
     'web/js/core.js',
     'web/js/airports_global.js',
     'web/js/airports.js',
-  ]);
+  ]) {
+    vm.runInContext(readFileSync(file, 'utf8'), sandbox);
+  }
+  const AirplaneGame = vm.runInContext('AirplaneGame', sandbox);
   const { window } = sandbox;
   window.GEO_ANCHOR = { lat: 35.165199, lon: 128.938995, headingDeg: 353.9, height: 33.25 };
   window.HajunGeoTiles = { create: () => ({ update() {}, dispose() {} }) };
@@ -83,7 +108,7 @@ test('retargetGeo builds and clears globalRunwayGroup based on runwayZone', () =
   };
 
   const scene = new THREE.Scene();
-  const game = Object.create(sandbox.AirplaneGame.prototype);
+  const game = Object.create(AirplaneGame.prototype);
   game.scene = scene;
   game.camera = {};
   game.renderer = {};

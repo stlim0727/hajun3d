@@ -350,6 +350,14 @@ window.toggleReverseThrust = function() {
   }
 };
 
+window.togglePropFeather = function() {
+  if (!debounceAction('togglePropFeather', 200)) return;
+  if (!window.airplaneGame) initGame();
+  if (window.airplaneGame && typeof window.airplaneGame.togglePropFeather === 'function') {
+    window.airplaneGame.togglePropFeather();
+  }
+};
+
 window.toggleCruiseSpeed = function() {
   if (!debounceAction('toggleCruiseSpeed', 180)) return;
   if (!window.airplaneGame) initGame();

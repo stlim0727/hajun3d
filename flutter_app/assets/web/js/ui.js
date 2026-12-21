@@ -72,6 +72,7 @@
       b747: 'B747-400 점보',
       concorde: '콩코드 초음속기',
       amphibian: 'CL-215 수륙양용기',
+      atr72: 'ATR 72-600 터보프롭',
       ancestor: '1903 조상 비행기'
     };
     const nameText = names[type] || type.toUpperCase();
@@ -82,6 +83,9 @@
     if (activeBtn) activeBtn.classList.add('active');
 
     this.currentPlaneType = type;
+    this.isPropFeathered = false;
+    this._propPitchAngle = 0.25;
+    if (typeof this.updatePropFeatherUI === 'function') this.updatePropFeatherUI();
     this.groundY = (type === 'ancestor') ? 1.65 : 6.84;
     this.gearExtended = true;
     this.gearPhase = 'DOWN';
@@ -662,6 +666,43 @@
     let tilesActive = Boolean(this.geoLayer);
     if (typeof this.retargetGeo === 'function' && (token || this.geoLayer)) {
       const isGimpoTarget = (Math.abs(targetLat - 37.5583) < 0.05 && Math.abs(targetLon - 126.7910) < 0.05);
+      const airportMeta = (!isDefaultAirport && !isGimpoTarget && typeof this.resolveAirportRunwayMeta === 'function')
+        ? this.resolveAirportRunwayMeta({
+            icao: place ? place.id : icao,
+            lat: targetLat,
+            lon: targetLon,
+            elevationM: targetElev,
+            headingDeg: place && Number.isFinite(place.headingDeg) ? place.headingDeg : undefined,
+            runwayLengthM: place && Number.isFinite(place.runwayLengthM) ? place.runwayLengthM : undefined
+          })
+        : null;
+      const runwayZone = airportMeta
+        ? {
+            cx: target.x,
+            cz: target.z,
+            halfW: Math.max(250, (airportMeta.runwayWidthM || 46) * 4),
+            halfL: Math.max(1200, airportMeta.runwayLengthM * 0.65),
+            length: airportMeta.runwayLengthM,
+            width: airportMeta.runwayWidthM || 46,
+            targetY: -1.2,
+            icao: airportMeta.icao,
+            name: airportMeta.name
+          }
+        : null;
+      const targetAnchor = { lat: targetLat, lon: targetLon, height: targetElev };
+      if (airportMeta && Number.isFinite(airportMeta.headingDeg)) {
+        targetAnchor.headingDeg = airportMeta.headingDeg;
+      }
+      const targetOpts = {
+        ionToken: token,
+        simAnchor: { x: target.x, y: 0, z: target.z },
+        runwayZone
+      };
+      if (isGimpoTarget) {
+        targetOpts.flatZones = [{ minX: target.x - 2400, maxX: target.x + 2400, minZ: target.z - 2400, maxZ: target.z + 2400, height: 0, blendMargin: 600 }];
+      } else if (!runwayZone) {
+        targetOpts.flatZones = [];
+      }
       const retargeted = isDefaultAirport
         ? this.retargetGeo(this.defaultGeoAnchor || baseAnchor, {
             ionToken: token,
@@ -671,16 +712,7 @@
               { minX: -2400, maxX: 2200, minZ: -49500, maxZ: -40500, height: 0, blendMargin: 1400 }
             ]
           })
-        : this.retargetGeo(
-            { lat: targetLat, lon: targetLon, height: targetElev },
-            {
-              ionToken: token,
-              simAnchor: { x: target.x, y: 0, z: target.z },
-              flatZones: isGimpoTarget
-                ? [{ minX: target.x - 2400, maxX: target.x + 2400, minZ: target.z - 2400, maxZ: target.z + 2400, height: 0, blendMargin: 600 }]
-                : []
-            }
-          );
+        : this.retargetGeo(targetAnchor, targetOpts);
       tilesActive = Boolean(retargeted) || Boolean(this.geoLayer);
     }
     if (!tilesActive && !place && icao === 'RKSI') {
@@ -926,10 +958,35 @@
 
     let token = this.geoIonToken || (typeof window !== 'undefined' ? (window.GEO_ION_TOKEN || '') : '');
     try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
+    const jejuMeta = typeof this.resolveAirportRunwayMeta === 'function'
+      ? this.resolveAirportRunwayMeta({
+          icao: 'RKPC',
+          lat: jejuPoint.lat,
+          lon: jejuPoint.lon,
+          elevationM: jejuElev,
+          runwayLengthM: 3180
+        })
+      : null;
+    const jejuRwyLen = (jejuMeta && jejuMeta.runwayLengthM) || 3180;
+    const jejuRunwayZone = {
+      cx: jeju.x,
+      cz: jeju.z,
+      halfW: 250,
+      halfL: Math.max(1200, jejuRwyLen * 0.65),
+      length: jejuRwyLen,
+      width: (jejuMeta && jejuMeta.runwayWidthM) || 46,
+      targetY: -1.2,
+      icao: 'RKPC',
+      name: '제주국제공항 (Jeju)'
+    };
+    const jejuAnchorNext = { lat: jejuPoint.lat, lon: jejuPoint.lon, height: jejuElev };
+    if (jejuMeta && Number.isFinite(jejuMeta.headingDeg)) {
+      jejuAnchorNext.headingDeg = jejuMeta.headingDeg;
+    }
     const tilesOn = (typeof this.retargetGeo === 'function' && (token || this.geoLayer))
       ? this.retargetGeo(
-          { lat: jejuPoint.lat, lon: jejuPoint.lon, height: jejuElev },
-          { ionToken: token, simAnchor: { x: jeju.x, y: 0, z: jeju.z } }
+          jejuAnchorNext,
+          { ionToken: token, simAnchor: { x: jeju.x, y: 0, z: jeju.z }, runwayZone: jejuRunwayZone }
         )
       : (typeof this.enableGeoTiles === 'function' && this.enableGeoTiles(token));
     if (this.jejuAirportGroup) this.jejuAirportGroup.visible = true;
@@ -995,13 +1052,18 @@
     const lat = Number(option.dataset.lat);
     const lon = Number(option.dataset.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-    return {
+    const place = {
       id: option.value,
       name: option.textContent || option.value,
       lat,
       lon,
       elevationM: Number(option.dataset.elev) || 0
     };
+    const hdg = Number(option.dataset.heading);
+    if (Number.isFinite(hdg)) place.headingDeg = hdg;
+    const rwyLen = Number(option.dataset.runway);
+    if (Number.isFinite(rwyLen) && rwyLen > 0) place.runwayLengthM = rwyLen;
+    return place;
   },
 
   startAtPlace(place) {
@@ -1056,7 +1118,12 @@
     const spawnAlt = spawnMode === 'runway'
       ? Math.max(0, groundElevM)
       : (hasKnownElev ? groundElevM + aglM : Math.max(2500, aglM));
-    const headingDeg = Number.isFinite(place.headingDeg) ? ((place.headingDeg % 360) + 360) % 360 : undefined;
+    const airportMeta = (!isGimpoPlace && typeof this.resolveAirportRunwayMeta === 'function')
+      ? this.resolveAirportRunwayMeta(place)
+      : null;
+    const headingDeg = Number.isFinite(place.headingDeg)
+      ? ((place.headingDeg % 360) + 360) % 360
+      : (airportMeta && Number.isFinite(airportMeta.headingDeg) ? ((airportMeta.headingDeg % 360) + 360) % 360 : undefined);
 
     this.setupAirborneCruiseState(local.x, spawnAlt, local.z);
     this.flightPhase = 'CLIMB_CRUISE';
@@ -1074,13 +1141,21 @@
     let token = typeof window !== 'undefined' ? (window.GEO_ION_TOKEN || '') : '';
     try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
 
-    const runwayZone = (!isKoreaRegion && Number.isFinite(place.runwayLengthM) && place.runwayLengthM > 0)
+    const resolvedRwyLen = (Number.isFinite(place.runwayLengthM) && place.runwayLengthM > 0)
+      ? place.runwayLengthM
+      : (airportMeta ? airportMeta.runwayLengthM : 0);
+    const isGlbAirport = (place.id === 'RKPK' || place.id === 'RKSI' || place.id === 'RKSS');
+    const runwayZone = (!isGimpoPlace && !isGlbAirport && resolvedRwyLen > 0)
       ? {
           cx: local.x,
           cz: local.z,
-          halfW: Math.max(250, (place.runwayWidthM || 60) * 4),
-          halfL: Math.max(1200, place.runwayLengthM * 0.65),
-          targetY: -1.2
+          halfW: Math.max(250, ((place.runwayWidthM || (airportMeta && airportMeta.runwayWidthM) || 60)) * 4),
+          halfL: Math.max(1200, resolvedRwyLen * 0.65),
+          length: resolvedRwyLen,
+          width: (airportMeta && airportMeta.runwayWidthM) || 46,
+          targetY: -1.2,
+          icao: (airportMeta && airportMeta.icao) || place.id || '',
+          name: (airportMeta && airportMeta.name) || place.name || ''
         }
       : null;
 
@@ -1266,6 +1341,39 @@
     if (this.reverserBtn) {
       if (this.reverseThrustActive) this.reverserBtn.classList.add('reverser-active');
       else this.reverserBtn.classList.remove('reverser-active');
+    }
+  },
+
+  isPropellerAircraft(type) {
+    const t = String(type || this.currentPlaneType || '').toLowerCase();
+    return t === 'atr72' || t === 'amphibian' || t === 'cl215' || t === 'ancestor';
+  },
+
+  togglePropFeather() {
+    if (!this.isPropellerAircraft()) {
+      this.showPopup('ℹ️ 제트기에는 프로펠러 페더링(Feathering) 기능이 없습니다. (ATR 72 · CL-215 · 1903 비행기 전용)');
+      return false;
+    }
+    this.isPropFeathered = !this.isPropFeathered;
+    this.updatePropFeatherUI();
+    if (this.isPropFeathered) {
+      this.showPopup('🪶 프로펠러 페더링(FEATHER) ON! 블레이드를 바람 방향으로 정렬해 항력을 최소화하고 추력을 차단합니다. (단축키 H)');
+    } else {
+      this.showPopup('🔄 프로펠러 언페더(UNFEATHER) 완료! 블레이드를 정상 운전 피치로 복귀시킵니다. (단축키 H)');
+    }
+    return this.isPropFeathered;
+  },
+
+  updatePropFeatherUI() {
+    const isProp = this.isPropellerAircraft();
+    const btn = document.getElementById('feather-btn');
+    const txt = document.getElementById('feather-text');
+    if (btn) {
+      btn.classList.toggle('hidden', !isProp);
+      btn.classList.toggle('reverser-active', Boolean(isProp && this.isPropFeathered));
+    }
+    if (txt) {
+      txt.textContent = this.isPropFeathered ? '페더링 ON' : '페더링 OFF';
     }
   },
 
@@ -1999,6 +2107,7 @@
       b747: 'B747-400 점보',
       concorde: '콩코드 초음속기',
       amphibian: 'CL-215 수륙양용기',
+      atr72: 'ATR 72-600 터보프롭',
       ancestor: '1903 조상 비행기'
     };
     const planeName = names[this.currentPlaneType] || '항공기';
