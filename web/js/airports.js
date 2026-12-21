@@ -63,6 +63,155 @@
     return true;
   },
 
+  // GLB/OSM 풀 모델링이 이미 존재하는 공항 (제주는 GLB가 없어 절차적 활주로 대상)
+  GLB_MODELED_AIRPORTS: Object.freeze({ RKPK: true, RKSI: true, RKSS: true }),
+
+  resolveAirportRunwayMeta(input = {}) {
+    if (!input) return null;
+    const rawIcao = String(input.icao || input.id || '').trim().toUpperCase();
+    if (rawIcao && this.GLB_MODELED_AIRPORTS[rawIcao]) return null;
+
+    const lat = Number(input.lat);
+    const lon = Number(input.lon);
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lon);
+    const globalDir = typeof window !== 'undefined' ? window.GlobalAirports : null;
+    const navDir = typeof window !== 'undefined' ? window.AirportIndicators : null;
+
+    let match = null;
+    if (globalDir && Array.isArray(globalDir.airports)) {
+      if (rawIcao) {
+        match = globalDir.airports.find((a) => a.icao === rawIcao) || null;
+      }
+      if (!match && hasCoords && typeof globalDir.nearestAirport === 'function') {
+        const near = globalDir.nearestAirport(lat, lon);
+        if (near && near.airport && near.distanceKm <= 6) {
+          match = near.airport;
+        }
+      }
+    }
+
+    if (match && this.GLB_MODELED_AIRPORTS[match.icao]) return null;
+
+    const navMatch = (!match && rawIcao && navDir && navDir.byIcao) ? navDir.byIcao[rawIcao] : null;
+    const explicitLen = Number(input.runwayLengthM);
+    const resolvedLen = Number.isFinite(explicitLen) && explicitLen > 0
+      ? explicitLen
+      : (match && Number.isFinite(match.runwayLengthM) && match.runwayLengthM > 0 ? match.runwayLengthM : 0);
+
+    if (!match && !navMatch && resolvedLen <= 0) return null;
+
+    const headingDeg = Number.isFinite(input.headingDeg)
+      ? Number(input.headingDeg)
+      : (match && Number.isFinite(match.headingDeg) ? Number(match.headingDeg) : undefined);
+    const elevationM = Number.isFinite(input.elevationM)
+      ? Number(input.elevationM)
+      : (match && Number.isFinite(match.elevationM) ? Number(match.elevationM) : (navMatch && Number.isFinite(navMatch.elevationM) ? Number(navMatch.elevationM) : 0));
+
+    return {
+      icao: (match && match.icao) || (navMatch && navMatch.icao) || rawIcao || '',
+      name: (match && match.name) || (navMatch && navMatch.name) || input.name || 'Airport',
+      lat: hasCoords ? lat : ((match && match.lat) || (navMatch && navMatch.lat) || 0),
+      lon: hasCoords ? lon : ((match && match.lon) || (navMatch && navMatch.lon) || 0),
+      elevationM,
+      headingDeg,
+      runwayLengthM: Math.max(1800, Math.min(4800, resolvedLen || 3000)),
+      runwayWidthM: Math.max(36, Math.min(60, Number(input.runwayWidthM) || 46))
+    };
+  },
+
+  clearProceduralAirportRunway() {
+    if (!this.globalRunwayGroup) return;
+    if (this.scene && typeof this.scene.remove === 'function') {
+      this.scene.remove(this.globalRunwayGroup);
+    }
+    this.globalRunwayGroup = null;
+  },
+
+  buildProceduralAirportRunway(options = {}) {
+    this.clearProceduralAirportRunway();
+    if (typeof THREE === 'undefined' || !this.scene) return null;
+
+    const cx = Number(options.cx) || 0;
+    const cz = Number(options.cz) || 0;
+    const length = Math.max(1800, Math.min(4800, Number(options.length) || 3000));
+    const width = Math.max(36, Math.min(60, Number(options.width) || 46));
+    const halfLen = length / 2;
+
+    const group = new THREE.Group();
+    group.name = 'globalRunwayGroup';
+
+    // 평탄화된 3D 타일(-1.2m)과 활주로 노면(+2.148m) 사이를 매끄럽게 메우는 기반 슬래브
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x161f2e, roughness: 0.9 });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(width + 60, 4.0, length + 200), deckMat);
+    deck.name = 'GlobalRunwayDeck';
+    deck.position.set(0, 0.14, 0);
+    deck.receiveShadow = true;
+    group.add(deck);
+
+    const whiteMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
+    });
+    if (typeof this.addRunwayVisualDetails === 'function') {
+      this.addRunwayVisualDetails(group, 0, 0, length, whiteMat);
+    }
+
+    // 양단 시단 녹색등 / 말단 적색등 (주·야간 착륙 정렬 시인성 확보)
+    const greenLightMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+    const redLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const lampGeo = new THREE.SphereGeometry(0.9, 6, 6);
+    for (let x = -22; x <= 22; x += 5.5) {
+      const threshN = new THREE.Mesh(lampGeo, greenLightMat);
+      threshN.position.set(x, 2.55, halfLen - 90);
+      group.add(threshN);
+
+      const threshS = new THREE.Mesh(lampGeo, greenLightMat);
+      threshS.position.set(x, 2.55, -halfLen + 90);
+      group.add(threshS);
+
+      const endN = new THREE.Mesh(lampGeo, redLightMat);
+      endN.position.set(x, 2.55, -halfLen + 16);
+      group.add(endN);
+
+      const endS = new THREE.Mesh(lampGeo, redLightMat);
+      endS.position.set(x, 2.55, halfLen - 16);
+      group.add(endS);
+    }
+
+    // 좌측 PAPI 4등 (착륙 진입 시각 가이던스)
+    const papiBoxMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+    for (let p = 0; p < 4; p++) {
+      const px = -30 - p * 4.2;
+      const pz = halfLen - 340;
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 1.4), papiBoxMat);
+      housing.position.set(px, 2.6, pz);
+      group.add(housing);
+      const lensMat = new THREE.MeshBasicMaterial({ color: p < 2 ? 0xffffff : 0xef4444 });
+      const lens = new THREE.Mesh(new THREE.SphereGeometry(0.65, 6, 6), lensMat);
+      lens.position.set(px, 2.65, pz + 0.65);
+      group.add(lens);
+    }
+
+    group.position.set(cx, 0, cz);
+    group.visible = true;
+    group.userData = {
+      icao: options.icao || '',
+      name: options.name || '',
+      cx,
+      cz,
+      length,
+      width,
+      headingDeg: Number.isFinite(options.headingDeg) ? Number(options.headingDeg) : undefined
+    };
+    this.globalRunwayGroup = group;
+    if (typeof this.scene.add === 'function') {
+      this.scene.add(group);
+    }
+    return group;
+  },
+
   createRunwayAsphaltTexture(repeatY = 380) {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');

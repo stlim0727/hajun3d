@@ -872,6 +872,25 @@ class AirplaneGame {
     });
     this.applyAirfieldMinimalism();
     if (typeof this.alignGimpoAirportToActiveGeo === 'function') this.alignGimpoAirportToActiveGeo();
+    if (this.activeRunwayZone && Number.isFinite(this.activeRunwayZone.halfL)) {
+      if (typeof this.buildProceduralAirportRunway === 'function') {
+        const rz = this.activeRunwayZone;
+        const rwyLen = Number.isFinite(rz.length) && rz.length > 0
+          ? rz.length
+          : Math.round((rz.halfL * 2) / 1.3);
+        this.buildProceduralAirportRunway({
+          cx: rz.cx || worldSimAnchor.x,
+          cz: rz.cz || worldSimAnchor.z,
+          length: rwyLen,
+          width: rz.width || 46,
+          icao: rz.icao || '',
+          name: rz.name || '',
+          headingDeg: next.headingDeg
+        });
+      }
+    } else if (typeof this.clearProceduralAirportRunway === 'function') {
+      this.clearProceduralAirportRunway();
+    }
     return true;
   }
 
