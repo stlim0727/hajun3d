@@ -193,7 +193,10 @@
       <button id="flaps-btn" class="icon-btn glass flaps-btn pc-only-hud" title="플랩 각도 설정 (단축키 F: UP ➔ 1 ➔ 2 ➔ FULL)" onclick="window.toggleFlaps()">🪽 <span id="flaps-text">플랩 UP</span></button>
       <button id="spoiler-btn" class="icon-btn glass spoiler-btn pc-only-hud" title="스포일러 / 스피드브레이크 (단축키 B)" onclick="window.toggleSpoilers()">🛑 <span id="spoiler-text">스포일러 RET</span></button>
       <button id="reverser-btn" class="icon-btn glass reverser-btn pc-only-hud" title="엔진 역추진 장치 (단축키 R)" onclick="window.toggleReverseThrust()">⚡ <span id="reverser-text">역추진 OFF</span></button>
-      <button id="feather-btn" class="icon-btn glass reverser-btn pc-only-hud hidden" title="프로펠러 페더링 (단축키 H: ATR 72 · CL-215 · 1903 비행기 전용)" onclick="window.togglePropFeather()">🪶 <span id="feather-text">페더링 OFF</span></button>
+      <button id="feather-btn" class="icon-btn glass reverser-btn pc-only-hud hidden" title="프로펠러 페더링 순환 (단축키 H: OFF → L → R → 양쪽)" onclick="window.togglePropFeather()">🪶 <span id="feather-text">페더링 OFF</span></button>
+      <button id="feather-l-btn" class="icon-btn glass reverser-btn pc-only-hud hidden" title="좌측(1번) 프로펠러만 페더링 ON/OFF" onclick="window.togglePropFeather('left')">L</button>
+      <button id="feather-r-btn" class="icon-btn glass reverser-btn pc-only-hud hidden" title="우측(2번) 프로펠러만 페더링 ON/OFF" onclick="window.togglePropFeather('right')">R</button>
+      <button id="feather-both-btn" class="icon-btn glass reverser-btn pc-only-hud hidden" title="양쪽(L+R) 프로펠러 동시 페더링 ON/OFF" onclick="window.togglePropFeather('both')">양쪽</button>
       <button id="gear-btn" class="icon-btn glass pc-only-hud" title="랜딩 기어 접기/내리기 (단축키 G)" onclick="window.toggleLandingGear()">🛞 <span id="gear-text">기어 DOWN</span></button>
       <button id="plane-toggle-btn" class="icon-btn glass pc-only-hud" title="비행기 기종 변경 (단축키 P)" onclick="window.nextPlane()">✈ <span id="plane-name-text">A320 제트기</span></button>
       <div class="cam-control-wrap">
@@ -1139,27 +1142,27 @@
 
   <script src="glb_bundle.js?v=20261219b"></script>
   <!-- Modular Architecture for Clean Maintenance & Token Efficiency -->
-  <script src="js/core.js?v=20261221z"></script>
+  <script src="js/core.js?v=20261222c"></script>
   <script src="js/problem_report.js?v=20261123f"></script>
   <script src="js/config.js?v=20261221z"></script>
   <script src="js/audio.js?v=20261221z"></script>
   <script src="js/environment.js?v=20261221z"></script>
   <script src="js/airports.js?v=20261221z"></script>
-  <script src="js/aircraft_builder.js?v=20261221z"></script>
+  <script src="js/aircraft_builder.js?v=20261222c"></script>
   <script src="js/cockpit_3d.js?v=20261221z"></script>
-  <script src="js/glb_pipeline.js?v=20261222b"></script>
+  <script src="js/glb_pipeline.js?v=20261222c"></script>
   <script src="js/effects.js?v=20261221z"></script>
   <script src="js/terrain_provider.js?v=20261121a"></script>
-  <script src="js/physics.js?v=20261221z"></script>
+  <script src="js/physics.js?v=20261222c"></script>
   <script src="js/input.js?v=20261221z"></script>
   <script src="js/emergency.js?v=20261221z"></script>
   <script src="js/speech.js"></script>
   <script src="js/airports_global.js?v=20261221z"></script>
   <script src="js/location_picker.js?v=20261221g"></script>
-  <script src="js/ui.js?v=20261221z"></script>
+  <script src="js/ui.js?v=20261222c"></script>
   <script src="js/build_info.js"></script>
   <script src="js/build_info_ui.js"></script>
-  <script src="game.js?v=20261221z"></script>
+  <script src="game.js?v=20261222c"></script>
   <script>
     window.addEventListener('load', () => {
       const p = new URLSearchParams(window.location.search);

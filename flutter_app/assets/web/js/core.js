@@ -1090,29 +1090,44 @@ class AirplaneGame {
       this.updateSunShadowTarget();
     }
 
-    // 제트 엔진 터보팬 / 프로펠러 블레이드 실시간 회전 및 페더링(Feathering) 피치 각도 보간
-    const propFeathered = Boolean(this.isPropFeathered && typeof this.isPropellerAircraft === 'function' && this.isPropellerAircraft());
+    // 제트 엔진 터보팬 / 프로펠러 블레이드 실시간 회전 및 좌·우 개별/양쪽 페더링(Feathering)
+    const isProp = typeof this.isPropellerAircraft === 'function' && this.isPropellerAircraft();
+    const featL = Boolean(isProp && (this.isPropFeatheredL || this.isPropFeathered));
+    const featR = Boolean(isProp && (this.isPropFeatheredR || this.isPropFeathered));
+    const baseFanSpeed = this.isEngineOff ? 0 : (0.22 + this.throttle * 1.15 + (this.isOnGround ? 0 : this.speed * 0.25));
     if (this.turbofans && this.turbofans.length > 0) {
-      const fanSpeed = (this.isEngineOff || propFeathered) ? 0 : (0.22 + this.throttle * 1.15 + (this.isOnGround ? 0 : this.speed * 0.25));
-      this.turbofans.forEach(fan => {
-        fan.rotation.z += fanSpeed;
-      });
+      for (let i = 0; i < this.turbofans.length; i++) {
+        const fan = this.turbofans[i];
+        const side = fan?.userData?.side || (i % 2 === 0 ? 'L' : 'R');
+        const isSideFeathered = (side === 'L') ? featL : featR;
+        if (!isSideFeathered) {
+          fan.rotation.z += baseFanSpeed;
+        }
+      }
     }
     if (this.propellerBlades && this.propellerBlades.length > 0) {
-      const targetPitch = propFeathered ? 1.45 : 0.25; // 약 83° 페더링 vs 14° 정상 운전 피치
-      const currentPitch = Number.isFinite(this._propPitchAngle) ? this._propPitchAngle : 0.25;
-      this._propPitchAngle = currentPitch + (targetPitch - currentPitch) * Math.min(1, dt * 3.5);
+      const rate = Math.min(1, dt * 3.5);
+      const curL = Number.isFinite(this._propPitchAngleL) ? this._propPitchAngleL : 0.25;
+      const curR = Number.isFinite(this._propPitchAngleR) ? this._propPitchAngleR : 0.25;
+      this._propPitchAngleL = curL + ((featL ? 1.45 : 0.25) - curL) * rate;
+      this._propPitchAngleR = curR + ((featR ? 1.45 : 0.25) - curR) * rate;
       for (let i = 0; i < this.propellerBlades.length; i++) {
-        this.propellerBlades[i].rotation.y = this._propPitchAngle;
+        const blade = this.propellerBlades[i];
+        if (blade?.userData?.isGlbBlade) continue;
+        const side = blade?.userData?.side || (i % 2 === 0 ? 'L' : 'R');
+        blade.rotation.y = (side === 'L') ? this._propPitchAngleL : this._propPitchAngleR;
       }
     }
     if (this.propellerDisks && this.propellerDisks.length > 0) {
+      const dRate = Math.min(1, dt * 5.0);
       for (let i = 0; i < this.propellerDisks.length; i++) {
         const disk = this.propellerDisks[i];
         if (!disk.material) continue;
+        const side = disk?.userData?.side || (i % 2 === 0 ? 'L' : 'R');
+        const isSideFeathered = (side === 'L') ? featL : featR;
         const baseOp = Number.isFinite(disk.userData?.baseOpacity) ? disk.userData.baseOpacity : 0.16;
-        const targetOp = (propFeathered || this.isEngineOff) ? 0.0 : baseOp;
-        disk.material.opacity += (targetOp - disk.material.opacity) * Math.min(1, dt * 5.0);
+        const targetOp = (isSideFeathered || this.isEngineOff) ? 0.0 : baseOp;
+        disk.material.opacity += (targetOp - disk.material.opacity) * dRate;
       }
     }
 

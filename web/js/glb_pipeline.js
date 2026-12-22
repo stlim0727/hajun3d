@@ -1734,14 +1734,16 @@
     // 어긋난 원본 FlightGear 기어 노드는 숨김
     hideGears.forEach((g) => { g.visible = false; });
 
-    // 프로펠러 블러 디스크 등록
+    // 프로펠러 블러 디스크 등록 (좌/우 사이드 태그 포함)
     propDisks.forEach((disk) => {
+      const dn = String(disk.name || '').toLowerCase();
+      disk.userData.side = dn.startsWith('r') ? 'R' : 'L';
       disk.userData.baseOpacity = 0.20;
       this.propellerDisks.push(disk);
     });
 
     // 좌/우 6엽 프로펠러 허브 피벗 생성 (정확히 각 propblur 디스크 중심에 정렬)
-    const buildPropHub = (blades, blurDisk, label) => {
+    const buildPropHub = (blades, blurDisk, label, side) => {
       if (!blades || blades.length === 0) return null;
       this.planeGroup.updateMatrixWorld(true);
       const centerWorld = new THREE.Vector3();
@@ -1755,6 +1757,7 @@
 
       const hub = new THREE.Group();
       hub.name = label;
+      hub.userData.side = side;
       const localCenter = this.planeGroup.worldToLocal(centerWorld.clone());
       hub.position.copy(localCenter);
       this.planeGroup.add(hub);
@@ -1764,6 +1767,7 @@
         if (typeof hub.attach === 'function') hub.attach(b);
         // GLB 블레이드는 원본 회전을 유지하고, 페더링 시 회전 정지 + 블러 디스크 투명화로 표현
         b.userData.isGlbBlade = true;
+        b.userData.side = side;
         b.userData.baseRotX = b.rotation.x;
         b.userData.baseRotY = b.rotation.y;
         b.userData.baseRotZ = b.rotation.z;
@@ -1773,8 +1777,8 @@
 
     const lBlur = propDisks.find((d) => String(d.name || '').toLowerCase() === 'lpropblur') || null;
     const rBlur = propDisks.find((d) => String(d.name || '').toLowerCase() === 'rpropblur') || null;
-    const lHub = buildPropHub(lBlades, lBlur, 'atr72LeftPropHub');
-    const rHub = buildPropHub(rBlades, rBlur, 'atr72RightPropHub');
+    const lHub = buildPropHub(lBlades, lBlur, 'atr72LeftPropHub', 'L');
+    const rHub = buildPropHub(rBlades, rBlur, 'atr72RightPropHub', 'R');
     this.turbofans = [];
     if (lHub) this.turbofans.push(lHub);
     if (rHub) this.turbofans.push(rHub);

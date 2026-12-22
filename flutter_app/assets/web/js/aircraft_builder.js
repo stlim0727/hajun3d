@@ -2562,7 +2562,9 @@
         eng.add(spinner);
 
         // 3엽 가변 피치 프로펠러 허브 (페더링 지원)
+        const propSide = x < 0 ? 'L' : 'R';
         const propHub = new THREE.Group();
+        propHub.userData.side = propSide;
         propHub.position.set(0, 0, -2.82);
         const bladeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.35 });
         const tipMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
@@ -2573,6 +2575,7 @@
           blade.position.set(0, 1.15, 0);
           blade.rotation.y = 0.25;
           blade.userData.basePitch = 0.25;
+          blade.userData.side = propSide;
           bladePivot.add(blade);
           const tip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.07), tipMat);
           tip.position.set(0, 2.22, 0);
@@ -2589,6 +2592,7 @@
         );
         propDisk.position.set(0, 0, -2.8);
         propDisk.userData.baseOpacity = 0.24;
+        propDisk.userData.side = propSide;
         this.propellerDisks.push(propDisk);
         eng.add(propDisk);
 
@@ -2793,10 +2797,12 @@
         for (let b = 0; b < 6; b++) {
           const bladePivot = new THREE.Group();
           bladePivot.rotation.z = (b / 6) * Math.PI * 2;
+          const propSide = ex < 0 ? 'L' : 'R';
           const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.95, 0.05), propBladeMat);
           blade.position.set(0, 1.05, 0);
           blade.rotation.y = 0.25;
           blade.userData.basePitch = 0.25;
+          blade.userData.side = propSide;
           this.propellerBlades.push(blade);
           bladePivot.add(blade);
           const tip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.06), propTipMat);
@@ -2804,6 +2810,7 @@
           bladePivot.add(tip);
           propHub.add(bladePivot);
         }
+        propHub.userData.side = ex < 0 ? 'L' : 'R';
         eng.add(propHub);
         this.turbofans.push(propHub);
 
@@ -2814,6 +2821,7 @@
         );
         propDisk.position.set(0, 0, -2.58);
         propDisk.userData.baseOpacity = 0.16;
+        propDisk.userData.side = ex < 0 ? 'L' : 'R';
         this.propellerDisks.push(propDisk);
         eng.add(propDisk);
 
@@ -2976,10 +2984,13 @@
         propAssembly.add(pHub);
 
         // 2엽 목재 프로펠러 블레이드 (지름 2.4m, 페더링 지원)
+        const propSide = px < 0 ? 'L' : 'R';
+        propAssembly.userData.side = propSide;
         const bladeGeo = new THREE.BoxGeometry(0.18, 2.4, 0.05);
         const bladeMesh = new THREE.Mesh(bladeGeo, propMat);
         bladeMesh.rotation.y = 0.22;
         bladeMesh.userData.basePitch = 0.22;
+        bladeMesh.userData.side = propSide;
         this.propellerBlades.push(bladeMesh);
         propAssembly.add(bladeMesh);
 

@@ -685,8 +685,18 @@
 
     const brakes = (this.keys.brake || this.isBellySliding) ? 1.0 : 0.0;
     const gearHandleDown = !this.isGearCollapsed && Boolean(this.gearExtended);
-    const propFeathered = Boolean(this.isPropFeathered && typeof this.isPropellerAircraft === 'function' && this.isPropellerAircraft());
-    const activeThrottle = (this.isEngineOff || propFeathered) ? 0 : THREE.MathUtils.clamp(this.throttle || 0, 0, 1);
+    const isProp = typeof this.isPropellerAircraft === 'function' && this.isPropellerAircraft();
+    const featL = Boolean(isProp && (this.isPropFeatheredL || this.isPropFeathered));
+    const featR = Boolean(isProp && (this.isPropFeatheredR || this.isPropFeathered));
+    let propThrustFactor = 1.0;
+    if (featL && featR) propThrustFactor = 0.0;
+    else if (featL || featR) propThrustFactor = 0.5;
+    const activeThrottle = this.isEngineOff ? 0 : THREE.MathUtils.clamp((this.throttle || 0) * propThrustFactor, 0, 1);
+    if (!this.isEngineOff && (featL !== featR) && activeThrottle > 0.05) {
+      // 한쪽 프로펠러만 페더링 시 살아있는 엔진 쪽으로 비대칭 요 토크 발생
+      const asymYaw = (featL ? -0.18 : 0.18) * activeThrottle;
+      rudder = THREE.MathUtils.clamp(rudder + asymYaw, -1, 1);
+    }
 
     if (this.tailFinDetached) {
       // JAL 123 전 유압 상실: 요크 상하(승강타) 불능 → 엔진 출력(스로틀)으로 피치/고도 조종, 좌우 롤은 요크 유지

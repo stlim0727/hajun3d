@@ -84,7 +84,11 @@
 
     this.currentPlaneType = type;
     this.isPropFeathered = false;
+    this.isPropFeatheredL = false;
+    this.isPropFeatheredR = false;
     this._propPitchAngle = 0.25;
+    this._propPitchAngleL = 0.25;
+    this._propPitchAngleR = 0.25;
     if (typeof this.updatePropFeatherUI === 'function') this.updatePropFeatherUI();
     this.groundY = (type === 'ancestor') ? 1.65 : 6.84;
     this.gearExtended = true;
@@ -1349,31 +1353,83 @@
     return t === 'atr72' || t === 'amphibian' || t === 'cl215' || t === 'ancestor';
   },
 
-  togglePropFeather() {
+  togglePropFeather(mode) {
     if (!this.isPropellerAircraft()) {
       this.showPopup('ℹ️ 제트기에는 프로펠러 페더링(Feathering) 기능이 없습니다. (ATR 72 · CL-215 · 1903 비행기 전용)');
       return false;
     }
-    this.isPropFeathered = !this.isPropFeathered;
-    this.updatePropFeatherUI();
-    if (this.isPropFeathered) {
-      this.showPopup('🪶 프로펠러 페더링(FEATHER) ON! 블레이드를 바람 방향으로 정렬해 항력을 최소화하고 추력을 차단합니다. (단축키 H)');
+    if (mode === 'left') {
+      this.isPropFeatheredL = !this.isPropFeatheredL;
+    } else if (mode === 'right') {
+      this.isPropFeatheredR = !this.isPropFeatheredR;
+    } else if (mode === 'both') {
+      const next = !(this.isPropFeatheredL && this.isPropFeatheredR);
+      this.isPropFeatheredL = next;
+      this.isPropFeatheredR = next;
     } else {
-      this.showPopup('🔄 프로펠러 언페더(UNFEATHER) 완료! 블레이드를 정상 운전 피치로 복귀시킵니다. (단축키 H)');
+      // H 키 순환: OFF → L만 → R만 → 양쪽 → OFF
+      if (!this.isPropFeatheredL && !this.isPropFeatheredR) {
+        this.isPropFeatheredL = true;
+        this.isPropFeatheredR = false;
+      } else if (this.isPropFeatheredL && !this.isPropFeatheredR) {
+        this.isPropFeatheredL = false;
+        this.isPropFeatheredR = true;
+      } else if (!this.isPropFeatheredL && this.isPropFeatheredR) {
+        this.isPropFeatheredL = true;
+        this.isPropFeatheredR = true;
+      } else {
+        this.isPropFeatheredL = false;
+        this.isPropFeatheredR = false;
+      }
     }
-    return this.isPropFeathered;
+    this.isPropFeathered = Boolean(this.isPropFeatheredL && this.isPropFeatheredR);
+    this.updatePropFeatherUI();
+
+    if (this.isPropFeatheredL && this.isPropFeatheredR) {
+      this.showPopup('🪶 프로펠러 양쪽 모두 페더링 ON! (단축키 H: 순환)');
+    } else if (this.isPropFeatheredL) {
+      this.showPopup('🪶 좌측(L) 1번 프로펠러만 페더링 ON! (우측 가동 중 · 비대칭 추력 주의)');
+    } else if (this.isPropFeatheredR) {
+      this.showPopup('🪶 우측(R) 2번 프로펠러만 페더링 ON! (좌측 가동 중 · 비대칭 추력 주의)');
+    } else {
+      this.showPopup('🔄 프로펠러 양쪽 모두 정상 가동(UNFEATHER) 복귀!');
+    }
+    return this.isPropFeatheredL || this.isPropFeatheredR;
   },
 
   updatePropFeatherUI() {
     const isProp = this.isPropellerAircraft();
+    const featL = Boolean(isProp && this.isPropFeatheredL);
+    const featR = Boolean(isProp && this.isPropFeatheredR);
+    const featBoth = featL && featR;
+
     const btn = document.getElementById('feather-btn');
     const txt = document.getElementById('feather-text');
     if (btn) {
       btn.classList.toggle('hidden', !isProp);
-      btn.classList.toggle('reverser-active', Boolean(isProp && this.isPropFeathered));
+      btn.classList.toggle('reverser-active', featL || featR);
     }
     if (txt) {
-      txt.textContent = this.isPropFeathered ? '페더링 ON' : '페더링 OFF';
+      if (featBoth) txt.textContent = '페더링 양쪽 ON';
+      else if (featL) txt.textContent = '페더링 L ON';
+      else if (featR) txt.textContent = '페더링 R ON';
+      else txt.textContent = '페더링 OFF';
+    }
+
+    const btnL = document.getElementById('feather-l-btn');
+    const btnR = document.getElementById('feather-r-btn');
+    const btnB = document.getElementById('feather-both-btn');
+    if (btnL) {
+      btnL.classList.toggle('hidden', !isProp);
+      btnL.classList.toggle('reverser-active', featL);
+    }
+    if (btnR) {
+      btnR.classList.toggle('hidden', !isProp);
+      btnR.classList.toggle('reverser-active', featR);
+    }
+    if (btnB) {
+      btnB.classList.toggle('hidden', !isProp);
+      btnB.classList.toggle('reverser-active', featBoth);
     }
   },
 

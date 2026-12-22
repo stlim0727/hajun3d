@@ -350,11 +350,11 @@ window.toggleReverseThrust = function() {
   }
 };
 
-window.togglePropFeather = function() {
-  if (!debounceAction('togglePropFeather', 200)) return;
+window.togglePropFeather = function(mode) {
+  if (!debounceAction(`togglePropFeather_${mode || 'cycle'}`, 160)) return;
   if (!window.airplaneGame) initGame();
   if (window.airplaneGame && typeof window.airplaneGame.togglePropFeather === 'function') {
-    window.airplaneGame.togglePropFeather();
+    window.airplaneGame.togglePropFeather(mode);
   }
 };
 
