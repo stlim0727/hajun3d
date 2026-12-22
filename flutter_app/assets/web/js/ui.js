@@ -300,9 +300,23 @@
       placeholder.textContent = '기본 공항 선택 (Gimhae)';
       this.placeSelect.appendChild(placeholder);
 
+      const useOptGroups = typeof HTMLSelectElement !== 'undefined' && this.placeSelect instanceof HTMLSelectElement;
+      const optGroupMap = new Map();
       for (const preset of this.getPlacePresets()) {
         if (lastId && preset.id === lastId) continue;
-        this.placeSelect.appendChild(createPlaceOption(preset));
+        const opt = createPlaceOption(preset);
+        if (useOptGroups && preset.group) {
+          let grp = optGroupMap.get(preset.group);
+          if (!grp) {
+            grp = document.createElement('optgroup');
+            grp.label = preset.group;
+            optGroupMap.set(preset.group, grp);
+            this.placeSelect.appendChild(grp);
+          }
+          grp.appendChild(opt);
+        } else {
+          this.placeSelect.appendChild(opt);
+        }
       }
 
       if (prevValue && Array.from(this.placeSelect.options).some((o) => o.value === prevValue)) {
@@ -1089,7 +1103,8 @@
           name: `${airport.iata} ${airport.short} (${airport.icao})`,
           lat: airport.lat,
           lon: airport.lon,
-          elevationM: airport.elevationM || 0
+          elevationM: airport.elevationM || 0,
+          group: '🇰🇷 한국 주요 공항 · 명소'
         });
       }
     }
@@ -1100,7 +1115,8 @@
         name: '해운대 LCT (Haeundae)',
         lat: haeundae.lat,
         lon: haeundae.lon,
-        elevationM: 0
+        elevationM: 0,
+        group: '🇰🇷 한국 주요 공항 · 명소'
       });
     }
     const globalApi = typeof window !== 'undefined' ? window.GlobalAirports : null;
@@ -1119,7 +1135,8 @@
           headingDeg: airport.headingDeg,
           runwayLengthM: airport.runwayLengthM,
           tiles3d: Boolean(airport.tiles3d),
-          tiles3dDepth: airport.tiles3dDepth || 19
+          tiles3dDepth: airport.tiles3dDepth || 19,
+          group: airport.categoryShortLabel || '🏙️ 3D 추천 공항'
         });
       }
     }

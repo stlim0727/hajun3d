@@ -199,17 +199,60 @@ async function main() {
 
   const SCENIC_PRESETS = ${JSON.stringify(SCENIC_PRESETS, null, 2)};
 
-  const FEATURED_3D_AIRPORT_DEFS = [
-    { icao: 'RJTT', shortKo: '도쿄 하네다' },
-    { icao: 'RJOO', shortKo: '오사카 이타미' },
-    { icao: 'KJFK', shortKo: '뉴욕 JFK' },
-    { icao: 'KSFO', shortKo: '샌프란시스코' },
-    { icao: 'KLAX', shortKo: '로스앤젤레스' },
-    { icao: 'LFPG', shortKo: '파리 샤를드골' },
-    { icao: 'EGLL', shortKo: '런던 히드로' },
-    { icao: 'EGLC', shortKo: '런던 시티' },
-    { icao: 'YSSY', shortKo: '시드니' },
-    { icao: 'LIRF', shortKo: '로마 피우미치노' }
+  const FEATURED_3D_FOLDER_DEFS = [
+    {
+      id: 'skyline',
+      icon: '🏙️',
+      label: '도심 스카이라인 · 랜드마크',
+      shortLabel: '🏙️ 3D 도심 스카이라인',
+      airports: [
+        { icao: 'RJTT', shortKo: '도쿄 하네다' },
+        { icao: 'RJOO', shortKo: '오사카 이타미' },
+        { icao: 'KJFK', shortKo: '뉴욕 JFK' },
+        { icao: 'KLGA', shortKo: '뉴욕 라과디아' },
+        { icao: 'KSAN', shortKo: '샌디에이고' },
+        { icao: 'KLAS', shortKo: '라스베이거스' },
+        { icao: 'EGLC', shortKo: '런던 시티' },
+        { icao: 'EGLL', shortKo: '런던 히드로' },
+        { icao: 'LFPG', shortKo: '파리 샤를드골' },
+        { icao: 'CYTZ', shortKo: '토론토 빌리비숍' },
+        { icao: 'KDCA', shortKo: '워싱턴 DC 내셔널' }
+      ]
+    },
+    {
+      id: 'coastal',
+      icon: '🌊',
+      label: '해안 · 섬 · 항구 절경',
+      shortLabel: '🌊 3D 해안 · 섬 절경',
+      airports: [
+        { icao: 'KSFO', shortKo: '샌프란시스코' },
+        { icao: 'KLAX', shortKo: '로스앤젤레스' },
+        { icao: 'PHNL', shortKo: '호놀룰루 (와이키키)' },
+        { icao: 'SBRJ', shortKo: '리우 산투스 두몽' },
+        { icao: 'YSSY', shortKo: '시드니' },
+        { icao: 'LFMN', shortKo: '니스 코트다쥐르' },
+        { icao: 'LIPZ', shortKo: '베니스 마르코폴로' },
+        { icao: 'KMIA', shortKo: '마이애미' },
+        { icao: 'LPPT', shortKo: '리스본' },
+        { icao: 'LEBL', shortKo: '바르셀로나' },
+        { icao: 'RJBB', shortKo: '오사카 간사이' },
+        { icao: 'LIRF', shortKo: '로마 피우미치노' }
+      ]
+    },
+    {
+      id: 'mountain',
+      icon: '🏔️',
+      label: '산악 · 알프스 · 피요르드',
+      shortLabel: '🏔️ 3D 산악 · 알프스',
+      airports: [
+        { icao: 'LOWI', shortKo: '인스브루크 (알프스)' },
+        { icao: 'NZQN', shortKo: '퀸스타운 (뉴질랜드)' },
+        { icao: 'CYVR', shortKo: '밴쿠버' },
+        { icao: 'KSEA', shortKo: '시애틀' },
+        { icao: 'FACT', shortKo: '케이프타운 (테이블마운틴)' },
+        { icao: 'LSGG', shortKo: '제네바 (알프스)' }
+      ]
+    }
   ];
 
   const SCENIC_3D_IDS = new Set([
@@ -229,6 +272,8 @@ async function main() {
     if (SCENIC_3D_IDS.has(s.id) && s.region !== 'KR' && !isKoreaRegionCoord(s.lat, s.lon)) {
       s.tiles3d = true;
       s.tiles3dDepth = 19;
+      s.categoryId = 'scenic3d';
+      s.categoryLabel = '실사 3D 명소';
     }
   }
 
@@ -256,15 +301,48 @@ async function main() {
   }
 
   const featured3d = [];
-  for (let i = 0; i < FEATURED_3D_AIRPORT_DEFS.length; i++) {
-    const def = FEATURED_3D_AIRPORT_DEFS[i];
-    const airport = airportsByIcao.get(def.icao);
-    if (!airport || airport.country === 'KR' || isKoreaRegionCoord(airport.lat, airport.lon)) continue;
-    airport.tiles3d = true;
-    airport.tiles3dDepth = 19;
-    airport.featured3d = true;
-    airport.shortKo = def.shortKo;
-    featured3d.push(airport);
+  const featured3dFolders = [];
+  const featured3dSeen = new Set();
+  for (let f = 0; f < FEATURED_3D_FOLDER_DEFS.length; f++) {
+    const folderDef = FEATURED_3D_FOLDER_DEFS[f];
+    const items = [];
+    for (let i = 0; i < folderDef.airports.length; i++) {
+      const def = folderDef.airports[i];
+      const airport = airportsByIcao.get(def.icao);
+      if (!airport || featured3dSeen.has(airport.icao) || airport.country === 'KR' || isKoreaRegionCoord(airport.lat, airport.lon)) {
+        continue;
+      }
+      featured3dSeen.add(airport.icao);
+      airport.tiles3d = true;
+      airport.tiles3dDepth = 19;
+      airport.featured3d = true;
+      airport.shortKo = def.shortKo;
+      airport.categoryId = folderDef.id;
+      airport.categoryLabel = folderDef.label;
+      airport.categoryShortLabel = folderDef.shortLabel;
+      featured3d.push(airport);
+      items.push(airport);
+    }
+    if (items.length > 0) {
+      featured3dFolders.push({
+        id: folderDef.id,
+        icon: folderDef.icon,
+        label: folderDef.label,
+        shortLabel: folderDef.shortLabel,
+        items
+      });
+    }
+  }
+
+  const scenic3dItems = SCENIC_PRESETS.filter((s) => Boolean(s.tiles3d));
+  if (scenic3dItems.length > 0) {
+    featured3dFolders.push({
+      id: 'scenic3d',
+      icon: '✨',
+      label: '실사 3D 명소',
+      shortLabel: '✨ 3D 명소',
+      items: scenic3dItems
+    });
   }
 
   function prioritizedAirports() {
@@ -391,6 +469,7 @@ async function main() {
   const api = {
     airports,
     featured3d,
+    featured3dFolders,
     scenic: SCENIC_PRESETS,
     getAll,
     nearestAirport,

@@ -41,6 +41,7 @@
   let elevSeq = 0;
   let geocodeTimer = null;
   let geocodeAbort = null;
+  const folderOpenState = new Map();
 
   function dir() {
     return root.GlobalAirports || null;
@@ -163,7 +164,7 @@
 
         <div class="lp-filters" role="tablist" aria-label="장소 필터">
           <button class="lp-chip active" data-filter="all" type="button">전체</button>
-          <button class="lp-chip" data-filter="3d" type="button">🏙️ 3D 추천</button>
+          <button class="lp-chip" data-filter="3d" type="button">⭐ 3D 즐겨찾기</button>
           <button class="lp-chip" data-filter="airports" type="button">공항</button>
           <button class="lp-chip" data-filter="scenic" type="button">경관</button>
           <button class="lp-chip" data-filter="recent" type="button">최근</button>
@@ -268,10 +269,69 @@
     return modalEl;
   }
 
+  function renderResultItemHtml(item, idx) {
+    const displayName = item.shortKo ? `${item.shortKo} · ${item.name}` : item.name;
+    const sub = item.icao
+      ? `${item.iata || ''} ${item.icao} · ${item.city || item.country || ''}`
+      : `${item.lat.toFixed(3)}°, ${item.lon.toFixed(3)}°`;
+    const badge3d = item.tiles3d
+      ? `<span class="lp-tag-3d" title="Google Photorealistic 3D Tiles (depth ${item.tiles3dDepth || 19})">3D</span>`
+      : '';
+    return `<button class="lp-result-item" data-idx="${idx}" type="button">
+        <span class="lp-result-icon">${escapeHtml(item.icon || '📍')}</span>
+        <span class="lp-result-text">
+          <span class="lp-result-name-row">
+            <span class="lp-result-name">${escapeHtml(displayName)}</span>
+            ${badge3d}
+          </span>
+          <span class="lp-result-sub">${escapeHtml(sub)}</span>
+        </span>
+      </button>`;
+  }
+
   function renderResults(query = '', onlineItems = []) {
     if (!modalEl) return;
     const container = modalEl.querySelector('#lp-results');
     const api = dir();
+    const trimmedQuery = String(query || '').trim();
+
+    // Folder-grouped view for the 3D Favorites tab when no search query is entered.
+    if (currentFilter === '3d' && !trimmedQuery && api && Array.isArray(api.featured3dFolders) && api.featured3dFolders.length > 0) {
+      const flatItems = [];
+      const foldersHtml = api.featured3dFolders.map((folder) => {
+        const isOpen = folderOpenState.has(folder.id) ? folderOpenState.get(folder.id) : true;
+        const itemsHtml = folder.items.map((item) => {
+          const idx = flatItems.length;
+          flatItems.push(item);
+          return renderResultItemHtml(item, idx);
+        }).join('');
+        return `<details class="lp-folder" data-folder-id="${escapeHtml(folder.id)}"${isOpen ? ' open' : ''}>
+          <summary class="lp-folder-head">
+            <span class="lp-folder-chevron" aria-hidden="true">▸</span>
+            <span class="lp-folder-icon" aria-hidden="true">${escapeHtml(folder.icon || '📁')}</span>
+            <span class="lp-folder-title">${escapeHtml(folder.label)}</span>
+            <span class="lp-folder-count">${folder.items.length}</span>
+          </summary>
+          <div class="lp-folder-items">${itemsHtml}</div>
+        </details>`;
+      }).join('');
+
+      container.innerHTML = foldersHtml;
+      container.querySelectorAll('.lp-folder').forEach((detailsEl) => {
+        detailsEl.addEventListener('toggle', () => {
+          const fid = detailsEl.dataset && detailsEl.dataset.folderId;
+          if (fid) folderOpenState.set(fid, Boolean(detailsEl.open));
+        });
+      });
+      container.querySelectorAll('.lp-result-item').forEach((el) => {
+        el.addEventListener('click', () => {
+          const picked = flatItems[Number(el.dataset.idx)];
+          if (picked) selectPlace(picked, { pan: true, sampleElev: Boolean(picked.elevationUnknown) });
+        });
+      });
+      return;
+    }
+
     let items = [];
 
     const coords = api && api.parseCoords(query);
@@ -292,7 +352,7 @@
     if (currentFilter === 'recent') {
       items = items.concat(readRecent());
     } else if (api) {
-      items = items.concat(api.search(query, currentFilter, 30));
+      items = items.concat(api.search(query, currentFilter, 35));
     }
 
     if (onlineItems && onlineItems.length) {
@@ -304,25 +364,7 @@
       return;
     }
 
-    container.innerHTML = items.map((item, idx) => {
-      const displayName = item.shortKo ? `${item.shortKo} · ${item.name}` : item.name;
-      const sub = item.icao
-        ? `${item.iata || ''} ${item.icao} · ${item.city || item.country || ''}`
-        : `${item.lat.toFixed(3)}°, ${item.lon.toFixed(3)}°`;
-      const badge3d = item.tiles3d
-        ? `<span class="lp-tag-3d" title="Google Photorealistic 3D Tiles (depth ${item.tiles3dDepth || 19})">3D</span>`
-        : '';
-      return `<button class="lp-result-item" data-idx="${idx}" type="button">
-        <span class="lp-result-icon">${escapeHtml(item.icon || '📍')}</span>
-        <span class="lp-result-text">
-          <span class="lp-result-name-row">
-            <span class="lp-result-name">${escapeHtml(displayName)}</span>
-            ${badge3d}
-          </span>
-          <span class="lp-result-sub">${escapeHtml(sub)}</span>
-        </span>
-      </button>`;
-    }).join('');
+    container.innerHTML = items.map((item, idx) => renderResultItemHtml(item, idx)).join('');
 
     container.querySelectorAll('.lp-result-item').forEach((el) => {
       el.addEventListener('click', () => {

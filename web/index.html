@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Sky Explorer 3D - 3D 비행기 게임</title>
-  <link rel="stylesheet" href="style.css?v=20261222f">
+  <link rel="stylesheet" href="style.css?v=20261222g">
   <!-- Unified Three.js + GLTF/GLB pipeline + optional 3D Tiles (offline-safe local bundle) -->
   <script src="js/three_core_bundle.js?v=20261123f"></script>
   <!-- Headless 120 Hz 6-DOF Physics Core (@stlim0727/flightsim-core); precedes geo/tile adapters -->
@@ -905,24 +905,51 @@
               <span class="setup-sublabel">추천장소</span>
               <select id="place-select" aria-label="출발 장소 추천장소 선택">
                 <option value="" selected>기본 공항 선택 (Gimhae)</option>
-                <option value="RKPK" data-lat="35.165199" data-lon="128.938995" data-elev="4">PUS 김해 (RKPK)</option>
-                <option value="RKSI" data-lat="37.469" data-lon="126.451" data-elev="7">ICN 인천 (RKSI)</option>
-                <option value="RKSS" data-lat="37.5583" data-lon="126.791" data-elev="18">GMP 김포 (RKSS)</option>
-                <option value="RKPC" data-lat="33.5121" data-lon="126.4925" data-elev="36">CJU 제주 (RKPC)</option>
-                <option value="RKTN" data-lat="35.8944" data-lon="128.657" data-elev="35">TAE 대구 (RKTN)</option>
-                <option value="RKJK" data-lat="35.9038" data-lon="126.616" data-elev="9">KUV 군산 (RKJK)</option>
-                <option value="RJFF" data-lat="33.5859" data-lon="130.451" data-elev="10">FUK 후쿠오카 (RJFF)</option>
-                <option value="HAEUNDAE" data-lat="35.1603056" data-lon="129.169" data-elev="0">해운대 LCT (Haeundae)</option>
-                <option value="RJTT" data-lat="35.5497" data-lon="139.787" data-elev="11" data-heading="150" data-runway="3360" data-tiles3d="1">HND 도쿄 하네다 (RJTT) [3D]</option>
-                <option value="RJOO" data-lat="34.7809" data-lon="135.4408" data-elev="15" data-heading="135" data-runway="2999" data-tiles3d="1">ITM 오사카 이타미 (RJOO) [3D]</option>
-                <option value="KJFK" data-lat="40.6394" data-lon="-73.7793" data-elev="4" data-heading="121" data-runway="4423" data-tiles3d="1">JFK 뉴욕 JFK (KJFK) [3D]</option>
-                <option value="KSFO" data-lat="37.6198" data-lon="-122.3748" data-elev="4" data-heading="118" data-runway="3618" data-tiles3d="1">SFO 샌프란시스코 (KSFO) [3D]</option>
-                <option value="KLAX" data-lat="33.9425" data-lon="-118.408" data-elev="38" data-heading="83" data-runway="3930" data-tiles3d="1">LAX 로스앤젤레스 (KLAX) [3D]</option>
-                <option value="LFPG" data-lat="49.009" data-lon="2.5541" data-elev="119" data-heading="85" data-runway="4215" data-tiles3d="1">CDG 파리 샤를드골 (LFPG) [3D]</option>
-                <option value="EGLL" data-lat="51.4707" data-lon="-0.4599" data-elev="25" data-heading="90" data-runway="3901" data-tiles3d="1">LHR 런던 히드로 (EGLL) [3D]</option>
-                <option value="EGLC" data-lat="51.5053" data-lon="0.0553" data-elev="6" data-heading="93" data-runway="1508" data-tiles3d="1">LCY 런던 시티 (EGLC) [3D]</option>
-                <option value="YSSY" data-lat="-33.9461" data-lon="151.177" data-elev="6" data-heading="168" data-runway="3962" data-tiles3d="1">SYD 시드니 (YSSY) [3D]</option>
-                <option value="LIRF" data-lat="41.8045" data-lon="12.252" data-elev="4" data-heading="163" data-runway="3902" data-tiles3d="1">FCO 로마 피우미치노 (LIRF) [3D]</option>
+                <optgroup label="🇰🇷 한국 주요 공항 · 명소">
+                  <option value="RKPK" data-lat="35.165199" data-lon="128.938995" data-elev="4">PUS 김해 (RKPK)</option>
+                  <option value="RKSI" data-lat="37.469" data-lon="126.451" data-elev="7">ICN 인천 (RKSI)</option>
+                  <option value="RKSS" data-lat="37.5583" data-lon="126.791" data-elev="18">GMP 김포 (RKSS)</option>
+                  <option value="RKPC" data-lat="33.5121" data-lon="126.4925" data-elev="36">CJU 제주 (RKPC)</option>
+                  <option value="RKTN" data-lat="35.8944" data-lon="128.657" data-elev="35">TAE 대구 (RKTN)</option>
+                  <option value="RKJK" data-lat="35.9038" data-lon="126.616" data-elev="9">KUV 군산 (RKJK)</option>
+                  <option value="RJFF" data-lat="33.5859" data-lon="130.451" data-elev="10">FUK 후쿠오카 (RJFF)</option>
+                  <option value="HAEUNDAE" data-lat="35.1603056" data-lon="129.169" data-elev="0">해운대 LCT (Haeundae)</option>
+                </optgroup>
+                <optgroup label="🏙️ 3D 도심 스카이라인">
+                  <option value="RJTT" data-lat="35.5497" data-lon="139.787" data-elev="11" data-heading="150" data-runway="3360" data-tiles3d="1">HND 도쿄 하네다 (RJTT) [3D]</option>
+                  <option value="RJOO" data-lat="34.7809" data-lon="135.4408" data-elev="15" data-heading="135" data-runway="2999" data-tiles3d="1">ITM 오사카 이타미 (RJOO) [3D]</option>
+                  <option value="KJFK" data-lat="40.6394" data-lon="-73.7793" data-elev="4" data-heading="121" data-runway="4423" data-tiles3d="1">JFK 뉴욕 JFK (KJFK) [3D]</option>
+                  <option value="KLGA" data-lat="40.7772" data-lon="-73.8726" data-elev="6" data-heading="32" data-runway="2134" data-tiles3d="1">LGA 뉴욕 라과디아 (KLGA) [3D]</option>
+                  <option value="KSAN" data-lat="32.7336" data-lon="-117.19" data-elev="5" data-heading="106" data-runway="2865" data-tiles3d="1">SAN 샌디에이고 (KSAN) [3D]</option>
+                  <option value="KLAS" data-lat="36.0834" data-lon="-115.1518" data-elev="665" data-heading="90" data-runway="4522" data-tiles3d="1">LAS 라스베이거스 (KLAS) [3D]</option>
+                  <option value="EGLC" data-lat="51.5053" data-lon="0.0553" data-elev="6" data-heading="93" data-runway="1508" data-tiles3d="1">LCY 런던 시티 (EGLC) [3D]</option>
+                  <option value="EGLL" data-lat="51.4707" data-lon="-0.4599" data-elev="25" data-heading="90" data-runway="3901" data-tiles3d="1">LHR 런던 히드로 (EGLL) [3D]</option>
+                  <option value="LFPG" data-lat="49.009" data-lon="2.5541" data-elev="119" data-heading="85" data-runway="4215" data-tiles3d="1">CDG 파리 샤를드골 (LFPG) [3D]</option>
+                  <option value="CYTZ" data-lat="43.6279" data-lon="-79.3955" data-elev="77" data-heading="69" data-runway="1216" data-tiles3d="1">YTZ 토론토 빌리비숍 (CYTZ) [3D]</option>
+                  <option value="KDCA" data-lat="38.8521" data-lon="-77.0377" data-elev="5" data-heading="356" data-runway="2185" data-tiles3d="1">DCA 워싱턴 DC 내셔널 (KDCA) [3D]</option>
+                </optgroup>
+                <optgroup label="🌊 3D 해안 · 섬 절경">
+                  <option value="KSFO" data-lat="37.6198" data-lon="-122.3748" data-elev="4" data-heading="118" data-runway="3618" data-tiles3d="1">SFO 샌프란시스코 (KSFO) [3D]</option>
+                  <option value="KLAX" data-lat="33.9425" data-lon="-118.408" data-elev="38" data-heading="83" data-runway="3930" data-tiles3d="1">LAX 로스앤젤레스 (KLAX) [3D]</option>
+                  <option value="PHNL" data-lat="21.3184" data-lon="-157.9257" data-elev="4" data-heading="90" data-runway="3767" data-tiles3d="1">HNL 호놀룰루 (와이키키) (PHNL) [3D]</option>
+                  <option value="SBRJ" data-lat="-22.9104" data-lon="-43.1628" data-elev="3" data-heading="357" data-runway="1323" data-tiles3d="1">SDU 리우 산투스 두몽 (SBRJ) [3D]</option>
+                  <option value="YSSY" data-lat="-33.9461" data-lon="151.177" data-elev="6" data-heading="168" data-runway="3962" data-tiles3d="1">SYD 시드니 (YSSY) [3D]</option>
+                  <option value="LFMN" data-lat="43.6584" data-lon="7.2159" data-elev="4" data-heading="45" data-runway="2963" data-tiles3d="1">NCE 니스 코트다쥐르 (LFMN) [3D]</option>
+                  <option value="LIPZ" data-lat="45.5053" data-lon="12.3519" data-elev="2" data-heading="42" data-runway="3300" data-tiles3d="1">VCE 베니스 마르코폴로 (LIPZ) [3D]</option>
+                  <option value="KMIA" data-lat="25.796" data-lon="-80.2898" data-elev="2" data-heading="87" data-runway="3967" data-tiles3d="1">MIA 마이애미 (KMIA) [3D]</option>
+                  <option value="LPPT" data-lat="38.7813" data-lon="-9.1359" data-elev="114" data-heading="22" data-runway="3810" data-tiles3d="1">LIS 리스본 (LPPT) [3D]</option>
+                  <option value="LEBL" data-lat="41.2971" data-lon="2.0785" data-elev="4" data-heading="66" data-runway="3353" data-tiles3d="1">BCN 바르셀로나 (LEBL) [3D]</option>
+                  <option value="RJBB" data-lat="34.4273" data-lon="135.244" data-elev="8" data-heading="51" data-runway="4000" data-tiles3d="1">KIX 오사카 간사이 (RJBB) [3D]</option>
+                  <option value="LIRF" data-lat="41.8045" data-lon="12.252" data-elev="4" data-heading="163" data-runway="3902" data-tiles3d="1">FCO 로마 피우미치노 (LIRF) [3D]</option>
+                </optgroup>
+                <optgroup label="🏔️ 3D 산악 · 알프스">
+                  <option value="LOWI" data-lat="47.2603" data-lon="11.3439" data-elev="581" data-heading="81" data-runway="2000" data-tiles3d="1">INN 인스브루크 (알프스) (LOWI) [3D]</option>
+                  <option value="NZQN" data-lat="-45.0192" data-lon="168.7464" data-elev="357" data-heading="76" data-runway="1891" data-tiles3d="1">ZQN 퀸스타운 (뉴질랜드) (NZQN) [3D]</option>
+                  <option value="CYVR" data-lat="49.1939" data-lon="-123.184" data-elev="4" data-heading="100" data-runway="3505" data-tiles3d="1">YVR 밴쿠버 (CYVR) [3D]</option>
+                  <option value="KSEA" data-lat="47.4479" data-lon="-122.3103" data-elev="132" data-heading="180" data-runway="3627" data-tiles3d="1">SEA 시애틀 (KSEA) [3D]</option>
+                  <option value="FACT" data-lat="-33.974" data-lon="18.6043" data-elev="46" data-heading="346" data-runway="3201" data-tiles3d="1">CPT 케이프타운 (테이블마운틴) (FACT) [3D]</option>
+                  <option value="LSGG" data-lat="46.2381" data-lon="6.109" data-elev="430" data-heading="46" data-runway="3900" data-tiles3d="1">GVA 제네바 (알프스) (LSGG) [3D]</option>
+                </optgroup>
               </select>
             </label>
             <div class="setup-place-col">
@@ -1167,9 +1194,9 @@
   <script src="js/input.js?v=20261221z"></script>
   <script src="js/emergency.js?v=20261221z"></script>
   <script src="js/speech.js"></script>
-  <script src="js/airports_global.js?v=20261222f"></script>
-  <script src="js/location_picker.js?v=20261222f"></script>
-  <script src="js/ui.js?v=20261222f"></script>
+  <script src="js/airports_global.js?v=20261222g"></script>
+  <script src="js/location_picker.js?v=20261222g"></script>
+  <script src="js/ui.js?v=20261222g"></script>
   <script src="js/build_info.js"></script>
   <script src="js/build_info_ui.js"></script>
   <script src="game.js?v=20261222c"></script>

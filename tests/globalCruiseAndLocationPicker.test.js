@@ -174,19 +174,27 @@ test('startAtPlace spawns global places at local origin with safe altitude buffe
   assert.deepEqual({ ...calls.opts.simAnchor }, { x: 0, y: 0, z: 0 });
 });
 
-test('GlobalAirports exposes curated depth-19 3D Tiles airports while excluding Korea from 3D badges', () => {
+test('GlobalAirports exposes categorized depth-19 3D Tiles folders while excluding Korea from 3D badges', () => {
   const sandbox = loadModules(['web/js/airports_global.js']);
   const GA = sandbox.window.GlobalAirports;
 
-  assert.ok(Array.isArray(GA.featured3d) && GA.featured3d.length >= 8);
+  assert.ok(Array.isArray(GA.featured3d) && GA.featured3d.length >= 25);
+  assert.ok(Array.isArray(GA.featured3dFolders) && GA.featured3dFolders.length === 4);
+  assert.deepEqual(
+    Array.from(GA.featured3dFolders, (f) => f.id),
+    ['skyline', 'coastal', 'mountain', 'scenic3d']
+  );
+
   const icaos = GA.featured3d.map((a) => a.icao);
-  for (const expected of ['RJTT', 'RJOO', 'KJFK', 'KSFO', 'KLAX', 'LFPG', 'EGLL', 'YSSY']) {
+  assert.equal(new Set(icaos).size, icaos.length, 'featured3d must not have duplicate ICAOs');
+  for (const expected of ['RJTT', 'RJOO', 'KJFK', 'KLGA', 'KSAN', 'KLAS', 'KSFO', 'KLAX', 'PHNL', 'SBRJ', 'LFMN', 'LIPZ', 'LFPG', 'EGLL', 'EGLC', 'YSSY', 'LOWI', 'NZQN', 'CYVR', 'FACT']) {
     assert.ok(icaos.includes(expected), `Expected ${expected} in featured3d`);
   }
 
   for (const airport of GA.featured3d) {
     assert.equal(airport.tiles3d, true);
     assert.equal(airport.tiles3dDepth, 19);
+    assert.ok(airport.categoryId && airport.categoryLabel && airport.categoryShortLabel);
     assert.notEqual(airport.country, 'KR');
     // Reuses canonical airport object from GA.airports
     const canonical = GA.airports.find((a) => a.icao === airport.icao);
@@ -203,15 +211,16 @@ test('GlobalAirports exposes curated depth-19 3D Tiles airports while excluding 
     assert.ok(!krScenic.tiles3d, `${krScenic.id} must not be marked tiles3d`);
   }
 
-  // Filter '3d' returns curated 3D airports and Korean search finds Tokyo Haneda
-  const list3d = GA.search('', '3d', 20);
+  // Filter '3d' returns curated 3D airports + scenic spots and Korean search finds scenic airports
+  const list3d = GA.search('', '3d', 50);
   assert.ok(list3d.length >= GA.featured3d.length);
   assert.ok(list3d.every((item) => item.tiles3d === true));
-  const tokyo = GA.search('도쿄', 'all', 10);
-  assert.equal(tokyo[0].icao, 'RJTT');
+  assert.equal(GA.search('도쿄', 'all', 10)[0].icao, 'RJTT');
+  assert.equal(GA.search('퀸스타운', 'all', 10)[0].icao, 'NZQN');
+  assert.equal(GA.search('인스브루크', 'all', 10)[0].icao, 'LOWI');
 
   // Empty 'all' search prioritizes modeled hubs + curated 3D airports near the top
-  const defaultTop = GA.search('', 'all', 20).map((item) => item.icao);
+  const defaultTop = GA.search('', 'all', 25).map((item) => item.icao);
   assert.ok(defaultTop.includes('RKPK'));
   assert.ok(defaultTop.includes('RJTT'));
   assert.ok(defaultTop.includes('KJFK'));
