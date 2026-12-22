@@ -1136,27 +1136,47 @@ class AirplaneGame {
       this.updateSunShadowTarget();
     }
 
-    // 제트 엔진 터보팬 / 프로펠러 블레이드 실시간 회전 및 좌·우 개별/양쪽 페더링(Feathering)
+    // 제트 엔진 터보팬 / 프로펠러 블레이드 실시간 회전 (관성 스풀다운 + 좌·우 페더링 + 리버스 피치 역추진)
     const isProp = typeof this.isPropellerAircraft === 'function' && this.isPropellerAircraft();
     const featL = Boolean(isProp && (this.isPropFeatheredL || this.isPropFeathered));
     const featR = Boolean(isProp && (this.isPropFeatheredR || this.isPropFeathered));
-    const baseFanSpeed = this.isEngineOff ? 0 : (0.22 + this.throttle * 1.15 + (this.isOnGround ? 0 : this.speed * 0.25));
+    const isReversePitch = Boolean(isProp && this.reverseThrustActive && this.isOnGround && !this.isEngineOff);
+    const activeFanTarget = this.isEngineOff ? 0 : (0.22 + this.throttle * 1.15 + (this.isOnGround ? 0 : this.speed * 0.25));
+
+    if (isProp) {
+      // 실제 프로펠러 회전 관성: 엔진 정지/페더링 시 즉시 멈추지 않고 몇 초에 걸쳐 부드럽게 감속 후 정지
+      const targetSpinL = (this.isEngineOff || featL) ? 0 : activeFanTarget;
+      const targetSpinR = (this.isEngineOff || featR) ? 0 : activeFanTarget;
+      const curSpinL = Number.isFinite(this._propSpinL) ? this._propSpinL : targetSpinL;
+      const curSpinR = Number.isFinite(this._propSpinR) ? this._propSpinR : targetSpinR;
+      const accelL = targetSpinL > curSpinL ? 2.4 : (featL ? 1.6 : 0.85);
+      const accelR = targetSpinR > curSpinR ? 2.4 : (featR ? 1.6 : 0.85);
+      this._propSpinL = curSpinL + (targetSpinL - curSpinL) * Math.min(1, dt * accelL);
+      this._propSpinR = curSpinR + (targetSpinR - curSpinR) * Math.min(1, dt * accelR);
+      if (Math.abs(this._propSpinL) < 0.004 && targetSpinL === 0) this._propSpinL = 0;
+      if (Math.abs(this._propSpinR) < 0.004 && targetSpinR === 0) this._propSpinR = 0;
+    }
+
     if (this.turbofans && this.turbofans.length > 0) {
       for (let i = 0; i < this.turbofans.length; i++) {
         const fan = this.turbofans[i];
-        const side = fan?.userData?.side || (i % 2 === 0 ? 'L' : 'R');
-        const isSideFeathered = (side === 'L') ? featL : featR;
-        if (!isSideFeathered) {
-          fan.rotation.z += baseFanSpeed;
+        if (isProp) {
+          // 프로펠러는 역추진 시에도 절대 반대로 돌지 않고 정방향 회전 + 블레이드 피치 각도만 변경
+          const side = fan?.userData?.side || (i % 2 === 0 ? 'L' : 'R');
+          fan.rotation.z += Math.max(0, side === 'L' ? this._propSpinL : this._propSpinR);
+        } else {
+          fan.rotation.z += activeFanTarget;
         }
       }
     }
     if (this.propellerBlades && this.propellerBlades.length > 0) {
       const rate = Math.min(1, dt * 3.5);
+      const targetPitchL = featL ? 1.45 : (isReversePitch ? -0.38 : 0.25); // 페더 +83° / 역추진 -22° / 정상 +14°
+      const targetPitchR = featR ? 1.45 : (isReversePitch ? -0.38 : 0.25);
       const curL = Number.isFinite(this._propPitchAngleL) ? this._propPitchAngleL : 0.25;
       const curR = Number.isFinite(this._propPitchAngleR) ? this._propPitchAngleR : 0.25;
-      this._propPitchAngleL = curL + ((featL ? 1.45 : 0.25) - curL) * rate;
-      this._propPitchAngleR = curR + ((featR ? 1.45 : 0.25) - curR) * rate;
+      this._propPitchAngleL = curL + (targetPitchL - curL) * rate;
+      this._propPitchAngleR = curR + (targetPitchR - curR) * rate;
       for (let i = 0; i < this.propellerBlades.length; i++) {
         const blade = this.propellerBlades[i];
         if (blade?.userData?.isGlbBlade) continue;
@@ -1170,9 +1190,10 @@ class AirplaneGame {
         const disk = this.propellerDisks[i];
         if (!disk.material) continue;
         const side = disk?.userData?.side || (i % 2 === 0 ? 'L' : 'R');
-        const isSideFeathered = (side === 'L') ? featL : featR;
+        const spinVal = isProp ? (side === 'L' ? this._propSpinL : this._propSpinR) : activeFanTarget;
+        const spinRatio = Math.max(0, Math.min(1, spinVal / 0.35));
         const baseOp = Number.isFinite(disk.userData?.baseOpacity) ? disk.userData.baseOpacity : 0.16;
-        const targetOp = (isSideFeathered || this.isEngineOff) ? 0.0 : baseOp;
+        const targetOp = baseOp * spinRatio;
         disk.material.opacity += (targetOp - disk.material.opacity) * dRate;
       }
     }
