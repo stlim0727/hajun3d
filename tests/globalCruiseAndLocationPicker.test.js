@@ -226,7 +226,7 @@ test('GlobalAirports exposes categorized depth-19 3D Tiles folders while excludi
   assert.ok(defaultTop.includes('KJFK'));
 });
 
-test('enableGeoTiles uses unlimited nearAnchorMaxDepth (0) for overseas 3D airports while clamping Korea to 17', () => {
+test('enableGeoTiles uses unlimited nearAnchorMaxDepth (0) globally for both overseas and Korea airports', () => {
   const sandbox = loadModules([
     'web/js/flightsim_core_bundle.js',
     'web/js/geodesy.js',
@@ -248,7 +248,7 @@ test('enableGeoTiles uses unlimited nearAnchorMaxDepth (0) for overseas 3D airpo
     createBrowserTileLoader() { return async () => new Uint8Array(0); },
   };
 
-  // Direct URL launch to Tokyo Haneda (RJTT) -> unlimited depth (0) so low-altitude flight refines to depth 21-24
+  // Direct URL launch to Tokyo Haneda (RJTT) -> unlimited depth (0)
   const tokyoGame = Object.create(AirplaneGame.prototype);
   tokyoGame.scene = { children: [] };
   tokyoGame.camera = {};
@@ -260,7 +260,7 @@ test('enableGeoTiles uses unlimited nearAnchorMaxDepth (0) for overseas 3D airpo
   assert.equal(calls[0].nearAnchorMaxDepth, 0);
   assert.equal(calls[0].focusAnchors.length, 0);
 
-  // Direct launch to Gimhae (RKPK) -> Korea clamp preserved (nearAnchorMaxDepth: 17)
+  // Direct launch to Gimhae (RKPK) -> also unlimited depth (0), no Korea/airport-specific clamp
   const krGame = Object.create(AirplaneGame.prototype);
   krGame.scene = { children: [] };
   krGame.camera = {};
@@ -269,8 +269,8 @@ test('enableGeoTiles uses unlimited nearAnchorMaxDepth (0) for overseas 3D airpo
   krGame.geoAnchor = { lat: 35.165199, lon: 128.938995, headingDeg: 353.9, height: 33.25 };
   krGame.geoAzimuth = 173.9;
   krGame.enableGeoTiles('test-token');
-  assert.equal(calls[1].nearAnchorMaxDepth, 17);
-  assert.ok(calls[1].focusAnchors.length >= 1);
+  assert.equal(calls[1].nearAnchorMaxDepth, 0);
+  assert.equal(calls[1].focusAnchors.length, 0);
 });
 
 test('lobby place-select includes curated [3D] airports while preserving last flown location at top', () => {

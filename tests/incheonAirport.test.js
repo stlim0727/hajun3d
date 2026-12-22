@@ -207,7 +207,7 @@ test('_curveGeoFallbackPlane curves fallback ground downward with Earth curvatur
   assert.ok(pos.getZ(2) < -3830, '220km fallback must curve below -3800m Earth drop');
 });
 
-test('enableGeoTiles keeps Korea-wide tiles clamped to maxDepth 17 above 600 m altitude to prevent missing-tile holes', () => {
+test('enableGeoTiles uses unlimited maxDepth (0) globally without Korea/airport depth clamps', () => {
   const sandbox = {
     window: {},
     document: { getElementById: () => null },
@@ -237,9 +237,6 @@ test('enableGeoTiles keeps Korea-wide tiles clamped to maxDepth 17 above 600 m a
   game.applyAirfieldMinimalism = () => {};
 
   assert.equal(game.enableGeoTiles('test-token'), true);
-  assert.equal(capturedOpts.nearAnchorMaxDepth, 17);
-  assert.ok(
-    capturedOpts.focusAnchors.some((a) => a.radius >= 500000 && a.maxAltitude >= 25000),
-    'Korea-wide focus anchor must cover flight altitudes above 600 m so depth-17 tiles are never unloaded'
-  );
+  assert.equal(capturedOpts.nearAnchorMaxDepth, 0);
+  assert.equal(capturedOpts.focusAnchors.length, 0);
 });

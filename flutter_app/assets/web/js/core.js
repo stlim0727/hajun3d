@@ -531,25 +531,12 @@ class AirplaneGame {
   enableGeoTiles(ionToken) {
     if (this.geoLayer || !ionToken || !window.HajunGeoTiles || !this.scene) return false;
     this.geoIonToken = ionToken;
-    const jejuFocus = typeof this.getJejuLocalPosition === 'function' ? this.getJejuLocalPosition() : null;
     const worldSimAnchor = { x: 160, y: 0, z: 1600 };
     const renderSimAnchor = { ...worldSimAnchor };
-    const isKoreaRegion = this.geoAnchor.lat >= 32 && this.geoAnchor.lat <= 39
-      && this.geoAnchor.lon >= 124 && this.geoAnchor.lon <= 132;
-    // Keep Korea-wide tiles clamped to nearAnchorMaxDepth (17) at all flight altitudes
-    // so 3d-tiles-renderer does not unload valid depth-17 parent tiles beneath the aircraft
-    // when climbing above 600 m (Google 3D Tiles lacks depth 18+ over Korea).
-    // Outside Korea (Tokyo, NYC, Paris, London, Rio, Sydney, etc.), keep nearAnchorMaxDepth = 0
-    // (unlimited) so low-altitude flight (< 600 m within 6 km) refines all the way to depth 21-24
-    // instead of clamping to coarse depth-19 prisms.
+    // Use unlimited 3D Tiles depth (maxDepth = 0) globally across all altitudes and airports
+    // without Korea/airport-specific depth clamps; runway overlap is handled by GPU flatten zones.
     const focusBase = [];
-    if (isKoreaRegion) {
-      focusBase.push({ x: worldSimAnchor.x, y: 0, z: worldSimAnchor.z, radius: 500000, maxAltitude: 25000, maxDepth: 19 });
-      if (jejuFocus) {
-        focusBase.push({ x: jejuFocus.x, y: 0, z: jejuFocus.z, radius: 12000, maxAltitude: 2000, maxDepth: 19 });
-      }
-    }
-    const nearAnchorMaxDepth = isKoreaRegion ? 17 : 0;
+    const nearAnchorMaxDepth = 0;
     this.geoSimAnchorBase = { ...worldSimAnchor };
     this.geoRenderSimAnchor = renderSimAnchor;
     this._geoTilesTangentAnchor = { x: worldSimAnchor.x, y: worldSimAnchor.y || 0, z: worldSimAnchor.z };
@@ -847,18 +834,9 @@ class AirplaneGame {
     this.geoAzimuth = (next.headingDeg + 180) % 360;
     this.geoIonToken = token;
 
-    const jejuFocus = typeof this.getJejuLocalPosition === 'function' ? this.getJejuLocalPosition() : null;
-    const isKoreaRegion = next.lat >= 32 && next.lat <= 39 && next.lon >= 124 && next.lon <= 132;
-    const defaultFocus = [];
-    if (isKoreaRegion) {
-      defaultFocus.push({ x: worldSimAnchor.x, y: 0, z: worldSimAnchor.z, radius: 500000, maxAltitude: 25000, maxDepth: 19 });
-      if (jejuFocus) {
-        defaultFocus.push({ x: jejuFocus.x, y: 0, z: jejuFocus.z, radius: 12000, maxAltitude: 2000, maxDepth: 19 });
-      }
-    }
     const focusSource = Array.isArray(options.focusAnchors) && options.focusAnchors.length
       ? options.focusAnchors
-      : defaultFocus;
+      : [];
     const focusBase = focusSource.map(anchor => ({ ...anchor }));
     this.geoFocusBases = focusBase.map(anchor => ({ ...anchor }));
     const renderFocusAnchors = focusBase.map(anchor => ({ ...anchor }));
@@ -866,7 +844,7 @@ class AirplaneGame {
     const prevSceneChildren = Array.isArray(this.scene.children) ? this.scene.children.length : 0;
     const nearAnchorMaxDepth = Number.isFinite(options.nearAnchorMaxDepth)
       ? options.nearAnchorMaxDepth
-      : (isKoreaRegion ? 17 : 0);
+      : 0;
     this.geoLayer = window.HajunGeoTiles.create({
       ionToken: token,
       lat: next.lat,
