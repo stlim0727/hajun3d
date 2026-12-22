@@ -53248,8 +53248,49 @@ void main() {
         });
       }
     });
-    tiles.addEventListener("load-error", () => {
+    function pruneMissingChildSubtree(failedTile) {
+      if (!failedTile) return false;
+      let ancestor = failedTile.parent;
+      while (ancestor && (!ancestor.internal || !ancestor.internal.hasRenderableContent)) {
+        ancestor = ancestor.parent;
+      }
+      if (!ancestor || ancestor.refine === "ADD" || !Array.isArray(ancestor.children) || ancestor.children.length === 0) {
+        return false;
+      }
+      const stack = ancestor.children.slice();
+      while (stack.length > 0) {
+        const node = stack.pop();
+        if (!node) continue;
+        if (Array.isArray(node.children) && node.children.length > 0) {
+          for (let i3 = 0; i3 < node.children.length; i3++) stack.push(node.children[i3]);
+        }
+        if (tiles.lruCache && typeof tiles.lruCache.remove === "function") {
+          tiles.lruCache.remove(node);
+        } else if (typeof tiles.disposeTile === "function") {
+          tiles.disposeTile(node);
+        }
+        if (node.traversal) {
+          node.traversal.used = false;
+          node.traversal.usedLastFrame = false;
+        }
+      }
+      ancestor.children.length = 0;
+      ancestor.geometricError = 0;
+      if (ancestor.traversal) {
+        ancestor.traversal.allChildrenLoaded = false;
+        ancestor.traversal.allChildrenReady = false;
+      }
+      if (typeof tiles.dispatchEvent === "function") {
+        tiles.dispatchEvent({ type: "needs-update" });
+      }
+      return true;
+    }
+    tiles.addEventListener("load-error", (event) => {
       stats.errors += 1;
+      const errText = String(event && event.error && (event.error.message || event.error) || "");
+      if (event && event.tile && /\b404\b/.test(errText)) {
+        pruneMissingChildSubtree(event.tile);
+      }
     });
     if (container) {
       const credit = document.createElement("div");

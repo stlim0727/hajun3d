@@ -127,7 +127,54 @@ export function create(options = {}) {
       });
     }
   });
-  tiles.addEventListener('load-error', () => { stats.errors += 1; });
+  // Keep valid loaded parent tiles visible whenever a deeper child tile returns HTTP 404.
+  // 3d-tiles-renderer treats FAILED (-1) as download-complete and hides the parent tile,
+  // opening green holes where Google 3D Tiles lists missing child .glb files (e.g. over Korea).
+  function pruneMissingChildSubtree(failedTile) {
+    if (!failedTile) return false;
+    let ancestor = failedTile.parent;
+    while (ancestor && (!ancestor.internal || !ancestor.internal.hasRenderableContent)) {
+      ancestor = ancestor.parent;
+    }
+    if (!ancestor || ancestor.refine === 'ADD' || !Array.isArray(ancestor.children) || ancestor.children.length === 0) {
+      return false;
+    }
+    const stack = ancestor.children.slice();
+    while (stack.length > 0) {
+      const node = stack.pop();
+      if (!node) continue;
+      if (Array.isArray(node.children) && node.children.length > 0) {
+        for (let i = 0; i < node.children.length; i++) stack.push(node.children[i]);
+      }
+      if (tiles.lruCache && typeof tiles.lruCache.remove === 'function') {
+        tiles.lruCache.remove(node);
+      } else if (typeof tiles.disposeTile === 'function') {
+        tiles.disposeTile(node);
+      }
+      if (node.traversal) {
+        node.traversal.used = false;
+        node.traversal.usedLastFrame = false;
+      }
+    }
+    ancestor.children.length = 0;
+    ancestor.geometricError = 0;
+    if (ancestor.traversal) {
+      ancestor.traversal.allChildrenLoaded = false;
+      ancestor.traversal.allChildrenReady = false;
+    }
+    if (typeof tiles.dispatchEvent === 'function') {
+      tiles.dispatchEvent({ type: 'needs-update' });
+    }
+    return true;
+  }
+
+  tiles.addEventListener('load-error', (event) => {
+    stats.errors += 1;
+    const errText = String((event && event.error && (event.error.message || event.error)) || '');
+    if (event && event.tile && /\b404\b/.test(errText)) {
+      pruneMissingChildSubtree(event.tile);
+    }
+  });
 
   if (container) {
     const credit = document.createElement('div');

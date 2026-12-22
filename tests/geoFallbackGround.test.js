@@ -174,3 +174,83 @@ test('HajunGeoTiles.update refreshes scene and camera world matrices after float
 
   layer.dispose();
 });
+
+test('HajunGeoTiles prunes 404 child subtrees so loaded parent tiles stay visible instead of opening holes', () => {
+  const { HajunGeoTiles, THREE } = loadTiles();
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 1, 1.2, 70000);
+  const renderer = {
+    getPixelRatio: () => 1,
+    getDrawingBufferSize: (v) => v.set(640, 480),
+    getSize: (v) => v.set(640, 480),
+  };
+
+  const layer = HajunGeoTiles.create({
+    ionToken: 'test-token',
+    lat: 35.165199,
+    lon: 128.938995,
+    height: 33.25,
+    azimuth: 173.9,
+    simAnchor: { x: 160, y: 0, z: 1600 },
+    nearAnchorMaxDepth: 0,
+    scene,
+    camera,
+    renderer,
+  });
+
+  const tilesGroup = scene.children.find((c) => c && c.isTilesGroup);
+  const tiles = tilesGroup && tilesGroup.tilesRenderer;
+  assert.ok(tiles, 'TilesRenderer should be accessible via TilesGroup');
+
+  // Build a mock parent tile (depth 17, loaded renderable mesh) with two child tiles,
+  // where one child fails with HTTP 404 (matching Google 3D Tiles over Korea).
+  const parentTile = {
+    refine: 'REPLACE',
+    geometricError: 120,
+    internal: { hasRenderableContent: true, loadingState: 4 },
+    traversal: { allChildrenLoaded: true, allChildrenReady: true, visible: false, active: false },
+    children: [],
+    parent: null,
+  };
+  const missingChild = {
+    refine: 'REPLACE',
+    geometricError: 40,
+    internal: { hasRenderableContent: true, loadingState: -1 },
+    traversal: { used: true, usedLastFrame: true, visible: false, active: false },
+    children: [],
+    parent: parentTile,
+  };
+  const siblingChild = {
+    refine: 'REPLACE',
+    geometricError: 40,
+    internal: { hasRenderableContent: true, loadingState: 4 },
+    traversal: { used: true, usedLastFrame: true, visible: false, active: false },
+    children: [],
+    parent: parentTile,
+  };
+  parentTile.children.push(missingChild, siblingChild);
+
+  // Non-404 transient error must NOT permanently prune the parent's children.
+  tiles.dispatchEvent({
+    type: 'load-error',
+    tile: missingChild,
+    error: new Error('Failed to load model with error code 503'),
+    url: '/v1/3dtiles/transient.glb',
+  });
+  assert.equal(parentTile.children.length, 2);
+  assert.equal(parentTile.geometricError, 120);
+
+  // HTTP 404 must prune the broken child subtree and turn the loaded parent into a leaf.
+  tiles.dispatchEvent({
+    type: 'load-error',
+    tile: missingChild,
+    error: new Error('Failed to load model with error code 404'),
+    url: '/v1/3dtiles/missing.glb',
+  });
+  assert.equal(parentTile.children.length, 0);
+  assert.equal(parentTile.geometricError, 0);
+  assert.equal(parentTile.traversal.allChildrenLoaded, false);
+  assert.equal(layer.stats.errors, 2);
+
+  layer.dispose();
+});
