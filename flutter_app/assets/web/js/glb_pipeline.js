@@ -1692,6 +1692,16 @@
   // 3) 어긋난 원본 FlightGear 기어 메쉬를 숨기고 실측 스폰슨·노즈 3점 랜딩기어를 부착해 활주로에 정확히 안착
   setupATR72GLBDetails(scene) {
     if (!scene || !this.planeGroup || typeof THREE === 'undefined') return;
+    // AT75.glb의 조종면(elevator0/1, rudder, aileron, flap)은 기체 원점 기준 변환을 가지므로
+    // GLBMovingPartsController가 임의로 rotation.x/y를 덮어써서 꼬리에서 분리되지 않도록 보호
+    if (this.glbMovingPartsController && this.glbMovingPartsController.parts) {
+      const p = this.glbMovingPartsController.parts;
+      p.rudder = null;
+      p.elevators = [];
+      p.aileronL = null;
+      p.aileronR = null;
+      p.flaps = [];
+    }
     this.propellerBlades = [];
     this.propellerDisks = [];
     const lBlades = [];
