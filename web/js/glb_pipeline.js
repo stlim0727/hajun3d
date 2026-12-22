@@ -1823,6 +1823,27 @@
       leg.name = isNose ? 'atr72NoseGear' : (gx < bodyCenterX ? 'atr72LeftMainGear' : 'atr72RightMainGear');
       leg.position.set(gx, fuselageBottomLocalY + 0.35, gz);
 
+      // 수납 베이 도어 (좌/우 개폐)
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide });
+      const doorW = isNose ? 0.55 : 0.72;
+      const doorL = isNose ? 1.55 : 1.75;
+      const doorLMesh = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.06, doorL), doorMat);
+      doorLMesh.position.set(-doorW / 2, -0.02, 0);
+      const doorLPivot = new THREE.Group();
+      doorLPivot.position.set(-doorW * 0.05, 0.02, 0);
+      doorLPivot.add(doorLMesh);
+      leg.add(doorLPivot);
+
+      const doorRMesh = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.06, doorL), doorMat);
+      doorRMesh.position.set(doorW / 2, -0.02, 0);
+      const doorRPivot = new THREE.Group();
+      doorRPivot.position.set(doorW * 0.05, 0.02, 0);
+      doorRPivot.add(doorRMesh);
+      leg.add(doorRPivot);
+
+      // 접이식 스트럿 피벗 (G 키로 -90° 스윙 수납/전개)
+      const strutPivot = new THREE.Group();
+      strutPivot.name = `${leg.name}StrutPivot`;
       const strutLen = gearDrop + 0.1;
       const strut = new THREE.Mesh(
         new THREE.CylinderGeometry(isNose ? 0.10 : 0.13, isNose ? 0.09 : 0.12, strutLen, 12),
@@ -1830,7 +1851,16 @@
       );
       strut.position.set(0, -strutLen / 2, 0);
       strut.castShadow = true;
-      leg.add(strut);
+      strutPivot.add(strut);
+
+      // 보조 대각선 토크 링크 (실제 ATR 72 기어 느낌)
+      const brace = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.035, strutLen * 0.85, 8),
+        rimMat
+      );
+      brace.position.set(0, -strutLen * 0.36, isNose ? 0.28 : -0.28);
+      brace.rotation.x = isNose ? -0.45 : 0.45;
+      strutPivot.add(brace);
 
       // 듀얼 휠 어셈블리
       const axleGroup = new THREE.Group();
@@ -1866,7 +1896,21 @@
 
         if (this.wheels) this.wheels.push(tire);
       });
-      leg.add(axleGroup);
+      strutPivot.add(axleGroup);
+      leg.add(strutPivot);
+
+      // 초기 접힘/전개 상태 동기화
+      const isDown = this.gearExtended !== false;
+      strutPivot.rotation.x = isDown ? 0 : -Math.PI / 2;
+      strutPivot.visible = isDown;
+
+      leg.userData = {
+        strutPivot,
+        doorL: doorLPivot,
+        doorR: doorRPivot,
+        isNose,
+        localBottomY: (fuselageBottomLocalY + 0.35) + (wheelY - (fuselageBottomLocalY + 0.35)) - wheelRadius
+      };
 
       if (isNose && this.controlSurfaces) {
         this.controlSurfaces.noseWheelGroup = axleGroup;
