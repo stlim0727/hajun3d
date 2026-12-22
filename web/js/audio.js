@@ -968,27 +968,13 @@
     }
   },
 
-  // 실제 조종석 GPWS 음성 경보 (Speech Synthesis)
-  speakGPWS(phrase) {
-    if (!this.soundEnabled) return;
-    const now = Date.now();
-    if (this.lastSpokenPhrase === phrase && now - this.lastSpokenTime < 1600) return;
-    this.lastSpokenPhrase = phrase;
-    this.lastSpokenTime = now;
-
+  // GPWS/실속 음성 읽어주기(TTS) 비활성화 — 순수 기종별 기계 경고음만 출력
+  speakGPWS(_phrase) {
     try {
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(phrase);
-        u.lang = 'en-US';
-        u.rate = 1.05;
-        u.pitch = 0.95;
-        u.volume = 1.0;
-        window.speechSynthesis.speak(u);
       }
-    } catch (e) {
-      // 브라우저 음성 미지원 시 무시
-    }
+    } catch (e) {}
   },
 
   // 제조사·기종별 고유 조종석 경고음 프로파일 (실제 여객기 Avionics 음색 구분)
