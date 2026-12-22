@@ -1770,12 +1770,13 @@
     this.clearGPWS();
   },
 
-  triggerGPWS(type, text, subtext, level = 'danger') {
+  triggerGPWS(type, text, _subtext, level = 'danger') {
     this.gpwsState = type;
     if (this.gpwsBanner) {
       this.gpwsBanner.className = `gpws-banner ${level}`;
       if (this.gpwsText) this.gpwsText.textContent = text;
-      if (this.gpwsSubtext) this.gpwsSubtext.textContent = subtext;
+      // 긴 텍스트 경고문(자막)은 표시하지 않고 핵심 경고 단어와 경고음·콜아웃만 유지
+      if (this.gpwsSubtext) this.gpwsSubtext.textContent = '';
       if (this.gpwsIcon) {
         this.gpwsIcon.textContent = type === 'STALL' ? '⚠️' : (type === 'GEAR' ? '🛞' : '🚨');
       }

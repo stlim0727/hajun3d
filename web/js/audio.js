@@ -968,11 +968,48 @@
     }
   },
 
-  // GPWS/실속 음성 읽어주기(TTS) 비활성화 — 순수 기종별 기계 경고음만 출력
-  speakGPWS(_phrase) {
+  // 긴 자막/문장 읽어주기는 차단하고, 실제 조종석 특유의 짧은 표준 콜아웃만 음성 출력
+  speakGPWS(phrase) {
+    if (!this.soundEnabled) return;
+    const raw = String(phrase || '').trim().toUpperCase();
+    const ALLOWED_CALLOUTS = {
+      'STALL': 'STALL',
+      'STALL! STALL!': 'STALL',
+      'PULL UP': 'PULL UP',
+      'PULL UP! PULL UP!': 'PULL UP',
+      'SINK RATE': 'SINK RATE',
+      'WINDSHEAR': 'WINDSHEAR',
+      'TERRAIN': 'TERRAIN',
+      'TOO LOW GEAR': 'TOO LOW, GEAR',
+      'TOO LOW, GEAR': 'TOO LOW, GEAR',
+      'ENGINE FIRE': 'ENGINE FIRE',
+      'OVERSPEED': 'OVERSPEED'
+    };
+    let callout = ALLOWED_CALLOUTS[raw] || null;
+    if (!callout) {
+      for (const [key, val] of Object.entries(ALLOWED_CALLOUTS)) {
+        if (raw.includes(key)) {
+          callout = val;
+          break;
+        }
+      }
+    }
+    if (!callout) return;
+
+    const now = Date.now();
+    if (this.lastSpokenPhrase === callout && now - this.lastSpokenTime < 1600) return;
+    this.lastSpokenPhrase = callout;
+    this.lastSpokenTime = now;
+
     try {
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(callout);
+        u.lang = 'en-US';
+        u.rate = 1.08;
+        u.pitch = 0.92;
+        u.volume = 1.0;
+        window.speechSynthesis.speak(u);
       }
     } catch (e) {}
   },
