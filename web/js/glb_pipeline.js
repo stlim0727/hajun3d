@@ -1920,12 +1920,25 @@
       return leg;
     };
 
-    // 기존 절차적 기어 참조 초기화 후 동체 중심 기준 대칭 3점 기어 장착
+    // 기존 절차적 기어 참조 초기화 후 실제 동체 Z 범위 기준 대칭 3점 기어 장착
+    // (노즈 기어: 기수 끝에서 전장의 ~18% 뒤 = 조종석 바로 아래, 메인 기어: ~54% = 스폰슨 중앙)
+    const bodyMinZ = Number.isFinite(bodyBox.min.z)
+      ? this.planeGroup.worldToLocal(new THREE.Vector3(0, 0, bodyBox.min.z)).z
+      : -12.0;
+    const bodyMaxZ = Number.isFinite(bodyBox.max.z)
+      ? this.planeGroup.worldToLocal(new THREE.Vector3(0, 0, bodyBox.max.z)).z
+      : 12.0;
+    const zFront = Math.min(bodyMinZ, bodyMaxZ);
+    const zBack = Math.max(bodyMinZ, bodyMaxZ);
+    const bodyLen = Math.max(10, zBack - zFront);
+    const noseGearZ = zFront + bodyLen * 0.18;
+    const mainGearZ = zFront + bodyLen * 0.54;
+
     this.landingGears = [];
     this.wheels = [];
-    addGearLeg(bodyCenterX, -10.2, true);
-    addGearLeg(bodyCenterX - 2.05, 0.85, false);
-    addGearLeg(bodyCenterX + 2.05, 0.85, false);
+    addGearLeg(bodyCenterX, noseGearZ, true);
+    addGearLeg(bodyCenterX - 1.95, mainGearZ, false);
+    addGearLeg(bodyCenterX + 1.95, mainGearZ, false);
   },
 
   applyGLBScene(scene, fileName, animations) {
