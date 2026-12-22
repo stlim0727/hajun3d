@@ -258,7 +258,7 @@ test('projection zoom reaches a near-infinite wide view but never reaches zero',
   });
 
   wheel(100000);
-  assert.equal(camera.zoom, 0.01, 'wheel zoom-out must reach the wide-view floor');
+  assert.equal(camera.zoom, 0.65, 'wheel zoom-out must stop at the distortion-free wide-view floor');
 
   wheel(-100000);
   assert.equal(camera.zoom, 3, 'wheel zoom-in cap must still hold');
@@ -266,7 +266,7 @@ test('projection zoom reaches a near-infinite wide view but never reaches zero',
   targetListeners.pointerdown({ pointerId: 1, pointerType: 'touch', button: 0, clientX: 100, clientY: 100, target, preventDefault() {} });
   targetListeners.pointerdown({ pointerId: 2, pointerType: 'touch', button: 0, clientX: 1100, clientY: 100, target, preventDefault() {} });
   windowListeners.pointermove({ pointerId: 2, clientX: 100, clientY: 100 });
-  assert.equal(camera.zoom, 0.01, 'pinch zoom-out must use the same floor');
+  assert.equal(camera.zoom, 0.65, 'pinch zoom-out must use the same floor');
   assert.ok(camera.projectionUpdates > 0, 'zoom changes must refresh the projection matrix');
 });
 

@@ -1516,8 +1516,9 @@
       const [first, second] = touches.values();
       return Math.max(1, Math.hypot(first.x - second.x, first.y - second.y));
     };
-    // Projection zoom only: the camera never moves, so obstacles cannot block it.
-    const MIN_CAMERA_ZOOM = 0.01;
+    // Projection zoom only: clamp the wide-angle floor to prevent rectilinear fisheye distortion
+    // (at fov=60°, zoom=0.65 gives ~83° vFOV; zoom=0.01 produced ~178° extreme stretching).
+    const MIN_CAMERA_ZOOM = 0.65;
     const MAX_CAMERA_ZOOM = 3;
     const updateZoom = (factor) => {
       const zoom = Math.min(MAX_CAMERA_ZOOM, Math.max(MIN_CAMERA_ZOOM, this.camera.zoom * factor));
