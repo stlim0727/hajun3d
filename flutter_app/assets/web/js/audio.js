@@ -621,32 +621,32 @@
     }
 
     if (this.currentPlaneType === 'atr72') {
-      // ATR 72-600: 2x P&WC PW127XT-M 터보프롭 + 6엽 프로펠러 특유의 '두두두두' 중저음 블레이드 패스 사운드
+      // ATR 72-600: 2x P&WC PW127XT-M 터보프롭 + 6엽 프로펠러 특유의 선명하고 우렁찬 '두두두두' 블레이드 패스 사운드
       const featL = Boolean(this.isPropFeatheredL || this.isPropFeathered);
       const featR = Boolean(this.isPropFeatheredR || this.isPropFeathered);
       if (featL && featR) {
         this.silencePistonEngines(now);
         return;
       }
-      const singleEngineFactor = (featL || featR) ? 0.58 : 1.0;
+      const singleEngineFactor = (featL || featR) ? 0.62 : 1.0;
       const n1Ratio = Math.max(0.0, Math.min(1.0, ((this.n1 ?? 22) - 22) / 78.0));
       const power = Math.max(n1Ratio, Math.max(0.0, Math.min(1.0, this.throttle || 0)) * 0.9);
       const propRpm = 850 + power * 350; // ~850–1,200 RPM (ATR 72 실측 프로펠러 회전수)
-      const turbineCoreHz = 68 + power * 58;
+      const turbineCoreHz = 110 + power * 85;
       const bladePassHz = (propRpm / 60) * 6; // 6-blade chop (~85–120 Hz)
-      const thumpHz = (propRpm / 60) * 1.0;   // '두두두두' 저주파 맥동 비트 (~14–20 Hz)
+      const thumpHz = (propRpm / 60) * 2.0;   // 스피커에서 또렷하게 들리는 '두두두두' 타격음 (~28–40 Hz)
 
       if (this.pistonPulse && this.pistonFilter && this.pistonGain) {
         this.pistonPulse.frequency.setTargetAtTime(thumpHz, now, 0.08);
-        this.pistonFilter.frequency.setTargetAtTime(190 + power * 320, now, 0.08);
-        this.pistonGain.gain.setTargetAtTime((0.36 + power * 0.34) * singleEngineFactor, now, 0.08);
+        this.pistonFilter.frequency.setTargetAtTime(480 + power * 780, now, 0.08);
+        this.pistonGain.gain.setTargetAtTime((0.78 + power * 0.65) * singleEngineFactor, now, 0.08);
       }
 
       if (this.propBeat && this.propFilter && this.propGain && this.propModGain) {
         this.propBeat.frequency.setTargetAtTime(bladePassHz, now, 0.08);
-        this.propFilter.frequency.setTargetAtTime(180 + power * 280 + turbineCoreHz * 0.5, now, 0.08);
-        this.propGain.gain.setTargetAtTime((0.28 + power * 0.32) * singleEngineFactor, now, 0.08);
-        this.propModGain.gain.setTargetAtTime((0.14 + power * 0.16) * singleEngineFactor, now, 0.08);
+        this.propFilter.frequency.setTargetAtTime(420 + power * 680 + turbineCoreHz, now, 0.08);
+        this.propGain.gain.setTargetAtTime((0.68 + power * 0.62) * singleEngineFactor, now, 0.08);
+        this.propModGain.gain.setTargetAtTime((0.32 + power * 0.30) * singleEngineFactor, now, 0.08);
       }
       return;
     }
