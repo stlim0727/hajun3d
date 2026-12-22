@@ -764,6 +764,106 @@ window.closeLandmarkDetail = function () {
   }
 };
 
+// HUD 비필수 위젯 개별/전체 최소화 토글 (모바일 화면 가림 완화)
+function _readHudPref(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === '1') return true;
+    if (raw === '0') return false;
+  } catch (_) {}
+  return fallback;
+}
+
+function _writeHudPref(key, value) {
+  try {
+    window.localStorage.setItem(key, value ? '1' : '0');
+  } catch (_) {}
+}
+
+function _applyCollapsibleState(containerId, btnId, collapsed, expandSymbol = '+', collapseSymbol = '−') {
+  const el = document.getElementById(containerId);
+  const btn = document.getElementById(btnId);
+  if (el) el.classList.toggle('is-collapsed', collapsed);
+  if (btn) {
+    btn.textContent = collapsed ? expandSymbol : collapseSymbol;
+    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  }
+}
+
+window.toggleAirportIndicators = function (forceCollapsed) {
+  const el = document.getElementById('airport-indicators');
+  if (!el) return;
+  const next = typeof forceCollapsed === 'boolean' ? forceCollapsed : !el.classList.contains('is-collapsed');
+  _applyCollapsibleState('airport-indicators', 'airport-collapse-btn', next, '+', '−');
+  _writeHudPref('hajun3d.airportsCollapsed', next);
+};
+
+window.toggleFlightInstruments = function (forceCollapsed) {
+  const el = document.getElementById('flight-instruments');
+  if (!el) return;
+  const next = typeof forceCollapsed === 'boolean' ? forceCollapsed : !el.classList.contains('is-collapsed');
+  _applyCollapsibleState('flight-instruments', 'instruments-collapse-btn', next, '+', '−');
+  _writeHudPref('hajun3d.instrumentsCollapsed', next);
+};
+
+window.toggleQuickActions = function (forceCollapsed) {
+  const el = document.getElementById('touch-quick-actions');
+  if (!el) return;
+  const next = typeof forceCollapsed === 'boolean' ? forceCollapsed : !el.classList.contains('is-collapsed');
+  _applyCollapsibleState('touch-quick-actions', 'quick-actions-collapse-btn', next, '▸', '▾');
+  _writeHudPref('hajun3d.quickActionsCollapsed', next);
+};
+
+window.toggleHudMinimal = function (forceMinimal) {
+  const hud = document.getElementById('hud');
+  const btn = document.getElementById('hud-minimal-toggle-btn');
+  if (!hud) return;
+  const next = typeof forceMinimal === 'boolean' ? forceMinimal : !hud.classList.contains('hud-minimal');
+  hud.classList.toggle('hud-minimal', next);
+  if (btn) {
+    btn.classList.toggle('active', next);
+    btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+    btn.textContent = next ? '⊞' : '👁️';
+    btn.title = next ? '비필수 위젯 다시 보이기' : '비필수 위젯 숨기기';
+  }
+  _writeHudPref('hajun3d.hudMinimal', next);
+};
+
+(function initHudWidgetCollapseDefaults() {
+  const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const apply = () => {
+    _applyCollapsibleState(
+      'airport-indicators',
+      'airport-collapse-btn',
+      _readHudPref('hajun3d.airportsCollapsed', isNarrowMobile),
+      '+',
+      '−'
+    );
+    _applyCollapsibleState(
+      'flight-instruments',
+      'instruments-collapse-btn',
+      _readHudPref('hajun3d.instrumentsCollapsed', false),
+      '+',
+      '−'
+    );
+    _applyCollapsibleState(
+      'touch-quick-actions',
+      'quick-actions-collapse-btn',
+      _readHudPref('hajun3d.quickActionsCollapsed', false),
+      '▸',
+      '▾'
+    );
+    if (_readHudPref('hajun3d.hudMinimal', false)) {
+      window.toggleHudMinimal(true);
+    }
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', apply, { once: true });
+  } else {
+    apply();
+  }
+})();
+
 // Deep link from terrainprovider.html: spawn at a WGS84 point and preset the look direction.
 const GEO_LOOK_PRESETS = {
   forward: { yaw: 0, pitch: -0.06 },
