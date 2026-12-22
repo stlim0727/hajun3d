@@ -97,7 +97,7 @@ test('retargetGeo relaxes maxDepth outside Korea, skips jejuFocus, and builds ru
   );
   assert.equal(ok, true);
   assert.equal(game.isDefaultGeoAnchor(), false);
-  assert.equal(createdOptions.nearAnchorMaxDepth, 20);
+  assert.equal(createdOptions.nearAnchorMaxDepth, 0);
   assert.equal(createdOptions.focusAnchors.length, 0);
   assert.equal(providerConfig.flatZones.length, 1);
   assert.equal(providerConfig.flatZones[0].minZ, -2400);
@@ -226,7 +226,7 @@ test('GlobalAirports exposes categorized depth-19 3D Tiles folders while excludi
   assert.ok(defaultTop.includes('KJFK'));
 });
 
-test('enableGeoTiles relaxes nearAnchorMaxDepth to 20 for overseas 3D airports while clamping Korea to 17', () => {
+test('enableGeoTiles uses unlimited nearAnchorMaxDepth (0) for overseas 3D airports while clamping Korea to 17', () => {
   const sandbox = loadModules([
     'web/js/flightsim_core_bundle.js',
     'web/js/geodesy.js',
@@ -248,7 +248,7 @@ test('enableGeoTiles relaxes nearAnchorMaxDepth to 20 for overseas 3D airports w
     createBrowserTileLoader() { return async () => new Uint8Array(0); },
   };
 
-  // Direct URL launch to Tokyo Haneda (RJTT) -> depth 19+ allowed (nearAnchorMaxDepth: 20, no Korea focus clamp)
+  // Direct URL launch to Tokyo Haneda (RJTT) -> unlimited depth (0) so low-altitude flight refines to depth 21-24
   const tokyoGame = Object.create(AirplaneGame.prototype);
   tokyoGame.scene = { children: [] };
   tokyoGame.camera = {};
@@ -257,7 +257,7 @@ test('enableGeoTiles relaxes nearAnchorMaxDepth to 20 for overseas 3D airports w
   tokyoGame.geoAnchor = { lat: 35.5497, lon: 139.787, headingDeg: 150, height: 47 };
   tokyoGame.geoAzimuth = 330;
   tokyoGame.enableGeoTiles('test-token');
-  assert.equal(calls[0].nearAnchorMaxDepth, 20);
+  assert.equal(calls[0].nearAnchorMaxDepth, 0);
   assert.equal(calls[0].focusAnchors.length, 0);
 
   // Direct launch to Gimhae (RKPK) -> Korea clamp preserved (nearAnchorMaxDepth: 17)

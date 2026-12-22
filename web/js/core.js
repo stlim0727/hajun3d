@@ -539,8 +539,9 @@ class AirplaneGame {
     // Keep Korea-wide tiles clamped to nearAnchorMaxDepth (17) at all flight altitudes
     // so 3d-tiles-renderer does not unload valid depth-17 parent tiles beneath the aircraft
     // when climbing above 600 m (Google 3D Tiles lacks depth 18+ over Korea).
-    // Outside Korea (Tokyo, NYC, Paris, London, Sydney, etc.), relax to nearAnchorMaxDepth 20
-    // so depth 19+ photorealistic 3D buildings load immediately on direct URL entry as well.
+    // Outside Korea (Tokyo, NYC, Paris, London, Rio, Sydney, etc.), keep nearAnchorMaxDepth = 0
+    // (unlimited) so low-altitude flight (< 600 m within 6 km) refines all the way to depth 21-24
+    // instead of clamping to coarse depth-19 prisms.
     const focusBase = [];
     if (isKoreaRegion) {
       focusBase.push({ x: worldSimAnchor.x, y: 0, z: worldSimAnchor.z, radius: 500000, maxAltitude: 25000, maxDepth: 19 });
@@ -548,7 +549,7 @@ class AirplaneGame {
         focusBase.push({ x: jejuFocus.x, y: 0, z: jejuFocus.z, radius: 12000, maxAltitude: 2000, maxDepth: 19 });
       }
     }
-    const nearAnchorMaxDepth = isKoreaRegion ? 17 : 20;
+    const nearAnchorMaxDepth = isKoreaRegion ? 17 : 0;
     this.geoSimAnchorBase = { ...worldSimAnchor };
     this.geoRenderSimAnchor = renderSimAnchor;
     this._geoTilesTangentAnchor = { x: worldSimAnchor.x, y: worldSimAnchor.y || 0, z: worldSimAnchor.z };
@@ -865,7 +866,7 @@ class AirplaneGame {
     const prevSceneChildren = Array.isArray(this.scene.children) ? this.scene.children.length : 0;
     const nearAnchorMaxDepth = Number.isFinite(options.nearAnchorMaxDepth)
       ? options.nearAnchorMaxDepth
-      : (isKoreaRegion ? 17 : 20);
+      : (isKoreaRegion ? 17 : 0);
     this.geoLayer = window.HajunGeoTiles.create({
       ionToken: token,
       lat: next.lat,
