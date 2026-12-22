@@ -5040,3 +5040,255 @@ a.landmark-name:hover {
   .lp-heading-ctl input[type="range"] { width: 100%; }
   .lp-fly-btn { width: 100%; padding: 10px 14px; }
 }
+
+/* ==========================================================================
+   Translucent Control Widgets & Collapsible Non-Essential HUD Controls
+   ========================================================================== */
+.glass {
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+}
+
+.touch-throttle-card,
+.touch-rudder-card,
+.touch-stick-card {
+  background: rgba(15, 23, 42, 0.24);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+
+.btn-touch-preset {
+  background: rgba(15, 23, 42, 0.26);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  border-color: rgba(56, 189, 248, 0.30);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.touch-throttle-track,
+.touch-rudder-track {
+  background: rgba(15, 23, 42, 0.22);
+  border-color: rgba(56, 189, 248, 0.34);
+}
+
+.touch-throttle-fill {
+  background: linear-gradient(to top, rgba(14, 165, 233, 0.28), rgba(56, 189, 248, 0.72));
+}
+
+.btn-touch-brake {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.22), rgba(185, 28, 28, 0.32));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.touch-stick-zone,
+#joystick-zone {
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.06) 0%, rgba(15, 23, 42, 0.24) 75%);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border-color: rgba(56, 189, 248, 0.34);
+}
+
+.dest-select {
+  background: rgba(15, 23, 42, 0.42);
+}
+
+/* Collapse Toggle Buttons */
+.hud-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: rgba(15, 23, 42, 0.34);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.hud-collapse-btn:hover,
+.hud-collapse-btn:active {
+  background: rgba(56, 189, 248, 0.32);
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.instruments-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 2px;
+}
+
+.instruments-chip-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  color: #cbd5e1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.quick-actions-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.quick-actions-toggle-btn {
+  width: 28px;
+  height: 18px;
+  font-size: 11px;
+}
+
+/* Collapsed Widget States */
+.airport-indicators.is-collapsed {
+  min-width: 0 !important;
+  padding: 4px 6px !important;
+}
+
+.airport-indicators.is-collapsed .airport-indicators-title {
+  border-bottom: none;
+  padding-bottom: 0;
+  margin-bottom: 0;
+  gap: 5px;
+}
+
+.airport-indicators.is-collapsed .airport-title-label,
+.airport-indicators.is-collapsed #airport-indicator-rows {
+  display: none !important;
+}
+
+.flight-instruments.is-collapsed {
+  width: auto !important;
+  min-width: 0 !important;
+  padding: 4px 6px !important;
+  gap: 0 !important;
+}
+
+.flight-instruments.is-collapsed > :not(.instruments-header-row) {
+  display: none !important;
+}
+
+.flight-instruments.is-collapsed .instruments-header-row {
+  margin-bottom: 0;
+  gap: 5px;
+}
+
+#touch-quick-actions.is-collapsed {
+  display: none !important;
+}
+
+/* Global Minimal HUD Mode */
+#hud-minimal-toggle-btn.active {
+  background: rgba(56, 189, 248, 0.34) !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
+
+#hud.hud-minimal #airport-indicators,
+#hud.hud-minimal #flight-instruments,
+#hud.hud-minimal #hud-card-pax,
+#hud.hud-minimal #hud-card-score,
+#hud.hud-minimal #hud-card-time,
+#hud.hud-minimal .quick-actions-wrap {
+  display: none !important;
+}
+
+/* Mobile Readability & Extra Translucency */
+@media (max-width: 900px) {
+  .hud-card,
+  .hud-top-right .icon-btn,
+  .target-indicator,
+  .airport-indicators,
+  .flight-instruments,
+  .touch-throttle-card,
+  .touch-rudder-card,
+  .touch-stick-card,
+  .touch-quick-actions .mini-action-btn,
+  .btn-touch-preset,
+  .hud-collapse-btn {
+    background: rgba(15, 23, 42, 0.22) !important;
+    backdrop-filter: blur(4px) !important;
+    -webkit-backdrop-filter: blur(4px) !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+  }
+
+  .touch-throttle-track,
+  .touch-rudder-track,
+  .gauge-bar-bg {
+    background: rgba(15, 23, 42, 0.24) !important;
+  }
+
+  .touch-stick-zone,
+  #joystick-zone {
+    background: radial-gradient(circle, rgba(14, 165, 233, 0.05) 0%, rgba(15, 23, 42, 0.22) 75%) !important;
+    backdrop-filter: blur(3px) !important;
+    -webkit-backdrop-filter: blur(3px) !important;
+  }
+
+  .btn-touch-brake {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.22), rgba(185, 28, 28, 0.34)) !important;
+    backdrop-filter: blur(3px) !important;
+    -webkit-backdrop-filter: blur(3px) !important;
+  }
+
+  .gpws-banner {
+    background: rgba(220, 38, 38, 0.58) !important;
+    backdrop-filter: blur(4px) !important;
+    -webkit-backdrop-filter: blur(4px) !important;
+  }
+  .gpws-banner.caution {
+    background: rgba(217, 119, 6, 0.58) !important;
+  }
+  .gpws-banner.gear-warn {
+    background: rgba(185, 28, 28, 0.62) !important;
+  }
+  .gpws-banner.stall-warn {
+    background: rgba(153, 27, 27, 0.64) !important;
+  }
+
+  .target-indicator {
+    background: rgba(15, 23, 42, 0.20) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    border-radius: 8px !important;
+  }
+
+  .hud-collapse-btn {
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+  }
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+  .airport-indicators {
+    top: 88px !important;
+  }
+
+  .gpws-banner {
+    top: 19% !important;
+  }
+
+  .hud-top-right .icon-btn {
+    padding: 4px 6px !important;
+    min-height: 30px !important;
+  }
+}
