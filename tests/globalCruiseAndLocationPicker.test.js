@@ -173,3 +173,167 @@ test('startAtPlace spawns global places at local origin with safe altitude buffe
   assert.equal(calls.anchor.headingDeg, 180);
   assert.deepEqual({ ...calls.opts.simAnchor }, { x: 0, y: 0, z: 0 });
 });
+
+test('GlobalAirports exposes curated depth-19 3D Tiles airports while excluding Korea from 3D badges', () => {
+  const sandbox = loadModules(['web/js/airports_global.js']);
+  const GA = sandbox.window.GlobalAirports;
+
+  assert.ok(Array.isArray(GA.featured3d) && GA.featured3d.length >= 8);
+  const icaos = GA.featured3d.map((a) => a.icao);
+  for (const expected of ['RJTT', 'RJOO', 'KJFK', 'KSFO', 'KLAX', 'LFPG', 'EGLL', 'YSSY']) {
+    assert.ok(icaos.includes(expected), `Expected ${expected} in featured3d`);
+  }
+
+  for (const airport of GA.featured3d) {
+    assert.equal(airport.tiles3d, true);
+    assert.equal(airport.tiles3dDepth, 19);
+    assert.notEqual(airport.country, 'KR');
+    // Reuses canonical airport object from GA.airports
+    const canonical = GA.airports.find((a) => a.icao === airport.icao);
+    assert.equal(canonical, airport);
+  }
+
+  // Korean airports and Korean scenic presets must NOT carry depth 19 / 3D badge
+  for (const krCode of ['RKPK', 'RKSI', 'RKSS', 'RKPC']) {
+    const kr = GA.airports.find((a) => a.icao === krCode);
+    assert.ok(kr);
+    assert.ok(!kr.tiles3d, `${krCode} must not be marked tiles3d`);
+  }
+  for (const krScenic of GA.scenic.filter((s) => s.region === 'KR')) {
+    assert.ok(!krScenic.tiles3d, `${krScenic.id} must not be marked tiles3d`);
+  }
+
+  // Filter '3d' returns curated 3D airports and Korean search finds Tokyo Haneda
+  const list3d = GA.search('', '3d', 20);
+  assert.ok(list3d.length >= GA.featured3d.length);
+  assert.ok(list3d.every((item) => item.tiles3d === true));
+  const tokyo = GA.search('도쿄', 'all', 10);
+  assert.equal(tokyo[0].icao, 'RJTT');
+
+  // Empty 'all' search prioritizes modeled hubs + curated 3D airports near the top
+  const defaultTop = GA.search('', 'all', 20).map((item) => item.icao);
+  assert.ok(defaultTop.includes('RKPK'));
+  assert.ok(defaultTop.includes('RJTT'));
+  assert.ok(defaultTop.includes('KJFK'));
+});
+
+test('enableGeoTiles relaxes nearAnchorMaxDepth to 20 for overseas 3D airports while clamping Korea to 17', () => {
+  const sandbox = loadModules([
+    'web/js/flightsim_core_bundle.js',
+    'web/js/geodesy.js',
+    'web/js/core.js',
+  ]);
+  const AirplaneGame = vm.runInContext('AirplaneGame', sandbox);
+  const { window } = sandbox;
+
+  const calls = [];
+  window.HajunGeoTiles = {
+    create(options) {
+      calls.push(options);
+      return { update() {}, dispose() {} };
+    },
+  };
+  window.TerrainProvider = {
+    createTerrariumProvider() { return { dispose() {} }; },
+    assertTerrainProviderContract() { return true; },
+    createBrowserTileLoader() { return async () => new Uint8Array(0); },
+  };
+
+  // Direct URL launch to Tokyo Haneda (RJTT) -> depth 19+ allowed (nearAnchorMaxDepth: 20, no Korea focus clamp)
+  const tokyoGame = Object.create(AirplaneGame.prototype);
+  tokyoGame.scene = { children: [] };
+  tokyoGame.camera = {};
+  tokyoGame.renderer = {};
+  tokyoGame.container = null;
+  tokyoGame.geoAnchor = { lat: 35.5497, lon: 139.787, headingDeg: 150, height: 47 };
+  tokyoGame.geoAzimuth = 330;
+  tokyoGame.enableGeoTiles('test-token');
+  assert.equal(calls[0].nearAnchorMaxDepth, 20);
+  assert.equal(calls[0].focusAnchors.length, 0);
+
+  // Direct launch to Gimhae (RKPK) -> Korea clamp preserved (nearAnchorMaxDepth: 17)
+  const krGame = Object.create(AirplaneGame.prototype);
+  krGame.scene = { children: [] };
+  krGame.camera = {};
+  krGame.renderer = {};
+  krGame.container = null;
+  krGame.geoAnchor = { lat: 35.165199, lon: 128.938995, headingDeg: 353.9, height: 33.25 };
+  krGame.geoAzimuth = 173.9;
+  krGame.enableGeoTiles('test-token');
+  assert.equal(calls[1].nearAnchorMaxDepth, 17);
+  assert.ok(calls[1].focusAnchors.length >= 1);
+});
+
+test('lobby place-select includes curated [3D] airports while preserving last flown location at top', () => {
+  const storage = new Map([
+    ['hajun3d.recentPlaces', JSON.stringify([
+      { id: 'RJTT', name: 'HND 도쿄 하네다 (RJTT) [3D]', lat: 35.5497, lon: 139.787, elevationM: 11, headingDeg: 150, runwayLengthM: 3360, tiles3d: true }
+    ])]
+  ]);
+  const makeOption = () => ({ value: '', textContent: '', dataset: {}, selected: false });
+  const placeSelect = {
+    options: [],
+    value: '',
+    innerHTML: '',
+    appendChild(opt) {
+      this.options.push(opt);
+      if (this.options.length === 1) this.value = opt.value;
+    },
+    addEventListener() {},
+    get selectedOptions() {
+      return this.options.filter((o) => o.value === this.value);
+    }
+  };
+  const sandbox = {
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v))
+    },
+    document: {
+      getElementById: (id) => (id === 'place-select' ? placeSelect : null),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeOption()
+    },
+    console,
+    Math
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.AirportIndicators = {
+    airports: [
+      { icao: 'RKPK', iata: 'PUS', short: '김해', lat: 35.1652, lon: 128.939, elevationM: 4 },
+      { icao: 'RKSI', iata: 'ICN', short: '인천', lat: 37.469, lon: 126.451, elevationM: 7 }
+    ]
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(readFileSync('web/js/airports_global.js', 'utf8'), sandbox);
+  vm.runInContext(readFileSync('web/js/location_picker.js', 'utf8'), sandbox);
+  vm.runInContext(readFileSync('web/js/core.js', 'utf8'), sandbox);
+  vm.runInContext(readFileSync('web/js/ui.js', 'utf8'), sandbox);
+
+  const AirplaneGame = vm.runInContext('AirplaneGame', sandbox);
+  const game = Object.create(AirplaneGame.prototype);
+  game.currentPlaneType = 'a320';
+  game.speedEffectIntensity = 0.35;
+  game.updateSpeedEffectUI = () => {};
+  game.initUI();
+
+  // Last flown location (RJTT) stays pinned at top with no duplicate in presets
+  assert.equal(placeSelect.options[0].value, 'RJTT');
+  assert.equal(placeSelect.options[0].textContent, '최근: HND 도쿄 하네다 (RJTT) [3D]');
+  assert.equal(placeSelect.options.filter((o) => o.value === 'RJTT').length, 1);
+  assert.equal(placeSelect.options[1].value, '');
+
+  // Other curated 3D airports appear with [3D] badge, while Korea hubs do not
+  const jfkOpt = placeSelect.options.find((o) => o.value === 'KJFK');
+  assert.ok(jfkOpt && jfkOpt.textContent.includes('[3D]'));
+  assert.equal(jfkOpt.dataset.tiles3d, '1');
+  const rkpkOpt = placeSelect.options.find((o) => o.value === 'RKPK');
+  assert.ok(rkpkOpt && !rkpkOpt.textContent.includes('[3D]'));
+  assert.equal(rkpkOpt.dataset.tiles3d, undefined);
+
+  const selected = game.getSelectedPlace();
+  assert.equal(selected.id, 'RJTT');
+  assert.equal(selected.tiles3d, true);
+});

@@ -78,6 +78,8 @@
         headingDeg: Number.isFinite(place.headingDeg) ? Math.round(place.headingDeg) : 0,
         runwayLengthM: place.runwayLengthM || null,
         modeled: Boolean(place.modeled),
+        tiles3d: Boolean(place.tiles3d),
+        tiles3dDepth: place.tiles3d ? (Number(place.tiles3dDepth) || 19) : null,
         type: place.type || 'pin',
         icon: place.icon || '📍'
       });
@@ -161,6 +163,7 @@
 
         <div class="lp-filters" role="tablist" aria-label="장소 필터">
           <button class="lp-chip active" data-filter="all" type="button">전체</button>
+          <button class="lp-chip" data-filter="3d" type="button">🏙️ 3D 추천</button>
           <button class="lp-chip" data-filter="airports" type="button">공항</button>
           <button class="lp-chip" data-filter="scenic" type="button">경관</button>
           <button class="lp-chip" data-filter="recent" type="button">최근</button>
@@ -183,6 +186,7 @@
               <span id="lp-place-icon" class="lp-place-icon">📍</span>
               <strong id="lp-place-name">김해국제공항 (RKPK)</strong>
               <span id="lp-place-badge" class="lp-badge">모델링 활주로</span>
+              <span id="lp-place-3d-badge" class="lp-badge tiles3d hidden">3D · depth 19</span>
             </div>
             <div id="lp-place-meta" class="lp-place-meta">35.1652°, 128.9390° · 표고 4 m</div>
           </div>
@@ -301,13 +305,20 @@
     }
 
     container.innerHTML = items.map((item, idx) => {
+      const displayName = item.shortKo ? `${item.shortKo} · ${item.name}` : item.name;
       const sub = item.icao
         ? `${item.iata || ''} ${item.icao} · ${item.city || item.country || ''}`
         : `${item.lat.toFixed(3)}°, ${item.lon.toFixed(3)}°`;
+      const badge3d = item.tiles3d
+        ? `<span class="lp-tag-3d" title="Google Photorealistic 3D Tiles (depth ${item.tiles3dDepth || 19})">3D</span>`
+        : '';
       return `<button class="lp-result-item" data-idx="${idx}" type="button">
         <span class="lp-result-icon">${escapeHtml(item.icon || '📍')}</span>
         <span class="lp-result-text">
-          <span class="lp-result-name">${escapeHtml(item.name)}</span>
+          <span class="lp-result-name-row">
+            <span class="lp-result-name">${escapeHtml(displayName)}</span>
+            ${badge3d}
+          </span>
           <span class="lp-result-sub">${escapeHtml(sub)}</span>
         </span>
       </button>`;
@@ -402,6 +413,7 @@
     modalEl.querySelector('#lp-place-name').textContent = selectedPlace.name;
 
     const badge = modalEl.querySelector('#lp-place-badge');
+    const badge3d = modalEl.querySelector('#lp-place-3d-badge');
     const runwayBtn = modalEl.querySelector('#lp-mode-runway');
     if (selectedPlace.modeled) {
       badge.textContent = '모델링 활주로';
@@ -416,6 +428,14 @@
       badge.className = 'lp-badge cruise';
       runwayBtn.disabled = true;
       if (selectedPlace.spawnMode === 'runway') selectedPlace.spawnMode = 'cruise';
+    }
+    if (badge3d) {
+      if (selectedPlace.tiles3d) {
+        badge3d.textContent = `3D · depth ${selectedPlace.tiles3dDepth || 19}`;
+        badge3d.classList.remove('hidden');
+      } else {
+        badge3d.classList.add('hidden');
+      }
     }
 
     const mode = selectedPlace.spawnMode || 'cruise';
@@ -485,7 +505,9 @@
   function pickRandom() {
     const api = dir();
     if (!api) return;
-    const pool = currentFilter === 'scenic' ? 'scenic' : (currentFilter === 'airports' ? 'airports' : 'all');
+    const pool = currentFilter === '3d'
+      ? '3d'
+      : (currentFilter === 'scenic' ? 'scenic' : (currentFilter === 'airports' ? 'airports' : 'all'));
     const picked = api.randomPreset(pool);
     if (picked) selectPlace(picked, { pan: true });
   }
@@ -515,6 +537,7 @@
       opt.dataset.elev = String(place.elevationM || 0);
       if (Number.isFinite(place.headingDeg)) opt.dataset.heading = String(place.headingDeg);
       if (Number.isFinite(place.runwayLengthM) && place.runwayLengthM > 0) opt.dataset.runway = String(place.runwayLengthM);
+      if (place.tiles3d) opt.dataset.tiles3d = '1';
       if (typeof selectEl.insertBefore === 'function' && selectEl.firstChild !== opt) {
         selectEl.insertBefore(opt, selectEl.firstChild || null);
       } else if (opt.parentNode !== selectEl && typeof selectEl.appendChild === 'function') {
@@ -562,6 +585,18 @@
           weight: 1.8
         }).on('click', () => selectPlace(a, { pan: false }))
           .bindTooltip(`${a.iata || a.icao} · ${a.name}`)
+          .addTo(airportLayer);
+        continue;
+      }
+      if (a.tiles3d) {
+        root.L.circleMarker([a.lat, a.lon], {
+          radius: 5.5,
+          color: '#34d399',
+          fillColor: '#10b981',
+          fillOpacity: 0.92,
+          weight: 1.8
+        }).on('click', () => selectPlace(a, { pan: false }))
+          .bindTooltip(`[3D] ${a.iata || a.icao} · ${a.shortKo || a.name}`)
           .addTo(airportLayer);
         continue;
       }

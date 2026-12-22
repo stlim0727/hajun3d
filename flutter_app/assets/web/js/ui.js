@@ -284,6 +284,7 @@
         option.dataset.elev = String(place.elevationM || 0);
         if (Number.isFinite(place.headingDeg)) option.dataset.heading = String(place.headingDeg);
         if (Number.isFinite(place.runwayLengthM) && place.runwayLengthM > 0) option.dataset.runway = String(place.runwayLengthM);
+        if (place.tiles3d) option.dataset.tiles3d = '1';
         return option;
       };
 
@@ -1102,6 +1103,26 @@
         elevationM: 0
       });
     }
+    const globalApi = typeof window !== 'undefined' ? window.GlobalAirports : null;
+    if (globalApi && Array.isArray(globalApi.featured3d)) {
+      const seen = new Set(presets.map((p) => p.id));
+      for (const airport of globalApi.featured3d) {
+        if (!airport || seen.has(airport.icao)) continue;
+        seen.add(airport.icao);
+        const labelCity = airport.shortKo || airport.city || airport.name;
+        presets.push({
+          id: airport.icao,
+          name: `${airport.iata || airport.icao} ${labelCity} (${airport.icao}) [3D]`,
+          lat: airport.lat,
+          lon: airport.lon,
+          elevationM: airport.elevationM || 0,
+          headingDeg: airport.headingDeg,
+          runwayLengthM: airport.runwayLengthM,
+          tiles3d: Boolean(airport.tiles3d),
+          tiles3dDepth: airport.tiles3dDepth || 19
+        });
+      }
+    }
     return presets;
   },
 
@@ -1135,6 +1156,10 @@
     if (Number.isFinite(hdg)) place.headingDeg = hdg;
     const rwyLen = Number(option.dataset.runway);
     if (Number.isFinite(rwyLen) && rwyLen > 0) place.runwayLengthM = rwyLen;
+    if (option.dataset && option.dataset.tiles3d === '1') {
+      place.tiles3d = true;
+      place.tiles3dDepth = 19;
+    }
     return place;
   },
 

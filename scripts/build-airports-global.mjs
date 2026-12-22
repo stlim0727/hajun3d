@@ -199,6 +199,39 @@ async function main() {
 
   const SCENIC_PRESETS = ${JSON.stringify(SCENIC_PRESETS, null, 2)};
 
+  const FEATURED_3D_AIRPORT_DEFS = [
+    { icao: 'RJTT', shortKo: '도쿄 하네다' },
+    { icao: 'RJOO', shortKo: '오사카 이타미' },
+    { icao: 'KJFK', shortKo: '뉴욕 JFK' },
+    { icao: 'KSFO', shortKo: '샌프란시스코' },
+    { icao: 'KLAX', shortKo: '로스앤젤레스' },
+    { icao: 'LFPG', shortKo: '파리 샤를드골' },
+    { icao: 'EGLL', shortKo: '런던 히드로' },
+    { icao: 'EGLC', shortKo: '런던 시티' },
+    { icao: 'YSSY', shortKo: '시드니' },
+    { icao: 'LIRF', shortKo: '로마 피우미치노' }
+  ];
+
+  const SCENIC_3D_IDS = new Set([
+    'SCENIC-MANHATTAN',
+    'SCENIC-GG',
+    'SCENIC-EIFFEL',
+    'SCENIC-SYDNEY'
+  ]);
+
+  function isKoreaRegionCoord(lat, lon) {
+    return Number.isFinite(lat) && Number.isFinite(lon)
+      && lat >= 32 && lat <= 39 && lon >= 124 && lon <= 132;
+  }
+
+  for (let i = 0; i < SCENIC_PRESETS.length; i++) {
+    const s = SCENIC_PRESETS[i];
+    if (SCENIC_3D_IDS.has(s.id) && s.region !== 'KR' && !isKoreaRegionCoord(s.lat, s.lon)) {
+      s.tiles3d = true;
+      s.tiles3dDepth = 19;
+    }
+  }
+
   const airports = AIRPORT_ROWS.map((r) => ({
     id: r[0],
     icao: r[0],
@@ -216,6 +249,47 @@ async function main() {
     type: 'airport',
     icon: r[10] ? '🛫' : '✈️'
   }));
+
+  const airportsByIcao = new Map();
+  for (let i = 0; i < airports.length; i++) {
+    airportsByIcao.set(airports[i].icao, airports[i]);
+  }
+
+  const featured3d = [];
+  for (let i = 0; i < FEATURED_3D_AIRPORT_DEFS.length; i++) {
+    const def = FEATURED_3D_AIRPORT_DEFS[i];
+    const airport = airportsByIcao.get(def.icao);
+    if (!airport || airport.country === 'KR' || isKoreaRegionCoord(airport.lat, airport.lon)) continue;
+    airport.tiles3d = true;
+    airport.tiles3dDepth = 19;
+    airport.featured3d = true;
+    airport.shortKo = def.shortKo;
+    featured3d.push(airport);
+  }
+
+  function prioritizedAirports() {
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < airports.length; i++) {
+      if (airports[i].modeled && !seen.has(airports[i].id)) {
+        seen.add(airports[i].id);
+        out.push(airports[i]);
+      }
+    }
+    for (let i = 0; i < featured3d.length; i++) {
+      if (!seen.has(featured3d[i].id)) {
+        seen.add(featured3d[i].id);
+        out.push(featured3d[i]);
+      }
+    }
+    for (let i = 0; i < airports.length; i++) {
+      if (!seen.has(airports[i].id)) {
+        seen.add(airports[i].id);
+        out.push(airports[i]);
+      }
+    }
+    return out;
+  }
 
   function distanceKm(from, to) {
     const lat1 = from.lat * DEG;
@@ -267,9 +341,15 @@ async function main() {
   function search(query, filter = 'all', limit = 25) {
     const q = String(query || '').trim().toLowerCase();
     let pool;
-    if (filter === 'airports') pool = airports;
-    else if (filter === 'scenic') pool = SCENIC_PRESETS;
-    else pool = getAll();
+    if (filter === '3d' || filter === 'featured3d') {
+      pool = featured3d.concat(SCENIC_PRESETS.filter((s) => Boolean(s.tiles3d)));
+    } else if (filter === 'airports') {
+      pool = q ? airports : prioritizedAirports();
+    } else if (filter === 'scenic') {
+      pool = SCENIC_PRESETS;
+    } else {
+      pool = q ? getAll() : prioritizedAirports().concat(SCENIC_PRESETS);
+    }
 
     if (!q) return pool.slice(0, limit);
     const scored = [];
@@ -278,16 +358,19 @@ async function main() {
       const icao = (item.icao || '').toLowerCase();
       const iata = (item.iata || '').toLowerCase();
       const name = (item.name || '').toLowerCase();
+      const shortKo = (item.shortKo || '').toLowerCase();
       const city = (item.city || '').toLowerCase();
       const country = (item.country || item.region || '').toLowerCase();
       let score = 0;
       if (icao === q || iata === q) score = 100;
       else if (icao.startsWith(q) || iata.startsWith(q)) score = 80;
-      else if (name.includes(q)) score = 50;
+      else if (name.includes(q) || (shortKo && shortKo.includes(q))) score = 50;
       else if (city.includes(q)) score = 40;
       else if (country === q) score = 30;
+      else if ((q === '3d' || q === 'depth 19' || q === 'depth19') && item.tiles3d) score = 45;
       if (score > 0) {
         if (item.modeled) score += 10;
+        else if (item.featured3d) score += 8;
         else if (item.tier === 1) score += 5;
         scored.push({ item, score });
       }
@@ -299,12 +382,15 @@ async function main() {
   }
 
   function randomPreset(pool = 'all') {
-    const list = pool === 'scenic' ? SCENIC_PRESETS : (pool === 'airports' ? airports : getAll());
+    const list = (pool === '3d' || pool === 'featured3d')
+      ? featured3d
+      : (pool === 'scenic' ? SCENIC_PRESETS : (pool === 'airports' ? airports : getAll()));
     return list[Math.floor(Math.random() * list.length)];
   }
 
   const api = {
     airports,
+    featured3d,
     scenic: SCENIC_PRESETS,
     getAll,
     nearestAirport,

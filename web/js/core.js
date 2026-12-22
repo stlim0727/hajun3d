@@ -534,15 +534,21 @@ class AirplaneGame {
     const jejuFocus = typeof this.getJejuLocalPosition === 'function' ? this.getJejuLocalPosition() : null;
     const worldSimAnchor = { x: 160, y: 0, z: 1600 };
     const renderSimAnchor = { ...worldSimAnchor };
+    const isKoreaRegion = this.geoAnchor.lat >= 32 && this.geoAnchor.lat <= 39
+      && this.geoAnchor.lon >= 124 && this.geoAnchor.lon <= 132;
     // Keep Korea-wide tiles clamped to nearAnchorMaxDepth (17) at all flight altitudes
     // so 3d-tiles-renderer does not unload valid depth-17 parent tiles beneath the aircraft
     // when climbing above 600 m (Google 3D Tiles lacks depth 18+ over Korea).
-    const focusBase = [
-      { x: worldSimAnchor.x, y: 0, z: worldSimAnchor.z, radius: 500000, maxAltitude: 25000, maxDepth: 19 }
-    ];
-    if (jejuFocus) {
-      focusBase.push({ x: jejuFocus.x, y: 0, z: jejuFocus.z, radius: 12000, maxAltitude: 2000, maxDepth: 19 });
+    // Outside Korea (Tokyo, NYC, Paris, London, Sydney, etc.), relax to nearAnchorMaxDepth 20
+    // so depth 19+ photorealistic 3D buildings load immediately on direct URL entry as well.
+    const focusBase = [];
+    if (isKoreaRegion) {
+      focusBase.push({ x: worldSimAnchor.x, y: 0, z: worldSimAnchor.z, radius: 500000, maxAltitude: 25000, maxDepth: 19 });
+      if (jejuFocus) {
+        focusBase.push({ x: jejuFocus.x, y: 0, z: jejuFocus.z, radius: 12000, maxAltitude: 2000, maxDepth: 19 });
+      }
     }
+    const nearAnchorMaxDepth = isKoreaRegion ? 17 : 20;
     this.geoSimAnchorBase = { ...worldSimAnchor };
     this.geoRenderSimAnchor = renderSimAnchor;
     this._geoTilesTangentAnchor = { x: worldSimAnchor.x, y: worldSimAnchor.y || 0, z: worldSimAnchor.z };
@@ -563,8 +569,8 @@ class AirplaneGame {
       worldAnchor: worldSimAnchor,
       simAnchorBase: this.geoSimAnchorBase,
       simAnchorRender: renderSimAnchor,
-      // Deeper tiles around Gimhae leave holes and intersect the runway.
-      nearAnchorMaxDepth: 17,
+      // Deeper tiles around Gimhae leave holes and intersect the runway; overseas 3D cities need depth 19+.
+      nearAnchorMaxDepth,
       errorTarget: this.getGeoTilesErrorTarget(),
       focusAnchors: focusBase,
       focusAnchorsRender: renderFocusAnchors,
