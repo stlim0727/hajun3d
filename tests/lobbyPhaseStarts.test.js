@@ -178,3 +178,34 @@ test('cruise lobby action at London Heathrow (EGLL) still starts airborne in cru
   assert.equal(game.gearExtended, false);
   assert.ok(game.planeGroup.position.y >= 1100);
 });
+
+test('startAtPlace for Gimhae (RKPK) preserves calibrated Gimhae GLB geo frame (heading 353.9, simAnchor 160/1600)', () => {
+  const { proto, THREE } = loadUiRuntime();
+  const game = makeGame(proto, THREE);
+  const retargetCalls = [];
+  game.defaultGeoAnchor = {
+    lat: 35.165199279785156,
+    lon: 128.93899536132812,
+    headingDeg: 353.9,
+    height: 33.25
+  };
+  game.retargetGeo = (anchor, opts) => {
+    retargetCalls.push({ anchor, opts });
+    return true;
+  };
+
+  game.startAtPlace({
+    id: 'RKPK',
+    name: 'PUS 김해 (RKPK)',
+    lat: 35.165199,
+    lon: 128.938995,
+    elevationM: 4
+  });
+
+  assert.equal(retargetCalls.length, 1);
+  assert.equal(retargetCalls[0].anchor.headingDeg, 353.9);
+  assert.equal(retargetCalls[0].anchor.height, 33.25);
+  assert.deepEqual({ ...retargetCalls[0].opts.simAnchor }, { x: 160, y: 0, z: 1600 });
+  assert.equal(retargetCalls[0].opts.heightIsMsl, false);
+  assert.equal(retargetCalls[0].opts.flatZones, undefined);
+});

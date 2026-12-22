@@ -490,7 +490,12 @@
       if (typeof window.LocationPicker.recordRecent === 'function') window.LocationPicker.recordRecent(selectedPlace);
       if (typeof window.LocationPicker.syncLobbyLabel === 'function') window.LocationPicker.syncLobbyLabel(selectedPlace);
     }
-    if (this.defaultGeoAnchor && (this.geoAnchor.lat !== this.defaultGeoAnchor.lat || this.geoAnchor.lon !== this.defaultGeoAnchor.lon)) {
+    const needsDefaultRetarget = this.defaultGeoAnchor && this.geoAnchor && (
+      this.geoAnchor.lat !== this.defaultGeoAnchor.lat
+      || this.geoAnchor.lon !== this.defaultGeoAnchor.lon
+      || (typeof this.isGimhaeGlbAligned === 'function' && !this.isGimhaeGlbAligned())
+    );
+    if (needsDefaultRetarget) {
       if (typeof this.retargetGeo === 'function' && (this.geoLayer || this.geoIonToken)) {
         this.retargetGeo(this.defaultGeoAnchor, {
           simAnchor: { x: 160, y: 0, z: 1600 },
@@ -584,7 +589,12 @@
       this.startAtPlace({ ...selectedPlace, spawnMode: 'runway' });
       return;
     }
-    if (this.defaultGeoAnchor && (this.geoAnchor.lat !== this.defaultGeoAnchor.lat || this.geoAnchor.lon !== this.defaultGeoAnchor.lon)) {
+    const needsDefaultRetarget = this.defaultGeoAnchor && this.geoAnchor && (
+      this.geoAnchor.lat !== this.defaultGeoAnchor.lat
+      || this.geoAnchor.lon !== this.defaultGeoAnchor.lon
+      || (typeof this.isGimhaeGlbAligned === 'function' && !this.isGimhaeGlbAligned())
+    );
+    if (needsDefaultRetarget) {
       if (typeof this.retargetGeo === 'function' && (this.geoLayer || this.geoIonToken)) {
         this.retargetGeo(this.defaultGeoAnchor, {
           simAnchor: { x: 160, y: 0, z: 1600 },
@@ -671,7 +681,11 @@
       return;
     }
     this.overlay.classList.add('hidden');
-    if (this.defaultGeoAnchor && this.geoAnchor && (this.geoAnchor.lat !== this.defaultGeoAnchor.lat || this.geoAnchor.lon !== this.defaultGeoAnchor.lon)) {
+    if (this.defaultGeoAnchor && this.geoAnchor && (
+      this.geoAnchor.lat !== this.defaultGeoAnchor.lat
+      || this.geoAnchor.lon !== this.defaultGeoAnchor.lon
+      || (typeof this.isGimhaeGlbAligned === 'function' && !this.isGimhaeGlbAligned())
+    )) {
       if (typeof this.retargetGeo === 'function' && (this.geoLayer || this.geoIonToken)) {
         this.retargetGeo(this.defaultGeoAnchor, {
           simAnchor: { x: 160, y: 0, z: 1600 },
@@ -713,9 +727,9 @@
     const targetElev = place ? (Number(place.elevationM) || 0) : ((airport && airport.elevationM) || 0);
     const baseAnchor = this.defaultGeoAnchor
       || (typeof window !== 'undefined' ? (window.DEFAULT_GEO_ANCHOR || window.GEO_ANCHOR) : null);
-    const isDefaultAirport = !place && baseAnchor
-      && Math.abs(targetLat - baseAnchor.lat) < 0.02
-      && Math.abs(targetLon - baseAnchor.lon) < 0.02;
+    const isDefaultAirport = (!place || place.id === 'RKPK') && baseAnchor
+      && Math.abs(targetLat - baseAnchor.lat) < 0.03
+      && Math.abs(targetLon - baseAnchor.lon) < 0.03;
 
     let target = { x: 160, z: -45000 };
     if (isDefaultAirport) {
@@ -886,7 +900,11 @@
   // 시나리오: 해운대 상공 비행 (Haeundae overhead flight)
   startHaeundaeFlight() {
     this.overlay.classList.add('hidden');
-    if (this.defaultGeoAnchor && this.geoAnchor && (this.geoAnchor.lat !== this.defaultGeoAnchor.lat || this.geoAnchor.lon !== this.defaultGeoAnchor.lon)) {
+    if (this.defaultGeoAnchor && this.geoAnchor && (
+      this.geoAnchor.lat !== this.defaultGeoAnchor.lat
+      || this.geoAnchor.lon !== this.defaultGeoAnchor.lon
+      || (typeof this.isGimhaeGlbAligned === 'function' && !this.isGimhaeGlbAligned())
+    )) {
       if (typeof this.retargetGeo === 'function' && (this.geoLayer || this.geoIonToken)) {
         this.retargetGeo(this.defaultGeoAnchor, {
           simAnchor: { x: 160, y: 0, z: 1600 },
@@ -1197,9 +1215,13 @@
     const baseAnchor = this.defaultGeoAnchor
       || (typeof window !== 'undefined' ? (window.DEFAULT_GEO_ANCHOR || window.GEO_ANCHOR) : null);
     const isKoreaRegion = place.lat >= 32 && place.lat <= 39 && place.lon >= 124 && place.lon <= 132;
+    const isGimhaePlace = (place.id === 'RKPK')
+      || Boolean(baseAnchor && Math.abs(place.lat - baseAnchor.lat) < 0.03 && Math.abs(place.lon - baseAnchor.lon) < 0.03);
     const isGimpoPlace = (place.id === 'RKSS') || (Math.abs(place.lat - 37.5583) < 0.05 && Math.abs(place.lon - 126.7910) < 0.05);
     let local = { x: 0, z: 0 };
-    if (isKoreaRegion) {
+    if (isGimhaePlace) {
+      local = { x: 160, z: 0 };
+    } else if (isKoreaRegion) {
       if (typeof window !== 'undefined' && window.Geodesy && typeof window.Geodesy.wgs84ToGame === 'function' && baseAnchor) {
         local = window.Geodesy.wgs84ToGame(place.lat, place.lon, baseAnchor);
       } else if (typeof window !== 'undefined' && typeof window.geoLocalDelta === 'function') {
@@ -1211,20 +1233,22 @@
     const aglM = spawnMode === 'scenic' ? 350 : 1100;
     const hasKnownElev = Number.isFinite(place.elevationM) && !place.elevationUnknown;
     const groundElevM = hasKnownElev ? Number(place.elevationM) : 0;
-    const airportMeta = (!isGimpoPlace && typeof this.resolveAirportRunwayMeta === 'function')
+    const airportMeta = (!isGimhaePlace && !isGimpoPlace && typeof this.resolveAirportRunwayMeta === 'function')
       ? this.resolveAirportRunwayMeta(place)
       : null;
-    const headingDeg = Number.isFinite(place.headingDeg)
-      ? ((place.headingDeg % 360) + 360) % 360
-      : (airportMeta && Number.isFinite(airportMeta.headingDeg) ? ((airportMeta.headingDeg % 360) + 360) % 360 : undefined);
+    const headingDeg = isGimhaePlace && baseAnchor && Number.isFinite(baseAnchor.headingDeg)
+      ? baseAnchor.headingDeg
+      : (Number.isFinite(place.headingDeg)
+          ? ((place.headingDeg % 360) + 360) % 360
+          : (airportMeta && Number.isFinite(airportMeta.headingDeg) ? ((airportMeta.headingDeg % 360) + 360) % 360 : undefined));
 
     let token = typeof window !== 'undefined' ? (window.GEO_ION_TOKEN || '') : '';
     try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
 
     const resolvedRwyLen = (Number.isFinite(place.runwayLengthM) && place.runwayLengthM > 0)
       ? place.runwayLengthM
-      : (airportMeta ? airportMeta.runwayLengthM : (place.id === 'RKSI' ? 4000 : (isGimpoPlace ? 3600 : 0)));
-    const isGlbAirport = (place.id === 'RKPK' || place.id === 'RKSI' || place.id === 'RKSS');
+      : (airportMeta ? airportMeta.runwayLengthM : (isGimhaePlace ? 3200 : (place.id === 'RKSI' ? 4000 : (isGimpoPlace ? 3600 : 0))));
+    const isGlbAirport = (isGimhaePlace || place.id === 'RKPK' || place.id === 'RKSI' || place.id === 'RKSS');
     const needsRunwayZone = (!isGimpoPlace && !isGlbAirport && resolvedRwyLen > 0)
       || (spawnMode === 'runway' && place.id === 'RKSI');
     const runwayZone = needsRunwayZone
@@ -1254,9 +1278,9 @@
             }
           : null);
 
-    const canRunwayTakeoff = spawnMode === 'runway' && Boolean(runwayZone);
+    const canRunwayTakeoff = spawnMode === 'runway' && (Boolean(runwayZone) || isGimhaePlace);
     const effectiveRwyLen = Math.max(1800, Math.min(4800, resolvedRwyLen || 3000));
-    const startTakeoffZ = local.z + Math.max(400, (effectiveRwyLen / 2) - 180);
+    const startTakeoffZ = isGimhaePlace ? 1400 : (local.z + Math.max(400, (effectiveRwyLen / 2) - 180));
 
     if (canRunwayTakeoff) {
       this.groundY = (this.currentPlaneType === 'ancestor') ? 1.65 : 6.84;
@@ -1308,20 +1332,22 @@
     this.updateSpoilerUI();
     this.updateReverserUI();
 
-    const anchorNext = { lat: place.lat, lon: place.lon, height: groundElevM };
-    if (headingDeg !== undefined) anchorNext.headingDeg = headingDeg;
+    const anchorNext = isGimhaePlace && baseAnchor
+      ? { ...baseAnchor }
+      : { lat: place.lat, lon: place.lon, height: groundElevM };
+    if (!isGimhaePlace && headingDeg !== undefined) anchorNext.headingDeg = headingDeg;
 
     const retargetOptions = {
       ionToken: token,
-      simAnchor: { x: local.x, y: 0, z: local.z },
+      simAnchor: isGimhaePlace ? { x: 160, y: 0, z: 1600 } : { x: local.x, y: 0, z: local.z },
       runwayZone,
-      heightIsMsl: true
+      heightIsMsl: !isGimhaePlace
     };
     if (isGimpoPlace) {
       retargetOptions.flatZones = [
         { minX: local.x - 2400, maxX: local.x + 2400, minZ: local.z - 2400, maxZ: local.z + 2400, height: 0, blendMargin: 600 }
       ];
-    } else if (!runwayZone) {
+    } else if (!isGimhaePlace && !runwayZone) {
       retargetOptions.flatZones = [];
     }
 
@@ -1352,9 +1378,9 @@
     if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function' && window.location) {
       try {
         const url = new URL(window.location.href);
-        url.searchParams.set('geoLat', place.lat.toFixed(5));
-        url.searchParams.set('geoLon', place.lon.toFixed(5));
-        if (headingDeg !== undefined) url.searchParams.set('geoHeading', headingDeg.toFixed(1));
+        url.searchParams.set('geoLat', anchorNext.lat.toFixed(5));
+        url.searchParams.set('geoLon', anchorNext.lon.toFixed(5));
+        if (Number.isFinite(anchorNext.headingDeg)) url.searchParams.set('geoHeading', anchorNext.headingDeg.toFixed(1));
         else url.searchParams.delete('geoHeading');
         window.history.replaceState(null, '', url.toString());
       } catch (_) { /* file:// or sandboxed iframe */ }

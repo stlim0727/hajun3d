@@ -101,3 +101,54 @@ test('retargetGeo refuses to re-anchor without a tile token', () => {
   assert.equal(game.retargetGeo({ lat: 33.5141, lon: 126.5117 }), false);
   assert.equal(window.GEO_ANCHOR.lat, 35.165199);
 });
+
+test('applyAirfieldMinimalism hides Gimhae/Incheon/Haeundae GLB groups when geo frame is misaligned or outside Gimhae', () => {
+  const { AirplaneGame, window } = loadCore();
+  const baseAnchor = { lat: 35.165199279785156, lon: 128.93899536132812, headingDeg: 353.9, height: 33.25 };
+  window.GEO_ANCHOR = { ...baseAnchor };
+
+  const game = Object.create(AirplaneGame.prototype);
+  game.defaultGeoAnchor = { ...baseAnchor };
+  game.geoAnchor = { ...baseAnchor };
+  game.geoLayer = { update() {}, dispose() {} };
+  game.geoSimAnchorBase = { x: 160, y: 0, z: 1600 };
+  game.airportGroup = { visible: true, traverse() {}, getObjectByName() { return null; } };
+  game.incheonAirportGroup = { visible: true };
+  game.cityGroup = { visible: true };
+
+  // Aligned Gimhae frame keeps fixed GLB groups visible
+  game.applyAirfieldMinimalism();
+  assert.equal(game.isGimhaeGlbAligned(), true);
+  assert.equal(game.airportGroup.visible, true);
+  assert.equal(game.incheonAirportGroup.visible, true);
+  assert.equal(game.cityGroup.visible, true);
+
+  // Misaligned heading (0° instead of 353.9°) hides fixed GLB groups
+  game.geoAnchor = { ...baseAnchor, headingDeg: 0 };
+  game.applyAirfieldMinimalism();
+  assert.equal(game.isGimhaeGlbAligned(), false);
+  assert.equal(game.airportGroup.visible, false);
+  assert.equal(game.incheonAirportGroup.visible, false);
+  assert.equal(game.cityGroup.visible, false);
+
+  // Misaligned simAnchor ({x:0, z:0} instead of {x:160, z:1600}) hides fixed GLB groups
+  game.geoAnchor = { ...baseAnchor };
+  game.geoSimAnchorBase = { x: 0, y: 0, z: 0 };
+  game.applyAirfieldMinimalism();
+  assert.equal(game.isGimhaeGlbAligned(), false);
+  assert.equal(game.airportGroup.visible, false);
+
+  // Non-Gimhae location (e.g. Tokyo) hides fixed GLB groups
+  game.geoAnchor = { lat: 35.5494, lon: 139.7798, headingDeg: 337, height: 42 };
+  game.geoSimAnchorBase = { x: 160, y: 0, z: 1600 };
+  game.applyAirfieldMinimalism();
+  assert.equal(game.isGimhaeGlbAligned(), false);
+  assert.equal(game.airportGroup.visible, false);
+
+  // Restoring calibrated Gimhae frame shows fixed GLB groups again
+  game.geoAnchor = { ...baseAnchor };
+  game.geoSimAnchorBase = { x: 160, y: 0, z: 1600 };
+  game.applyAirfieldMinimalism();
+  assert.equal(game.isGimhaeGlbAligned(), true);
+  assert.equal(game.airportGroup.visible, true);
+});

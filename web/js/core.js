@@ -396,7 +396,7 @@ class AirplaneGame {
       headingDeg: Number(geoParams.get('geoHeading') ?? baseAnchor.headingDeg),
       height: Number(geoParams.get('geoHeight') ?? defaultInitHeight)
     };
-    this.defaultGeoAnchor = { ...this.geoAnchor };
+    this.defaultGeoAnchor = { ...baseAnchor };
     this.geoAzimuth = Number(geoParams.get('geoAzimuth') ?? ((this.geoAnchor.headingDeg + 180) % 360));
     this.floatingOrigin = window.FloatingOrigin ? window.FloatingOrigin.create() : null;
     this.renderOrigin = new THREE.Vector3();
@@ -454,6 +454,24 @@ class AirplaneGame {
     }
   }
 
+  // True when the active 3D Tiles frame matches the calibrated Gimhae OSM GLB frame
+  // (anchor lat/lon, 353.9° 36L heading, and {x:160, z:1600} simAnchor).
+  isGimhaeGlbAligned() {
+    if (!this.geoLayer) return true;
+    if (!this.isDefaultGeoAnchor()) return false;
+    if (this.geoAnchor && this.defaultGeoAnchor
+      && Number.isFinite(this.geoAnchor.headingDeg) && Number.isFinite(this.defaultGeoAnchor.headingDeg)) {
+      const diff = Math.abs((((this.geoAnchor.headingDeg - this.defaultGeoAnchor.headingDeg) + 540) % 360) - 180);
+      if (diff > 1.5) return false;
+    }
+    if (this.geoSimAnchorBase) {
+      const dx = (this.geoSimAnchorBase.x || 0) - 160;
+      const dz = (this.geoSimAnchorBase.z || 0) - 1600;
+      if (Math.hypot(dx, dz) > 50) return false;
+    }
+    return true;
+  }
+
   applyAirfieldMinimalism() {
     const hideMatching = (group, patterns) => {
       if (!group) return;
@@ -461,7 +479,12 @@ class AirplaneGame {
         if (patterns.some(pattern => pattern.test(object.name || ''))) object.visible = false;
       });
     };
-    // Keep DepartureAirfieldGLB (real OSM 2-runway + 212-building Gimhae RKPK airport) visible over 3D Tiles!
+    const showGimhaeGlb = this.isGimhaeGlbAligned();
+    if (this.airportGroup) this.airportGroup.visible = showGimhaeGlb;
+    if (this.incheonAirportGroup) this.incheonAirportGroup.visible = showGimhaeGlb;
+    if (this.cityGroup) this.cityGroup.visible = showGimhaeGlb;
+    // Keep DepartureAirfieldGLB (real OSM 2-runway + 212-building Gimhae RKPK airport) visible over 3D Tiles
+    // only when aligned with the calibrated Gimhae geo frame!
     hideMatching(this.airportGroup, [/^RunwayShoulder$/]);
     const pavement = this.airportGroup?.getObjectByName('RunwayPavement');
     if (pavement) pavement.scale.x = 60 / pavement.geometry.parameters.width;
@@ -680,7 +703,7 @@ class AirplaneGame {
     } else {
       this._geoFlattenUniforms.uGeoDaylightTint.value.set(1.0, 1.0, 1.0);
     }
-    const useKoreaFlatten = this.isDefaultGeoAnchor();
+    const useKoreaFlatten = this.isGimhaeGlbAligned();
     this._geoFlattenUniforms.uGeoKoreaFlattenEnabled.value = useKoreaFlatten ? 1.0 : 0.0;
     const rz = this.activeRunwayZone;
     if (rz && Number.isFinite(rz.halfW) && Number.isFinite(rz.halfL)) {

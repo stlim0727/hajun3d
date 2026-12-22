@@ -61,6 +61,11 @@ test('alignGimpoAirportToActiveGeo aligns Gimpo Airport group to active geoAncho
   assert.equal(game.gimpoAirportGroup.position.x, 100);
   assert.equal(game.gimpoAirportGroup.position.z, -200);
   assert.ok(Math.abs(game.gimpoAirportGroup.rotation.y - (135.5 * Math.PI / 180)) < 1e-6);
+
+  // Retargeting outside Korea hides Gimpo Airport group
+  game.geoAnchor = { lat: 51.4707, lon: -0.4599, headingDeg: 90 };
+  assert.equal(game.alignGimpoAirportToActiveGeo(), false);
+  assert.equal(game.gimpoAirportGroup.visible, false);
 });
 
 test('pack_glb_bundle.js, glb_pipeline.js, and glb_viewer.js register gimpo_airport', () => {

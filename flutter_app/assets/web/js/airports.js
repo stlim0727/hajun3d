@@ -51,6 +51,12 @@
     if (!anchor || typeof window === 'undefined' || !window.Geodesy || typeof window.Geodesy.wgs84ToGame !== 'function') {
       return false;
     }
+    const isKoreaAnchor = Number.isFinite(anchor.lat) && Number.isFinite(anchor.lon)
+      && anchor.lat >= 32 && anchor.lat <= 39 && anchor.lon >= 124 && anchor.lon <= 132;
+    if (!isKoreaAnchor) {
+      this.gimpoAirportGroup.visible = false;
+      return false;
+    }
     const simBase = this.geoSimAnchorBase || (typeof window !== 'undefined' && window.GEO_SIM_ANCHOR) || { x: 0, z: 0 };
     const local = window.Geodesy.wgs84ToGame(this.GIMPO_AIRPORT.lat, this.GIMPO_AIRPORT.lon, anchor);
     this.gimpoAirportGroup.position.set(
