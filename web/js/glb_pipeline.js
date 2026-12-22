@@ -1686,6 +1686,176 @@
     if (typeof scene.updateMatrixWorld === 'function') scene.updateMatrixWorld(true);
   },
 
+  // ATR 72 GLB(AT75.glb) 전용 후처리:
+  // 1) alphaMode:BLEND로 exported된 불투명 재질을 불투명 DoubleSide로 교정 (나셀·동체 가시성 복구)
+  // 2) lprop1..6 / rprop1..6을 각 허브 피벗으로 묶어 turbofans·propellerBlades·propellerDisks에 연결 (회전 + H 페더링)
+  // 3) 어긋난 원본 FlightGear 기어 메쉬를 숨기고 실측 스폰슨·노즈 3점 랜딩기어를 부착해 활주로에 정확히 안착
+  setupATR72GLBDetails(scene) {
+    if (!scene || !this.planeGroup || typeof THREE === 'undefined') return;
+    this.propellerBlades = [];
+    this.propellerDisks = [];
+    const lBlades = [];
+    const rBlades = [];
+    const propDisks = [];
+    const hideGears = [];
+
+    scene.traverse((node) => {
+      const name = String(node.name || '').toLowerCase();
+      if (node.isMesh && node.material) {
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        mats.forEach((m) => {
+          const isGlass = /glass|windshield|window/.test(name) || /glass|window/i.test(m.name || '');
+          const isBlur = /propblur/.test(name);
+          const isNav = /nav\d/.test(name);
+          if (isBlur) {
+            m.transparent = true;
+            m.opacity = 0.20;
+            m.depthWrite = false;
+            m.side = THREE.DoubleSide;
+          } else if (isGlass) {
+            m.transparent = true;
+            m.opacity = Math.min(0.62, m.opacity || 0.55);
+            m.depthWrite = false;
+          } else if (!isNav) {
+            m.transparent = false;
+            m.opacity = 1.0;
+            m.depthWrite = true;
+            m.side = THREE.DoubleSide;
+          }
+          m.needsUpdate = true;
+        });
+      }
+      if (/^lprop[1-6]$/.test(name)) lBlades.push(node);
+      else if (/^rprop[1-6]$/.test(name)) rBlades.push(node);
+      else if (/^[lr]propblur$/.test(name)) propDisks.push(node);
+      else if (/^(lgear|rgear|ngear)$/.test(name)) hideGears.push(node);
+    });
+
+    // 어긋난 원본 FlightGear 기어 노드는 숨김
+    hideGears.forEach((g) => { g.visible = false; });
+
+    // 프로펠러 블러 디스크 등록
+    propDisks.forEach((disk) => {
+      disk.userData.baseOpacity = 0.20;
+      this.propellerDisks.push(disk);
+    });
+
+    // 좌/우 6엽 프로펠러 허브 피벗 생성 (실시간 회전 + H 페더링)
+    const buildPropHub = (blades, label) => {
+      if (!blades || blades.length === 0) return null;
+      this.planeGroup.updateMatrixWorld(true);
+      const centerWorld = new THREE.Vector3();
+      const box = new THREE.Box3();
+      blades.forEach((b) => box.expandByObject(b));
+      box.getCenter(centerWorld);
+
+      const hub = new THREE.Group();
+      hub.name = label;
+      const localCenter = this.planeGroup.worldToLocal(centerWorld.clone());
+      hub.position.copy(localCenter);
+      this.planeGroup.add(hub);
+      this.planeGroup.updateMatrixWorld(true);
+
+      blades.forEach((b) => {
+        if (typeof hub.attach === 'function') hub.attach(b);
+        b.userData.basePitch = b.rotation.y || 0.25;
+        this.propellerBlades.push(b);
+      });
+      return hub;
+    };
+
+    const lHub = buildPropHub(lBlades, 'atr72LeftPropHub');
+    const rHub = buildPropHub(rBlades, 'atr72RightPropHub');
+    this.turbofans = [];
+    if (lHub) this.turbofans.push(lHub);
+    if (rHub) this.turbofans.push(rHub);
+
+    // 실측 ATR 72-600 3점 랜딩기어 부착 (노즈 2륜 + 스폰슨 좌/우 메인 2륜)
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.92, metalness: 0.05 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.78 });
+    const strutMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.42, metalness: 0.6 });
+
+    // GLB 배면(bellyfairing) 아래로 자연스럽게 뻗어 활주로에 닿는 기어 높이 계산
+    this.planeGroup.updateMatrixWorld(true);
+    const bodyBox = new THREE.Box3();
+    scene.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible) return;
+      const nm = String(obj.name || '').toLowerCase();
+      if (/gear|prop/.test(nm)) return;
+      bodyBox.expandByObject(obj);
+    });
+    const fuselageBottomLocalY = Number.isFinite(bodyBox.min.y)
+      ? this.planeGroup.worldToLocal(new THREE.Vector3(0, bodyBox.min.y, 0)).y
+      : -1.4;
+    const gearDrop = 1.65;
+    const wheelY = fuselageBottomLocalY - gearDrop + 0.42;
+
+    const addGearLeg = (gx, gz, isNose) => {
+      const leg = new THREE.Group();
+      leg.name = isNose ? 'atr72NoseGear' : (gx < 0 ? 'atr72LeftMainGear' : 'atr72RightMainGear');
+      leg.position.set(gx, fuselageBottomLocalY + 0.25, gz);
+
+      const strutLen = gearDrop + 0.1;
+      const strut = new THREE.Mesh(
+        new THREE.CylinderGeometry(isNose ? 0.11 : 0.15, isNose ? 0.10 : 0.14, strutLen, 12),
+        strutMat
+      );
+      strut.position.set(0, -strutLen / 2, 0);
+      strut.castShadow = true;
+      leg.add(strut);
+
+      // 듀얼 휠 어셈블리
+      const axleGroup = new THREE.Group();
+      axleGroup.position.set(0, wheelY - (fuselageBottomLocalY + 0.25), 0);
+      const wheelRadius = isNose ? 0.34 : 0.48;
+      const wheelWidth = isNose ? 0.22 : 0.30;
+      const wheelOffset = isNose ? 0.24 : 0.38;
+
+      const axle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, wheelOffset * 2 + 0.1, 8),
+        rimMat
+      );
+      axle.rotation.z = Math.PI / 2;
+      axleGroup.add(axle);
+
+      [-wheelOffset, wheelOffset].forEach((wx) => {
+        const tire = new THREE.Mesh(
+          new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, 18),
+          tireMat
+        );
+        tire.rotation.z = Math.PI / 2;
+        tire.position.set(wx, 0, 0);
+        tire.castShadow = true;
+        axleGroup.add(tire);
+
+        const hubCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(wheelRadius * 0.52, wheelRadius * 0.52, wheelWidth + 0.02, 12),
+          rimMat
+        );
+        hubCap.rotation.z = Math.PI / 2;
+        hubCap.position.set(wx, 0, 0);
+        axleGroup.add(hubCap);
+
+        if (this.wheels) this.wheels.push(tire);
+      });
+      leg.add(axleGroup);
+
+      if (isNose && this.controlSurfaces) {
+        this.controlSurfaces.noseWheelGroup = axleGroup;
+      }
+      this.planeGroup.add(leg);
+      if (Array.isArray(this.landingGears)) this.landingGears.push(leg);
+      return leg;
+    };
+
+    // 기존 절차적 기어 참조 초기화 후 실측 ATR 72 3점 기어 장착
+    this.landingGears = [];
+    this.wheels = [];
+    addGearLeg(0, -10.4, true);
+    addGearLeg(-2.05, 0.85, false);
+    addGearLeg(2.05, 0.85, false);
+  },
+
   applyGLBScene(scene, fileName, animations) {
     if (!scene) return;
     if (!this.planeGroup) {
@@ -1775,6 +1945,9 @@
     }
 
     this.setupGLBControlSurfaceShaders(scene, this.currentPlaneType);
+    if ((this.currentPlaneType || '').toLowerCase() === 'atr72') {
+      this.setupATR72GLBDetails(scene);
+    }
     this.alignGLBToRunway(scene);
 
     this.planeGroup.updateMatrixWorld(true);
