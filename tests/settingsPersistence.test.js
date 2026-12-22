@@ -98,3 +98,114 @@ test('settings UI mirrors restored sound state', () => {
   assert.equal(elements.get('sound-btn').textContent, '🔇');
   assert.equal(elements.get('settings-sound-btn').textContent, '🔇 사운드 OFF');
 });
+
+test('selected aircraft persists and restores on a fresh game instance', () => {
+  const { AirplaneGame, storage } = loadGamePrototype();
+  const game = Object.create(AirplaneGame.prototype);
+  game.currentPlaneType = 'a320';
+  game.updateGearUI = () => {};
+  game.loadGLBPreset = () => {};
+
+  game.switchAircraft('b747', { deferLoad: true });
+
+  assert.equal(storage.get('hajun3d_plane_type'), 'b747');
+  const restored = Object.create(AirplaneGame.prototype);
+  restored.currentPlaneType = 'a320';
+  restored.restoreUserSettings();
+  assert.equal(restored.currentPlaneType, 'b747', 'saved aircraft must survive a reload');
+});
+
+test('invalid saved aircraft id falls back to default', () => {
+  const { AirplaneGame } = loadGamePrototype({
+    hajun3d_plane_type: 'not_a_real_plane'
+  });
+  const restored = Object.create(AirplaneGame.prototype);
+  restored.currentPlaneType = 'a320';
+
+  restored.restoreUserSettings();
+
+  assert.equal(restored.currentPlaneType, 'a320');
+});
+
+test('initUI places last flown location at the top of place-select without duplicating presets', () => {
+  const storage = new Map([
+    ['hajun3d_plane_type', 'b747'],
+    ['hajun3d.recentPlaces', JSON.stringify([
+      { id: 'RKPC', name: 'CJU 제주 (RKPC)', lat: 33.5121, lon: 126.4925, elevationM: 36 }
+    ])]
+  ]);
+  const makeOption = () => ({
+    value: '',
+    textContent: '',
+    dataset: {},
+    selected: false
+  });
+  const placeSelect = {
+    options: [],
+    value: '',
+    innerHTML: '',
+    appendChild(opt) {
+      this.options.push(opt);
+      if (this.options.length === 1) this.value = opt.value;
+    },
+    addEventListener() {},
+    get selectedOptions() {
+      return this.options.filter((o) => o.value === this.value);
+    }
+  };
+  const planeSelect = {
+    options: [{ value: 'a320' }, { value: 'b747' }],
+    value: 'a320'
+  };
+  const elements = new Map([
+    ['place-select', placeSelect],
+    ['plane-select', planeSelect],
+    ['plane-name-text', { textContent: '' }]
+  ]);
+  const sandbox = {
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v))
+    },
+    document: {
+      getElementById: (id) => elements.get(id) || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => makeOption()
+    },
+    console
+  };
+  sandbox.window = {
+    localStorage: sandbox.localStorage,
+    AirportIndicators: {
+      airports: [
+        { icao: 'RKPK', iata: 'PUS', short: '김해', lat: 35.1652, lon: 128.939, elevationM: 4 },
+        { icao: 'RKPC', iata: 'CJU', short: '제주', lat: 33.5121, lon: 126.4925, elevationM: 36 }
+      ]
+    },
+    LocationPicker: {
+      readRecent: () => JSON.parse(storage.get('hajun3d.recentPlaces') || '[]')
+    }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(readFileSync(new URL('../web/js/core.js', import.meta.url), 'utf8'), sandbox);
+  const AirplaneGame = vm.runInContext('AirplaneGame', sandbox);
+  vm.runInContext(readFileSync(new URL('../web/js/ui.js', import.meta.url), 'utf8'), sandbox);
+
+  const game = Object.create(AirplaneGame.prototype);
+  game.currentPlaneType = 'a320';
+  game.speedEffectIntensity = 0.35;
+  game.updateSpeedEffectUI = () => {};
+  game.restoreUserSettings();
+  game.initUI();
+
+  assert.equal(planeSelect.value, 'b747');
+  assert.equal(elements.get('plane-name-text').textContent, 'B747-400 점보');
+  assert.equal(placeSelect.options[0].value, 'RKPC');
+  assert.equal(placeSelect.options[0].textContent, '최근: CJU 제주 (RKPC)');
+  assert.equal(placeSelect.options[0].dataset.name, 'CJU 제주 (RKPC)');
+  assert.equal(placeSelect.value, 'RKPC');
+  assert.equal(placeSelect.options[1].value, '');
+  assert.equal(placeSelect.options.filter((o) => o.value === 'RKPC').length, 1);
+  assert.equal(game.getSelectedPlace().name, 'CJU 제주 (RKPC)');
+});

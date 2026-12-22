@@ -83,6 +83,9 @@
     if (activeBtn) activeBtn.classList.add('active');
 
     this.currentPlaneType = type;
+    if (!(options && options.skipPersist) && typeof this.persistPlaneType === 'function') {
+      this.persistPlaneType();
+    }
     this.isPropFeathered = false;
     this.isPropFeatheredL = false;
     this.isPropFeatheredR = false;
@@ -225,27 +228,87 @@
         btn.classList.toggle('active', btn.dataset && btn.dataset.skin === activeSkin.id);
       });
     }
+    const planeSelect = document.getElementById('plane-select');
+    if (planeSelect && this.currentPlaneType && planeSelect.value !== this.currentPlaneType) {
+      const hasOpt = Array.from(planeSelect.options || []).some((o) => o.value === this.currentPlaneType);
+      if (hasOpt) planeSelect.value = this.currentPlaneType;
+    }
+    if (this.currentPlaneType) {
+      document.querySelectorAll('.plane-choice-btn').forEach(btn => btn.classList.remove('active'));
+      const activePlaneBtn = document.getElementById(`select-${this.currentPlaneType}`);
+      if (activePlaneBtn) activePlaneBtn.classList.add('active');
+      const planeNameEl = document.getElementById('plane-name-text');
+      if (planeNameEl) {
+        const names = {
+          dc10: 'DC-10 삼발기',
+          md80: 'MD-80 쌍발기',
+          a320: 'A320 제트기',
+          a320_detailed: 'A320-200 실물 고정밀',
+          a320_simplified: 'A320-200 경량 최적화',
+          b737_200: 'B737-200 그래블킷',
+          b737_max8: 'B737 MAX 8',
+          a350: 'A350-900 XWB',
+          b747: 'B747-400 점보',
+          concorde: '콩코드 초음속기',
+          amphibian: 'CL-215 수륙양용기',
+          atr72: 'ATR 72-600 터보프롭',
+          ancestor: '1903 조상 비행기'
+        };
+        planeNameEl.textContent = names[this.currentPlaneType] || this.currentPlaneType.toUpperCase();
+      }
+    }
     this.placePickerPanel = document.getElementById('place-picker-panel');
     this.placeSelect = document.getElementById('place-select');
     this.placeCoords = document.getElementById('place-coords');
     if (this.placeSelect) {
       const prevValue = this.placeSelect.value;
       this.placeSelect.innerHTML = '';
+      const recentList = (typeof window !== 'undefined' && window.LocationPicker && typeof window.LocationPicker.readRecent === 'function')
+        ? window.LocationPicker.readRecent()
+        : [];
+      const lastPlace = (Array.isArray(recentList) && recentList.length > 0 && recentList[0]
+        && Number.isFinite(Number(recentList[0].lat)) && Number.isFinite(Number(recentList[0].lon)))
+        ? recentList[0]
+        : null;
+      const lastId = lastPlace
+        ? (lastPlace.id || `PIN-${Number(lastPlace.lat).toFixed(3)},${Number(lastPlace.lon).toFixed(3)}`)
+        : '';
+
+      const createPlaceOption = (place, labelOverride) => {
+        const option = document.createElement('option');
+        option.value = place.id;
+        option.textContent = labelOverride || place.name;
+        option.dataset.name = place.name;
+        option.dataset.lat = String(place.lat);
+        option.dataset.lon = String(place.lon);
+        option.dataset.elev = String(place.elevationM || 0);
+        if (Number.isFinite(place.headingDeg)) option.dataset.heading = String(place.headingDeg);
+        if (Number.isFinite(place.runwayLengthM) && place.runwayLengthM > 0) option.dataset.runway = String(place.runwayLengthM);
+        return option;
+      };
+
+      let topOption = null;
+      if (lastPlace) {
+        const cleanName = String(lastPlace.name || lastId).replace(/^최근:\s*/, '');
+        topOption = createPlaceOption({ ...lastPlace, id: lastId, name: cleanName }, `최근: ${cleanName}`);
+        this.placeSelect.appendChild(topOption);
+      }
+
       const placeholder = document.createElement('option');
       placeholder.value = '';
       placeholder.textContent = '기본 공항 선택 (Gimhae)';
       this.placeSelect.appendChild(placeholder);
+
       for (const preset of this.getPlacePresets()) {
-        const option = document.createElement('option');
-        option.value = preset.id;
-        option.textContent = preset.name;
-        option.dataset.lat = String(preset.lat);
-        option.dataset.lon = String(preset.lon);
-        option.dataset.elev = String(preset.elevationM || 0);
-        this.placeSelect.appendChild(option);
+        if (lastId && preset.id === lastId) continue;
+        this.placeSelect.appendChild(createPlaceOption(preset));
       }
+
       if (prevValue && Array.from(this.placeSelect.options).some((o) => o.value === prevValue)) {
         this.placeSelect.value = prevValue;
+      } else if (topOption) {
+        topOption.selected = true;
+        this.placeSelect.value = topOption.value;
       } else {
         placeholder.selected = true;
       }
@@ -411,7 +474,7 @@
       if (Number.isFinite(lat) && Number.isFinite(lon)) {
         this.startAtPlace({
           id: option.value,
-          name: option.textContent || option.value,
+          name: (option.dataset && option.dataset.name) || option.textContent || option.value,
           lat,
           lon,
           elevationM: Number(option.dataset.elev) || 0
@@ -516,7 +579,7 @@
       if (Number.isFinite(lat) && Number.isFinite(lon)) {
         this.startAtPlace({
           id: option.value,
-          name: option.textContent || option.value,
+          name: (option.dataset && option.dataset.name) || option.textContent || option.value,
           lat,
           lon,
           elevationM: Number(option.dataset.elev) || 0
@@ -641,6 +704,10 @@
   startApproachPhase() {
     this.overlay.classList.add('hidden');
     const place = typeof this.getSelectedPlace === 'function' ? this.getSelectedPlace() : null;
+    if (place && typeof window !== 'undefined' && window.LocationPicker) {
+      if (typeof window.LocationPicker.recordRecent === 'function') window.LocationPicker.recordRecent(place);
+      if (typeof window.LocationPicker.syncLobbyLabel === 'function') window.LocationPicker.syncLobbyLabel(place);
+    }
     const nav = typeof window !== 'undefined' ? window.AirportIndicators : null;
     const icao = this.selectedDestinationIcao || 'RKSI';
     const airport = (nav && nav.byIcao && nav.byIcao[icao]) || (nav && nav.destination);
@@ -1058,7 +1125,7 @@
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
     const place = {
       id: option.value,
-      name: option.textContent || option.value,
+      name: (option.dataset && option.dataset.name) || option.textContent || option.value,
       lat,
       lon,
       elevationM: Number(option.dataset.elev) || 0
@@ -1197,8 +1264,9 @@
       } catch (_) { /* file:// or sandboxed iframe */ }
     }
 
-    if (typeof window !== 'undefined' && window.LocationPicker && typeof window.LocationPicker.recordRecent === 'function') {
-      window.LocationPicker.recordRecent(place);
+    if (typeof window !== 'undefined' && window.LocationPicker) {
+      if (typeof window.LocationPicker.recordRecent === 'function') window.LocationPicker.recordRecent(place);
+      if (typeof window.LocationPicker.syncLobbyLabel === 'function') window.LocationPicker.syncLobbyLabel(place);
     }
 
     const tilesActive = Boolean(this.geoLayer) || Boolean(tilesOn);

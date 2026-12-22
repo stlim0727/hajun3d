@@ -325,6 +325,15 @@ class AirplaneGame {
       if (savedSound !== null) this.soundEnabled = savedSound === 'true';
       const savedTime = localStorage.getItem('hajun3d_time_of_day');
       if (savedTime === 'day' || savedTime === 'night') this.timeOfDay = savedTime;
+      const savedPlane = localStorage.getItem('hajun3d_plane_type');
+      const allowedPlanes = [
+        'dc10', 'md80', 'a320', 'a320_detailed', 'a320_simplified',
+        'b737_200', 'b737_max8', 'a350', 'b747', 'concorde',
+        'amphibian', 'atr72', 'ancestor'
+      ];
+      if (savedPlane && allowedPlanes.includes(savedPlane)) {
+        this.currentPlaneType = savedPlane;
+      }
     } catch (_) {
       // Storage may be unavailable in restricted WebView contexts.
     }
@@ -336,6 +345,10 @@ class AirplaneGame {
 
   persistTimeOfDay() {
     this.saveUserSetting('hajun3d_time_of_day', this.timeOfDay);
+  }
+
+  persistPlaneType() {
+    this.saveUserSetting('hajun3d_plane_type', this.currentPlaneType);
   }
 
   saveUserSetting(key, value) {
