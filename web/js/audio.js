@@ -991,7 +991,91 @@
     }
   },
 
-  // GPWS "Whoop Whoop" 사이렌 사운드 (420Hz -> 840Hz FM Sweep)
+  // 제조사·기종별 고유 조종석 경고음 프로파일 (실제 여객기 Avionics 음색 구분)
+  getAvionicsAlertProfile(type) {
+    const t = String(type || this.currentPlaneType || 'a320').toLowerCase();
+    if (t === 'atr72') {
+      return {
+        cautionFreqs: [880, 1320, 880],
+        cautionStep: 0.11,
+        cautionWave: 'triangle',
+        cautionVol: 0.24,
+        whoopStart: 500, whoopEnd: 920, whoopStep: 0.25, whoopWave: 'triangle',
+        stallFreq: 720, stallWave: 'triangle', stallCount: 3, stallStep: 0.065, stallVol: 0.22
+      };
+    }
+    if (t.startsWith('a320') || t === 'a350') {
+      return {
+        cautionFreqs: [960],
+        cautionStep: 0.14,
+        cautionWave: 'sine',
+        cautionVol: 0.28,
+        whoopStart: 480, whoopEnd: 960, whoopStep: 0.23, whoopWave: 'sawtooth',
+        stallFreq: 1200, stallWave: 'square', stallCount: 3, stallStep: 0.055, stallVol: 0.16
+      };
+    }
+    if (t.startsWith('b737') || t === 'b738' || t === 'b747') {
+      return {
+        cautionFreqs: [660, 440],
+        cautionStep: 0.18,
+        cautionWave: 'triangle',
+        cautionVol: 0.26,
+        whoopStart: 380, whoopEnd: 790, whoopStep: 0.28, whoopWave: 'sawtooth',
+        stallFreq: 135, stallWave: 'square', stallCount: 4, stallStep: 0.04, stallVol: 0.22, stallJitter: 35
+      };
+    }
+    if (t === 'dc10' || t === 'md80') {
+      return {
+        cautionFreqs: [520, 390],
+        cautionStep: 0.20,
+        cautionWave: 'sine',
+        cautionVol: 0.27,
+        whoopStart: 330, whoopEnd: 660, whoopStep: 0.30, whoopWave: 'sawtooth',
+        stallFreq: 340, stallWave: 'triangle', stallCount: 3, stallStep: 0.07, stallVol: 0.24
+      };
+    }
+    if (t === 'concorde') {
+      return {
+        cautionFreqs: [1480, 1480],
+        cautionStep: 0.10,
+        cautionWave: 'square',
+        cautionVol: 0.16,
+        whoopStart: 620, whoopEnd: 1240, whoopStep: 0.20, whoopWave: 'sawtooth',
+        stallFreq: 1620, stallWave: 'square', stallCount: 4, stallStep: 0.045, stallVol: 0.15
+      };
+    }
+    if (t === 'amphibian' || t === 'cl215') {
+      return {
+        cautionFreqs: [340, 260],
+        cautionStep: 0.19,
+        cautionWave: 'sawtooth',
+        cautionVol: 0.18,
+        whoopStart: 280, whoopEnd: 560, whoopStep: 0.30, whoopWave: 'sawtooth',
+        stallFreq: 220, stallWave: 'sawtooth', stallCount: 2, stallStep: 0.09, stallVol: 0.18
+      };
+    }
+    if (t === 'ancestor') {
+      // 1903년 비행기에는 현대 전자 경보기가 없으므로 부드러운 저주파 목재/풍압 떨림만 재생
+      return {
+        cautionFreqs: [240],
+        cautionStep: 0.22,
+        cautionWave: 'sine',
+        cautionVol: 0.08,
+        whoopStart: 180, whoopEnd: 240, whoopStep: 0.32, whoopWave: 'sine',
+        stallFreq: 140, stallWave: 'sine', stallCount: 2, stallStep: 0.10, stallVol: 0.09
+      };
+    }
+    return {
+      cautionFreqs: [750, 560],
+      cautionStep: 0.16,
+      cautionWave: 'sine',
+      cautionVol: 0.25,
+      whoopStart: 420, whoopEnd: 840, whoopStep: 0.28, whoopWave: 'sawtooth',
+      stallFreq: 140, stallWave: 'square', stallCount: 4, stallStep: 0.04, stallVol: 0.20, stallJitter: 40
+    };
+  },
+
+  // GPWS "Whoop Whoop" 사이렌 사운드 (제조사·기종별 고유 주파수 및 파형)
   playGPWSWhoopSiren() {
     if (!this.audioCtx || !this.soundEnabled) return;
     this.resumeAudio();
@@ -1005,17 +1089,18 @@
     }
     this.gpwsSirenGain.gain.setValueAtTime(1.0, this.audioCtx.currentTime);
 
+    const profile = this.getAvionicsAlertProfile();
     for (let w = 0; w < 2; w++) {
-      const startTime = this.audioCtx.currentTime + w * 0.28;
+      const startTime = this.audioCtx.currentTime + w * profile.whoopStep;
       const osc = this.audioCtx.createOscillator();
       const gain = this.audioCtx.createGain();
 
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(420, startTime);
-      osc.frequency.exponentialRampToValueAtTime(840, startTime + 0.18);
+      osc.type = profile.whoopWave;
+      osc.frequency.setValueAtTime(profile.whoopStart, startTime);
+      osc.frequency.exponentialRampToValueAtTime(profile.whoopEnd, startTime + 0.18);
 
       gain.gain.setValueAtTime(0.01, startTime);
-      gain.gain.linearRampToValueAtTime(0.35, startTime + 0.05);
+      gain.gain.linearRampToValueAtTime(0.32, startTime + 0.05);
       gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.22);
 
       osc.connect(gain);
@@ -1033,7 +1118,7 @@
     }
   },
 
-  // 주의 차임벨 (Caution High-Low Chime)
+  // 주의 차임벨 (제조사·기종별 고유 Master Caution 음색)
   playCautionChime() {
     if (!this.audioCtx || !this.soundEnabled) return;
     this.resumeAudio();
@@ -1041,22 +1126,23 @@
     if (now - this.lastChimeTime < 1800) return;
     this.lastChimeTime = now;
 
-    [750, 560].forEach((freq, idx) => {
-      const t = this.audioCtx.currentTime + idx * 0.16;
+    const profile = this.getAvionicsAlertProfile();
+    profile.cautionFreqs.forEach((freq, idx) => {
+      const t = this.audioCtx.currentTime + idx * profile.cautionStep;
       const osc = this.audioCtx.createOscillator();
       const gain = this.audioCtx.createGain();
-      osc.type = 'sine';
+      osc.type = profile.cautionWave;
       osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.25, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      gain.gain.setValueAtTime(profile.cautionVol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
       osc.connect(gain);
       gain.connect(this.getAudioDestination());
       osc.start(t);
-      osc.stop(t + 0.3);
+      osc.stop(t + 0.28);
     });
   },
 
-  // 스틱 셰이커 & 실속 딸깍음 (Stick Shaker Stall Clacker & Horn)
+  // 스틱 셰이커 & 실속 경고음 (제조사·기종별 고유 클랙커/크리켓/혼)
   playStickShakerSound() {
     if (!this.audioCtx || !this.soundEnabled) return;
     this.resumeAudio();
@@ -1064,15 +1150,16 @@
     if (now - this.lastStickShakerTime < 220) return;
     this.lastStickShakerTime = now;
 
-    // 조종간 스틱 셰이커 기계식 진동음
-    for (let i = 0; i < 4; i++) {
-      const t = this.audioCtx.currentTime + i * 0.04;
+    const profile = this.getAvionicsAlertProfile();
+    for (let i = 0; i < profile.stallCount; i++) {
+      const t = this.audioCtx.currentTime + i * profile.stallStep;
       const osc = this.audioCtx.createOscillator();
       const gain = this.audioCtx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(140 + Math.random() * 40, t);
-      gain.gain.setValueAtTime(0.2, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+      osc.type = profile.stallWave;
+      const jitter = profile.stallJitter ? Math.random() * profile.stallJitter : 0;
+      osc.frequency.setValueAtTime(profile.stallFreq + jitter, t);
+      gain.gain.setValueAtTime(profile.stallVol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + Math.max(0.025, profile.stallStep - 0.01));
       osc.connect(gain);
       gain.connect(this.getAudioDestination());
       osc.start(t);
