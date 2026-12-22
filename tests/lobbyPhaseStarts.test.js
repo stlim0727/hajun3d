@@ -112,3 +112,69 @@ test('takeoff lobby action keeps runway takeoff behavior', () => {
   assert.equal(game.throttle, 1);
   assert.equal(game.groundSpeed, 0);
 });
+
+test('takeoff lobby action at London Heathrow (EGLL) starts on the procedural runway, not in cruise', () => {
+  const { proto, THREE } = loadUiRuntime();
+  const game = makeGame(proto, THREE);
+  const retargetCalls = [];
+  const resetOrder = [];
+  game.retargetGeo = (anchor, opts) => {
+    retargetCalls.push({ anchor, opts });
+    resetOrder.push('retargetGeo');
+    return true;
+  };
+  game.resetFlight3dPhysics = () => {
+    resetOrder.push('resetFlight3dPhysics');
+  };
+  game.getSelectedPlace = () => ({
+    id: 'EGLL',
+    name: 'LHR 런던 히드로 (EGLL) [3D]',
+    lat: 51.4707,
+    lon: -0.4599,
+    elevationM: 25,
+    headingDeg: 90,
+    runwayLengthM: 3901,
+    tiles3d: true
+  });
+
+  game.startTakeoffPhase();
+
+  assert.equal(game.flightPhase, 'TAKEOFF_RUN');
+  assert.equal(game.isOnGround, true);
+  assert.equal(game.gearExtended, true);
+  assert.equal(game.gearPhase, 'DOWN');
+  assert.equal(game.flapIndex, 1);
+  assert.equal(game.throttle, 1);
+  assert.equal(game.groundSpeed, 0);
+  assert.equal(game.planeGroup.position.y, 6.84);
+  assert.ok(game.planeGroup.position.z > 1000, 'Aircraft must start at the south runway threshold');
+  assert.equal(retargetCalls.length, 1);
+  assert.equal(retargetCalls[0].anchor.lat, 51.4707);
+  assert.equal(retargetCalls[0].anchor.headingDeg, 90);
+  assert.ok(retargetCalls[0].opts.runwayZone && retargetCalls[0].opts.runwayZone.length === 3901);
+  assert.deepEqual(resetOrder, ['retargetGeo', 'resetFlight3dPhysics']);
+  assert.match(game.phaseDisplay.textContent, /이륙 활주/);
+  assert.match(game.popups.join(' '), /활주로 정렬/);
+});
+
+test('cruise lobby action at London Heathrow (EGLL) still starts airborne in cruise', () => {
+  const { proto, THREE } = loadUiRuntime();
+  const game = makeGame(proto, THREE);
+  game.retargetGeo = () => true;
+  game.getSelectedPlace = () => ({
+    id: 'EGLL',
+    name: 'LHR 런던 히드로 (EGLL) [3D]',
+    lat: 51.4707,
+    lon: -0.4599,
+    elevationM: 25,
+    headingDeg: 90,
+    runwayLengthM: 3901,
+    tiles3d: true
+  });
+
+  game.startCruisePhase();
+
+  assert.equal(game.flightPhase, 'CLIMB_CRUISE');
+  assert.equal(game.gearExtended, false);
+  assert.ok(game.planeGroup.position.y >= 1100);
+});

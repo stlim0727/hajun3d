@@ -917,7 +917,7 @@ class AirplaneGame {
     });
     this.applyAirfieldMinimalism();
     if (typeof this.alignGimpoAirportToActiveGeo === 'function') this.alignGimpoAirportToActiveGeo();
-    if (this.activeRunwayZone && Number.isFinite(this.activeRunwayZone.halfL)) {
+    if (this.activeRunwayZone && Number.isFinite(this.activeRunwayZone.halfL) && !this.activeRunwayZone.skipProceduralRunway) {
       if (typeof this.buildProceduralAirportRunway === 'function') {
         const rz = this.activeRunwayZone;
         const rwyLen = Number.isFinite(rz.length) && rz.length > 0

@@ -478,24 +478,17 @@
     this.setTimeOfDay(this.timeOfDay === 'day' ? 'night' : 'day');
   },
 
-  // 모드 1: 활주로 즉시 이륙 (Direct Runway Takeoff - 김해 3200m 활주로 중앙 정렬)
+  // 모드 1: 활주로 즉시 이륙 (Direct Runway Takeoff - 김해 또는 선택 공항 활주로 중앙 정렬)
   startDirectTakeoff() {
     this.overlay.classList.add('hidden');
-    // If a place is selected from the place selector, start airborne at that place
-    if (this.placeSelect && this.placeSelect.selectedOptions && this.placeSelect.selectedOptions.length > 0) {
-      const option = this.placeSelect.selectedOptions[0];
-      const lat = Number(option.dataset.lat);
-      const lon = Number(option.dataset.lon);
-      if (Number.isFinite(lat) && Number.isFinite(lon)) {
-        this.startAtPlace({
-          id: option.value,
-          name: (option.dataset && option.dataset.name) || option.textContent || option.value,
-          lat,
-          lon,
-          elevationM: Number(option.dataset.elev) || 0
-        });
-        return;
-      }
+    const selectedPlace = typeof this.getSelectedPlace === 'function' ? this.getSelectedPlace() : null;
+    if (selectedPlace && selectedPlace.id !== 'RKPK') {
+      this.startAtPlace({ ...selectedPlace, spawnMode: 'runway' });
+      return;
+    }
+    if (selectedPlace && selectedPlace.id === 'RKPK' && typeof window !== 'undefined' && window.LocationPicker) {
+      if (typeof window.LocationPicker.recordRecent === 'function') window.LocationPicker.recordRecent(selectedPlace);
+      if (typeof window.LocationPicker.syncLobbyLabel === 'function') window.LocationPicker.syncLobbyLabel(selectedPlace);
     }
     if (this.defaultGeoAnchor && (this.geoAnchor.lat !== this.defaultGeoAnchor.lat || this.geoAnchor.lon !== this.defaultGeoAnchor.lon)) {
       if (typeof this.retargetGeo === 'function' && (this.geoLayer || this.geoIonToken)) {
@@ -586,21 +579,10 @@
   // 모드 2: 게이트 탑승 & 유도로 주행 (Full Gate Departure - 1번 게이트 정지선)
   startGateDeparture() {
     this.overlay.classList.add('hidden');
-    // If a place is selected from the place selector, start airborne at that place
-    if (this.placeSelect && this.placeSelect.selectedOptions && this.placeSelect.selectedOptions.length > 0) {
-      const option = this.placeSelect.selectedOptions[0];
-      const lat = Number(option.dataset.lat);
-      const lon = Number(option.dataset.lon);
-      if (Number.isFinite(lat) && Number.isFinite(lon)) {
-        this.startAtPlace({
-          id: option.value,
-          name: (option.dataset && option.dataset.name) || option.textContent || option.value,
-          lat,
-          lon,
-          elevationM: Number(option.dataset.elev) || 0
-        });
-        return;
-      }
+    const selectedPlace = typeof this.getSelectedPlace === 'function' ? this.getSelectedPlace() : null;
+    if (selectedPlace && selectedPlace.id !== 'RKPK') {
+      this.startAtPlace({ ...selectedPlace, spawnMode: 'runway' });
+      return;
     }
     if (this.defaultGeoAnchor && (this.geoAnchor.lat !== this.defaultGeoAnchor.lat || this.geoAnchor.lon !== this.defaultGeoAnchor.lon)) {
       if (typeof this.retargetGeo === 'function' && (this.geoLayer || this.geoIonToken)) {
@@ -1229,9 +1211,6 @@
     const aglM = spawnMode === 'scenic' ? 350 : 1100;
     const hasKnownElev = Number.isFinite(place.elevationM) && !place.elevationUnknown;
     const groundElevM = hasKnownElev ? Number(place.elevationM) : 0;
-    const spawnAlt = spawnMode === 'runway'
-      ? Math.max(0, groundElevM)
-      : (hasKnownElev ? groundElevM + aglM : Math.max(2500, aglM));
     const airportMeta = (!isGimpoPlace && typeof this.resolveAirportRunwayMeta === 'function')
       ? this.resolveAirportRunwayMeta(place)
       : null;
@@ -1239,27 +1218,16 @@
       ? ((place.headingDeg % 360) + 360) % 360
       : (airportMeta && Number.isFinite(airportMeta.headingDeg) ? ((airportMeta.headingDeg % 360) + 360) % 360 : undefined);
 
-    this.setupAirborneCruiseState(local.x, spawnAlt, local.z);
-    this.flightPhase = 'CLIMB_CRUISE';
-    const modeLabel = spawnMode === 'scenic' ? '저고도 경관 비행' : '상공 비행';
-    this.phaseDisplay.textContent = `${place.name} ${modeLabel} (Selected Place)`;
-    this.startTime = Date.now();
-    this.isStalling = false;
-    this.clearGPWS();
-    if (this.cameraState) this.cameraState.chaseTargetInitialized = false;
-    if (typeof this.resetFlight3dPhysics === 'function') this.resetFlight3dPhysics();
-    this.updateFlapsUI();
-    this.updateSpoilerUI();
-    this.updateReverserUI();
-
     let token = typeof window !== 'undefined' ? (window.GEO_ION_TOKEN || '') : '';
     try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
 
     const resolvedRwyLen = (Number.isFinite(place.runwayLengthM) && place.runwayLengthM > 0)
       ? place.runwayLengthM
-      : (airportMeta ? airportMeta.runwayLengthM : 0);
+      : (airportMeta ? airportMeta.runwayLengthM : (place.id === 'RKSI' ? 4000 : (isGimpoPlace ? 3600 : 0)));
     const isGlbAirport = (place.id === 'RKPK' || place.id === 'RKSI' || place.id === 'RKSS');
-    const runwayZone = (!isGimpoPlace && !isGlbAirport && resolvedRwyLen > 0)
+    const needsRunwayZone = (!isGimpoPlace && !isGlbAirport && resolvedRwyLen > 0)
+      || (spawnMode === 'runway' && place.id === 'RKSI');
+    const runwayZone = needsRunwayZone
       ? {
           cx: local.x,
           cz: local.z,
@@ -1271,7 +1239,74 @@
           icao: (airportMeta && airportMeta.icao) || place.id || '',
           name: (airportMeta && airportMeta.name) || place.name || ''
         }
-      : null;
+      : (isGimpoPlace && spawnMode === 'runway'
+          ? {
+              cx: local.x,
+              cz: local.z,
+              halfW: 2400,
+              halfL: 2400,
+              length: 3600,
+              width: 60,
+              targetY: -1.2,
+              icao: 'RKSS',
+              name: place.name || '김포국제공항',
+              skipProceduralRunway: true
+            }
+          : null);
+
+    const canRunwayTakeoff = spawnMode === 'runway' && Boolean(runwayZone);
+    const effectiveRwyLen = Math.max(1800, Math.min(4800, resolvedRwyLen || 3000));
+    const startTakeoffZ = local.z + Math.max(400, (effectiveRwyLen / 2) - 180);
+
+    if (canRunwayTakeoff) {
+      this.groundY = (this.currentPlaneType === 'ancestor') ? 1.65 : 6.84;
+      this.gearExtended = true;
+      this.gearPhase = 'DOWN';
+      this.gearPhaseTimer = 0.0;
+      if (typeof this.updateGearUI === 'function') this.updateGearUI('DOWN', 'gear-down');
+      if (this.planeGroup && this.planeGroup.position) {
+        this.planeGroup.position.set(local.x, this.groundY, startTakeoffZ);
+      }
+      this.yaw = 0.0;
+      this.pitch = 0.0;
+      this.roll = 0.0;
+      if (typeof THREE !== 'undefined' && typeof THREE.Vector3 === 'function'
+        && this.planeGroup && this.planeGroup.quaternion && typeof this.planeGroup.quaternion.setFromAxisAngle === 'function') {
+        this.planeGroup.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.0);
+      }
+      if (this.planeGroup) this.planeGroup.visible = true;
+      this.throttle = 1.0;
+      this.n1 = 92.0;
+      this.targetN1 = 100.0;
+      if (typeof this.syncTouchThrottleUI === 'function') this.syncTouchThrottleUI(1.0);
+      this.flapIndex = 1;
+      this.spoilerExtended = false;
+      this.reverseThrustActive = false;
+      this.groundSpeed = 0.0;
+      this.speed = 0.0;
+      this.verticalSpeed = 0.0;
+      this.isOnGround = true;
+      if (this.velocity && typeof this.velocity.set === 'function') this.velocity.set(0, 0, 0);
+      this.flightPhase = 'TAKEOFF_RUN';
+      if (this.phaseDisplay) this.phaseDisplay.textContent = `${place.name} 활주로 이륙 활주 (Takeoff)`;
+    } else {
+      const spawnAlt = hasKnownElev ? groundElevM + aglM : Math.max(2500, aglM);
+      this.setupAirborneCruiseState(local.x, spawnAlt, local.z);
+      this.flightPhase = 'CLIMB_CRUISE';
+      const modeLabel = spawnMode === 'scenic' ? '저고도 경관 비행' : '상공 비행';
+      if (this.phaseDisplay) this.phaseDisplay.textContent = `${place.name} ${modeLabel} (Selected Place)`;
+    }
+
+    this.startTime = Date.now();
+    this.isStalling = false;
+    this.clearGPWS();
+    if (this.cameraState) this.cameraState.chaseTargetInitialized = false;
+    if (!canRunwayTakeoff && typeof this.resetFlight3dPhysics === 'function') {
+      this.resetFlight3dPhysics();
+    }
+    this.updateFlapsUI();
+    this.updateSpoilerUI();
+    this.updateReverserUI();
 
     const anchorNext = { lat: place.lat, lon: place.lon, height: groundElevM };
     if (headingDeg !== undefined) anchorNext.headingDeg = headingDeg;
@@ -1292,8 +1327,25 @@
 
     const tilesOn = typeof this.retargetGeo === 'function'
       && this.retargetGeo(anchorNext, retargetOptions);
+    if (canRunwayTakeoff && runwayZone && !tilesOn) {
+      this.activeRunwayZone = { ...runwayZone };
+      if (!runwayZone.skipProceduralRunway && typeof this.buildProceduralAirportRunway === 'function') {
+        this.buildProceduralAirportRunway({
+          cx: runwayZone.cx,
+          cz: runwayZone.cz,
+          length: effectiveRwyLen,
+          width: runwayZone.width || 46,
+          icao: runwayZone.icao || '',
+          name: runwayZone.name || '',
+          headingDeg
+        });
+      }
+    }
     if (typeof this.alignGimpoAirportToActiveGeo === 'function') {
       this.alignGimpoAirportToActiveGeo();
+    }
+    if (canRunwayTakeoff && typeof this.resetFlight3dPhysics === 'function') {
+      this.resetFlight3dPhysics();
     }
 
     // Sync shareable URL query params without reloading.
@@ -1314,9 +1366,14 @@
     }
 
     const tilesActive = Boolean(this.geoLayer) || Boolean(tilesOn);
-    this.showPopup(tilesActive
-      ? `📍 ${place.name} ${modeLabel} 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 선택 지점 기준 타일 프레임`
-      : `📍 ${place.name} ${modeLabel} 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 타일 프레임 사용 불가`);
+    if (canRunwayTakeoff) {
+      this.showPopup(`🛫 ${place.name} ${Math.round(effectiveRwyLen)}m 활주로 정렬! (플랩 1 전개 완료) 속도 200km/h 도달 시 ↓ 아래 화살표를 당겨 이륙하세요!`);
+    } else {
+      const modeLabel = spawnMode === 'scenic' ? '저고도 경관 비행' : '상공 비행';
+      this.showPopup(tilesActive
+        ? `📍 ${place.name} ${modeLabel} 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 선택 지점 기준 타일 프레임`
+        : `📍 ${place.name} ${modeLabel} 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 타일 프레임 사용 불가`);
+    }
     this.startJetSound();
   },
 
