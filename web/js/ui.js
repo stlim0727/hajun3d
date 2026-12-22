@@ -767,7 +767,8 @@
       const targetOpts = {
         ionToken: token,
         simAnchor: { x: target.x, y: 0, z: target.z },
-        runwayZone
+        runwayZone,
+        heightIsMsl: true
       };
       if (isGimpoTarget) {
         targetOpts.flatZones = [{ minX: target.x - 2400, maxX: target.x + 2400, minZ: target.z - 2400, maxZ: target.z + 2400, height: 0, blendMargin: 600 }];
@@ -1057,7 +1058,7 @@
     const tilesOn = (typeof this.retargetGeo === 'function' && (token || this.geoLayer))
       ? this.retargetGeo(
           jejuAnchorNext,
-          { ionToken: token, simAnchor: { x: jeju.x, y: 0, z: jeju.z }, runwayZone: jejuRunwayZone }
+          { ionToken: token, simAnchor: { x: jeju.x, y: 0, z: jeju.z }, runwayZone: jejuRunwayZone, heightIsMsl: true }
         )
       : (typeof this.enableGeoTiles === 'function' && this.enableGeoTiles(token));
     if (this.jejuAirportGroup) this.jejuAirportGroup.visible = true;
@@ -1236,7 +1237,8 @@
     const retargetOptions = {
       ionToken: token,
       simAnchor: { x: local.x, y: 0, z: local.z },
-      runwayZone
+      runwayZone,
+      heightIsMsl: true
     };
     if (isGimpoPlace) {
       retargetOptions.flatZones = [

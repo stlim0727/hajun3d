@@ -325,6 +325,15 @@ class AirplaneGame {
       if (savedSound !== null) this.soundEnabled = savedSound === 'true';
       const savedTime = localStorage.getItem('hajun3d_time_of_day');
       if (savedTime === 'day' || savedTime === 'night') this.timeOfDay = savedTime;
+      const savedPlane = localStorage.getItem('hajun3d_plane_type');
+      const allowedPlanes = [
+        'dc10', 'md80', 'a320', 'a320_detailed', 'a320_simplified',
+        'b737_200', 'b737_max8', 'a350', 'b747', 'concorde',
+        'amphibian', 'atr72', 'ancestor'
+      ];
+      if (savedPlane && allowedPlanes.includes(savedPlane)) {
+        this.currentPlaneType = savedPlane;
+      }
     } catch (_) {
       // Storage may be unavailable in restricted WebView contexts.
     }
@@ -336,6 +345,10 @@ class AirplaneGame {
 
   persistTimeOfDay() {
     this.saveUserSetting('hajun3d_time_of_day', this.timeOfDay);
+  }
+
+  persistPlaneType() {
+    this.saveUserSetting('hajun3d_plane_type', this.currentPlaneType);
   }
 
   saveUserSetting(key, value) {
@@ -371,11 +384,17 @@ class AirplaneGame {
       && Boolean(window.GEO_ION_TOKEN || geoParams.get('ionToken'))
       && Boolean(window.HajunGeoTiles);
     const baseAnchor = window.GEO_ANCHOR || { lat: 35.165199279785156, lon: 128.93899536132812, headingDeg: 353.9, height: 33.25 };
+    const hasUrlGeo = geoParams.has('geoLat') || geoParams.has('geoLon');
+    const initLat = Number(geoParams.get('geoLat') ?? baseAnchor.lat);
+    const initLon = Number(geoParams.get('geoLon') ?? baseAnchor.lon);
+    const defaultInitHeight = hasUrlGeo && window.Geodesy && typeof window.Geodesy.mslToEllipsoid === 'function'
+      ? window.Geodesy.mslToEllipsoid(initLat, initLon, 0)
+      : (baseAnchor.height ?? 0);
     this.geoAnchor = {
-      lat: Number(geoParams.get('geoLat') ?? baseAnchor.lat),
-      lon: Number(geoParams.get('geoLon') ?? baseAnchor.lon),
+      lat: initLat,
+      lon: initLon,
       headingDeg: Number(geoParams.get('geoHeading') ?? baseAnchor.headingDeg),
-      height: Number(geoParams.get('geoHeight') ?? baseAnchor.height ?? 0)
+      height: Number(geoParams.get('geoHeight') ?? defaultInitHeight)
     };
     this.defaultGeoAnchor = { ...this.geoAnchor };
     this.geoAzimuth = Number(geoParams.get('geoAzimuth') ?? ((this.geoAnchor.headingDeg + 180) % 360));
@@ -768,15 +787,35 @@ class AirplaneGame {
   retargetGeo(anchor, options = {}) {
     const token = options.ionToken || this.geoIonToken || window.GEO_ION_TOKEN || '';
     if (!token || !window.HajunGeoTiles || !this.scene) return false;
+    const nextLat = Number(anchor && anchor.lat);
+    const nextLon = Number(anchor && anchor.lon);
+    const geo = typeof window !== 'undefined' ? window.Geodesy : null;
+    const mslToEllipsoid = (msl) => (
+      geo && typeof geo.mslToEllipsoid === 'function' && Number.isFinite(nextLat) && Number.isFinite(nextLon)
+        ? geo.mslToEllipsoid(nextLat, nextLon, msl)
+        : msl
+    );
+    let nextHeight;
+    if (options.heightIsMsl === true) {
+      const msl = Number.isFinite(anchor && anchor.height)
+        ? Number(anchor.height)
+        : (Number(anchor && anchor.elevationM) || 0);
+      nextHeight = mslToEllipsoid(msl);
+    } else if (Number.isFinite(anchor && anchor.height)) {
+      nextHeight = Number(anchor.height);
+    } else {
+      nextHeight = mslToEllipsoid(Number(anchor && anchor.elevationM) || 0);
+    }
     const next = {
-      lat: Number(anchor && anchor.lat),
-      lon: Number(anchor && anchor.lon),
+      lat: nextLat,
+      lon: nextLon,
       headingDeg: Number.isFinite(anchor && anchor.headingDeg)
         ? anchor.headingDeg : this.geoAnchor.headingDeg,
-      height: Number.isFinite(anchor && anchor.height)
-        ? anchor.height : (Number(anchor && anchor.elevationM) || 0)
+      height: nextHeight
     };
     if (![next.lat, next.lon, next.headingDeg, next.height].every(Number.isFinite)) return false;
+    this._geoTilesSurfaceCache = null;
+    this._prevGeoCollisionPos = null;
 
     const pos = this.planeGroup && this.planeGroup.position;
     const worldSimAnchor = options.simAnchor || { x: pos ? pos.x : 0, y: 0, z: pos ? pos.z : 0 };

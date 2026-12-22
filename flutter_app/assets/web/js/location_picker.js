@@ -67,9 +67,10 @@
         if (place.id && item.id === place.id) return false;
         return Math.hypot(item.lat - place.lat, item.lon - place.lon) > 0.01;
       });
+      const cleanName = String(place.name || `${place.lat.toFixed(3)}, ${place.lon.toFixed(3)}`).replace(/^최근:\s*/, '');
       list.unshift({
         id: place.id || `PIN-${place.lat.toFixed(3)},${place.lon.toFixed(3)}`,
-        name: place.name || `${place.lat.toFixed(3)}, ${place.lon.toFixed(3)}`,
+        name: cleanName,
         lat: Number(place.lat.toFixed(5)),
         lon: Number(place.lon.toFixed(5)),
         elevationM: Number.isFinite(place.elevationM) ? Math.round(place.elevationM) : 0,
@@ -491,19 +492,34 @@
 
   function syncLobbyLabel(place) {
     const labelEl = document.getElementById('place-picker-label');
-    if (labelEl && place) labelEl.textContent = place.name;
+    const cleanName = place ? String(place.name || place.id || '').replace(/^최근:\s*/, '') : '';
+    if (labelEl && place) labelEl.textContent = cleanName;
     const selectEl = document.getElementById('place-select');
     if (selectEl && place) {
-      let opt = Array.from(selectEl.options).find((o) => o.value === place.id);
+      const placeId = place.id || `PIN-${Number(place.lat).toFixed(3)},${Number(place.lon).toFixed(3)}`;
+      const existingOpts = Array.from(selectEl.options || []);
+      for (const o of existingOpts) {
+        if (o.dataset && o.dataset.name && o.textContent && o.textContent.startsWith('최근: ')) {
+          o.textContent = o.dataset.name;
+        }
+      }
+      let opt = existingOpts.find((o) => o.value === placeId);
       if (!opt) {
         opt = document.createElement('option');
-        opt.value = place.id || `${place.lat},${place.lon}`;
-        opt.textContent = place.name;
-        selectEl.appendChild(opt);
+        opt.value = placeId;
       }
+      opt.dataset.name = cleanName;
+      opt.textContent = `최근: ${cleanName}`;
       opt.dataset.lat = String(place.lat);
       opt.dataset.lon = String(place.lon);
       opt.dataset.elev = String(place.elevationM || 0);
+      if (Number.isFinite(place.headingDeg)) opt.dataset.heading = String(place.headingDeg);
+      if (Number.isFinite(place.runwayLengthM) && place.runwayLengthM > 0) opt.dataset.runway = String(place.runwayLengthM);
+      if (typeof selectEl.insertBefore === 'function' && selectEl.firstChild !== opt) {
+        selectEl.insertBefore(opt, selectEl.firstChild || null);
+      } else if (opt.parentNode !== selectEl && typeof selectEl.appendChild === 'function') {
+        selectEl.appendChild(opt);
+      }
       selectEl.value = opt.value;
     }
   }

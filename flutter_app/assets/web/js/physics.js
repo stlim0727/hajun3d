@@ -615,6 +615,9 @@
     this._terrainSurfaceQueries = null;
     this._terrainSurfaceSeaSimY = null;
     this._terrainEnvironment = null;
+    this._geoTilesSurfaceCache = null;
+    this._prevGeoCollisionPos = null;
+    this._lastCrashGroundY = null;
     this._flightWarningsCore?.reset();
     return this.initFlight3dPhysics();
   },
@@ -759,12 +762,41 @@
     if (this._terrainEnvironment) return this._terrainEnvironment;
 
     const isOverAirportFn = (sx, sz) => (typeof this.isOverAirport === 'function' ? this.isOverAirport(sx, sz) : true);
+    const getTileSurfaceFor = (sx, sz) => {
+      const cache = this._geoTilesSurfaceCache;
+      if (!cache || !cache.valid || !Number.isFinite(cache.surfaceY)) return null;
+      if (Math.hypot(sx - cache.x, sz - cache.z) > 80) return null;
+      if (typeof this.getGeoTilesFlattenFactor === 'function' && this.getGeoTilesFlattenFactor(sx, sz) > 0.05) {
+        return null;
+      }
+      const planeY = this.planeGroup && this.planeGroup.position ? this.planeGroup.position.y : Infinity;
+      if (cache.isBelowSurface && cache.surfaceY > planeY + 6.0) return null;
+      return cache;
+    };
     this._terrainEnvironment = {
-      getGroundHeight: surface.getGroundHeight,
-      getGroundNormal: surface.getGroundNormal,
+      getGroundHeight: (sx, sz) => {
+        const baseH = surface.getGroundHeight(sx, sz);
+        const tileSurf = getTileSurfaceFor(sx, sz);
+        if (!tileSurf) return baseH;
+        if (surface.isWater(sx, sz) === true && tileSurf.surfaceY <= 4.0) return baseH;
+        return Math.max(this._terrainSurfaceSeaSimY - 45.0, tileSurf.surfaceY - 2.12);
+      },
+      getGroundNormal: (sx, sz) => {
+        const tileSurf = getTileSurfaceFor(sx, sz);
+        if (tileSurf && !(surface.isWater(sx, sz) === true && tileSurf.surfaceY <= 4.0) && tileSurf.normalY > 0.2) {
+          const V3 = globalThis.THREE?.Vector3 || (typeof THREE !== 'undefined' ? THREE.Vector3 : null);
+          if (V3) {
+            const out = this._geoTileGroundNormalVec || (this._geoTileGroundNormalVec = new V3(0, 1, 0));
+            return out.set(tileSurf.normalX, tileSurf.normalY, tileSurf.normalZ);
+          }
+        }
+        return surface.getGroundNormal(sx, sz);
+      },
       isOnRunway: (sx, sz) => isOverAirportFn(sx, sz),
       isRunwaySafetyArea: (sx, sz) => isOverAirportFn(sx, sz),
       getWaterLevel: (sx, sz) => {
+        const tileSurf = getTileSurfaceFor(sx, sz);
+        if (tileSurf && tileSurf.surfaceY > 5.0) return -100.0;
         const overWater = surface.isWater(sx, sz);
         if (overWater === true) return this._terrainSurfaceSeaSimY;
         if (overWater === false) return -100.0;
@@ -990,6 +1022,11 @@
       }
     } else {
       if (Array.isArray(core.engines.failed)) core.engines.failed.fill(false);
+    }
+
+    if (this.geoLayer && this._geoTilesGroup && this.planeGroup && typeof this.sampleGeoTilesSurface === 'function') {
+      const p = this.planeGroup.position;
+      this.sampleGeoTilesSurface(p.x, p.y, p.z);
     }
 
     const inputs = this.collectFlight3dInputs(effectiveDt);
@@ -1567,6 +1604,16 @@
       const overSea = Boolean(this.terrainProvider.isWater?.(pos.x, pos.z));
       isOverWater = overSea;
       surfaceRefY = overSea ? Math.min(baseGroundY, -0.3) : (baseGroundY + (Number.isFinite(simH) ? simH : 0));
+    }
+    const tileCache = this._geoTilesSurfaceCache;
+    if (tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY)
+      && Math.hypot(pos.x - tileCache.x, pos.z - tileCache.z) <= 80
+      && !(typeof this.getGeoTilesFlattenFactor === 'function' && this.getGeoTilesFlattenFactor(pos.x, pos.z) > 0.05)) {
+      if (tileCache.surfaceY > 5.0) isOverWater = false;
+      if (!isOverWater) {
+        const tileRefY = tileCache.surfaceY + (baseGroundY - 2.12);
+        surfaceRefY = tileCache.isBelowSurface ? pos.y : tileRefY;
+      }
     }
     const radioAltM = Math.max(0, pos.y - surfaceRefY); // 미터 단위 대지/대수면 고도
     const sinkRateMs = -(this.verticalSpeed || 0); // m/s 수직 하강 속도

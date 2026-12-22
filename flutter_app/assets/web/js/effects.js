@@ -1484,6 +1484,16 @@
     if (this.isDestroyed) return;
     this.isDestroyed = true;
     this.isPlaying = false;
+    if (options && Number.isFinite(options.crashGroundY)) {
+      this._lastCrashGroundY = options.crashGroundY;
+    } else if (this._geoTilesSurfaceCache && this._geoTilesSurfaceCache.valid && Number.isFinite(this._geoTilesSurfaceCache.surfaceY)) {
+      this._lastCrashGroundY = this._geoTilesSurfaceCache.surfaceY;
+    } else if (this.planeGroup && this.terrainProvider && typeof this.terrainProvider.isReady === 'function'
+      && this.terrainProvider.isReady(this.planeGroup.position.x, this.planeGroup.position.z)
+      && !(typeof this.terrainProvider.isWater === 'function' && this.terrainProvider.isWater(this.planeGroup.position.x, this.planeGroup.position.z))) {
+      const simH = this.terrainProvider.getHeight(this.planeGroup.position.x, this.planeGroup.position.z);
+      if (Number.isFinite(simH)) this._lastCrashGroundY = 2.12 + simH;
+    }
     this.clearGPWS();
     this.stopJetSound();
     this.isStalling = false;
@@ -1550,6 +1560,7 @@
     if (this.isDestroyed) return;
     this.isDestroyed = true;
     this.isPlaying = false;
+    this._lastCrashGroundY = 0.0;
     this.clearGPWS();
     this.stopJetSound();
     this.isStalling = false;
@@ -2056,6 +2067,23 @@
     const planePos = this.planeGroup.position;
     const currentKmh = this.speed * 280;
 
+    // 0) 3D Tiles 실제 건물·구조물·지면 메쉬 정밀 충돌 검사 (도쿄/전세계 포토그래메트리 빌딩 및 지면 투과 방지)
+    if (this.geoLayer && typeof this.getGeoTilesSurfaceHit === 'function') {
+      const tileHit = this.getGeoTilesSurfaceHit(planePos, this.planeGroup.quaternion);
+      if (tileHit) {
+        if (currentKmh > 55 || tileHit.isBelowSurface) {
+          this.triggerExplosion(`${tileHit.collider.name} 정면 충돌 폭발`, { crashGroundY: tileHit.terrainY });
+          return;
+        } else {
+          this.applyNoseDent();
+          this.speed = -0.15;
+          const backward = new THREE.Vector3(0, 0, 1).applyQuaternion(this.planeGroup.quaternion);
+          this.planeGroup.position.addScaledVector(backward, 4.0);
+          return;
+        }
+      }
+    }
+
     // 1) 산악·언덕 지형 충돌 검사 (최고봉 ~2,050m 이하 구간, 기체 중심+기수+미부+양날개+동체하부 다점 검사)
     if (planePos.y <= 2500 && typeof this.getTerrainColliderHit === 'function') {
       if (!this._terrainProbeVec) this._terrainProbeVec = new THREE.Vector3();
@@ -2130,8 +2158,11 @@
         p.velocity.y -= 9.8 * dt * 2.2; // 중력
 
         // 지면 바운스 및 마찰 정착 (과도한 분산 방지)
-        if (p.position.y <= 1.0) {
-          p.position.y = 1.0;
+        const debrisFloorY = Number.isFinite(this._lastCrashGroundY)
+          ? Math.max(-2.0, this._lastCrashGroundY + 0.5)
+          : 1.0;
+        if (p.position.y <= debrisFloorY) {
+          p.position.y = debrisFloorY;
           p.velocity.y = Math.abs(p.velocity.y) > 0.35 ? -p.velocity.y * 0.25 : 0;
           p.velocity.x *= 0.62;
           p.velocity.z *= 0.62;

@@ -1282,6 +1282,366 @@
     return null;
   },
 
+  // CPU mirror of the GPU vertex-shader flatten zones in core.js so 3D Tiles collision
+  // never triggers false hits on un-flattened CPU tile geometry beneath runways.
+  getGeoTilesFlattenFactor(simX, simZ) {
+    let factor = 0;
+    const smoothstep = (e0, e1, x) => {
+      const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    };
+    const useKoreaFlatten = typeof this.isDefaultGeoAnchor === 'function' ? this.isDefaultGeoAnchor() : true;
+    if (useKoreaFlatten) {
+      const icnDx = Math.max(Math.max(-2400 - simX, simX - 2200), 0);
+      const icnDz = Math.max(Math.max(-49500 - simZ, simZ - (-40500)), 0);
+      const icnFactor = 1 - smoothstep(0, 1400, Math.hypot(icnDx, icnDz));
+      if (icnFactor > factor) factor = icnFactor;
+
+      const pusDx = Math.max(Math.max(-900 - simX, simX - 900), 0);
+      const pusDz = Math.max(Math.max(-2600 - simZ, simZ - 2600), 0);
+      const pusFactor = 1 - smoothstep(0, 500, Math.hypot(pusDx, pusDz));
+      if (pusFactor > factor) factor = pusFactor;
+    }
+    const rz = this.activeRunwayZone;
+    if (rz && Number.isFinite(rz.halfW) && Number.isFinite(rz.halfL)) {
+      const cDx = Math.max(Math.abs(simX - (rz.cx || 0)) - rz.halfW, 0);
+      const cDz = Math.max(Math.abs(simZ - (rz.cz || 0)) - rz.halfL, 0);
+      const cFactor = 1 - smoothstep(0, 450, Math.hypot(cDx, cDz));
+      if (cFactor > factor) factor = cFactor;
+    }
+    return factor;
+  },
+
+  _collectNearbyGeoTileMeshes(renderX, renderY, renderZ, horizRadius, vertRadius) {
+    const candidates = this._geoTileCandidates || (this._geoTileCandidates = []);
+    candidates.length = 0;
+    const root = this._geoTilesGroup;
+    if (!root || root.visible === false || typeof THREE === 'undefined') return candidates;
+
+    const hasSphere = typeof THREE.Sphere === 'function';
+    const tmpSphere = hasSphere ? (this._geoTileTmpSphere || (this._geoTileTmpSphere = new THREE.Sphere())) : null;
+    const stack = this._geoTileTraverseStack || (this._geoTileTraverseStack = []);
+    stack.length = 0;
+    stack.push(root);
+
+    while (stack.length > 0) {
+      const obj = stack.pop();
+      if (!obj || obj.visible === false) continue;
+      if (obj.isMesh && obj.geometry) {
+        const geo = obj.geometry;
+        if (tmpSphere) {
+          if (!geo.boundingSphere && typeof geo.computeBoundingSphere === 'function') {
+            geo.computeBoundingSphere();
+          }
+          if (geo.boundingSphere && obj.matrixWorld) {
+            tmpSphere.copy(geo.boundingSphere).applyMatrix4(obj.matrixWorld);
+            const dx = tmpSphere.center.x - renderX;
+            const dz = tmpSphere.center.z - renderZ;
+            const maxH = tmpSphere.radius + horizRadius;
+            if (dx * dx + dz * dz <= maxH * maxH) {
+              const dy = Math.abs(tmpSphere.center.y - renderY);
+              if (dy <= tmpSphere.radius + vertRadius) {
+                candidates.push(obj);
+              }
+            }
+          } else {
+            candidates.push(obj);
+          }
+        } else {
+          candidates.push(obj);
+        }
+      }
+      const children = obj.children;
+      if (children && children.length > 0) {
+        for (let i = 0; i < children.length; i++) {
+          stack.push(children[i]);
+        }
+      }
+    }
+    return candidates;
+  },
+
+  _extractGeoHitWorldNormal(hit, out) {
+    out.set(0, 1, 0);
+    if (!hit || !hit.face || !hit.face.normal) return out;
+    out.copy(hit.face.normal);
+    if (hit.object && hit.object.matrixWorld && typeof THREE.Matrix3 === 'function') {
+      const normalMat = this._geoTileNormalMat || (this._geoTileNormalMat = new THREE.Matrix3());
+      normalMat.getNormalMatrix(hit.object.matrixWorld);
+      out.applyMatrix3(normalMat).normalize();
+    }
+    return out;
+  },
+
+  // Samples the exact visual 3D Tiles surface (buildings, rooftops, bridges, ground) at (simX, simZ).
+  // Coordinates are converted between simulation space and render space via scene.position.
+  sampleGeoTilesSurface(simX, simY, simZ) {
+    const cache = this._geoTilesSurfaceCache || (this._geoTilesSurfaceCache = {
+      valid: false,
+      x: 0,
+      z: 0,
+      surfaceY: 0,
+      normalX: 0,
+      normalY: 1,
+      normalZ: 0,
+      isBelowSurface: false,
+      highestBelowY: null,
+      lowestAboveY: null,
+    });
+    if (
+      !this.geoLayer ||
+      !this._geoTilesGroup ||
+      typeof THREE === 'undefined' ||
+      typeof THREE.Raycaster !== 'function' ||
+      typeof THREE.Vector3 !== 'function' ||
+      this.getGeoTilesFlattenFactor(simX, simZ) > 0.05
+    ) {
+      cache.valid = false;
+      return null;
+    }
+
+    const scenePos = (this.scene && this.scene.position) ? this.scene.position : null;
+    const offX = scenePos ? scenePos.x : 0;
+    const offY = scenePos ? scenePos.y : 0;
+    const offZ = scenePos ? scenePos.z : 0;
+    const rx = simX + offX;
+    const ry = simY + offY;
+    const rz = simZ + offZ;
+
+    const candidates = this._collectNearbyGeoTileMeshes(rx, ry, rz, 6, 360);
+    if (candidates.length === 0) {
+      cache.valid = false;
+      return null;
+    }
+
+    const raycaster = this._geoTileRaycaster || (this._geoTileRaycaster = new THREE.Raycaster());
+    const hits = this._geoTileRayHits || (this._geoTileRayHits = []);
+    const tmpNormal = this._geoTileHitNormal || (this._geoTileHitNormal = new THREE.Vector3());
+    hits.length = 0;
+
+    const startOffsetUp = 220;
+    const maxRayDist = 560;
+    raycaster.ray.origin.set(rx, ry + startOffsetUp, rz);
+    raycaster.ray.direction.set(0, -1, 0);
+    raycaster.near = 0;
+    raycaster.far = maxRayDist;
+
+    for (let i = 0; i < candidates.length; i++) {
+      candidates[i].raycast(raycaster, hits);
+    }
+    if (hits.length === 0) {
+      cache.valid = false;
+      return null;
+    }
+
+    let highestBelowHit = null;
+    let highestBelowY = -Infinity;
+    let lowestAboveHit = null;
+    let lowestAboveY = Infinity;
+    const splitY = simY + 2.0;
+
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i];
+      if (!h || !h.point || !Number.isFinite(h.point.y)) continue;
+      const hitSimY = h.point.y - offY;
+      if (hitSimY <= splitY) {
+        if (hitSimY > highestBelowY) {
+          highestBelowY = hitSimY;
+          highestBelowHit = h;
+        }
+      } else if (hitSimY < lowestAboveY) {
+        lowestAboveY = hitSimY;
+        lowestAboveHit = h;
+      }
+    }
+
+    const activeHit = highestBelowHit || lowestAboveHit;
+    if (!activeHit) {
+      cache.valid = false;
+      return null;
+    }
+    const isBelowSurface = Boolean(!highestBelowHit && lowestAboveHit);
+    const surfaceY = highestBelowHit ? highestBelowY : lowestAboveY;
+    this._extractGeoHitWorldNormal(activeHit, tmpNormal);
+
+    cache.valid = true;
+    cache.x = simX;
+    cache.z = simZ;
+    cache.surfaceY = surfaceY;
+    cache.normalX = tmpNormal.x;
+    cache.normalY = tmpNormal.y;
+    cache.normalZ = tmpNormal.z;
+    cache.isBelowSurface = isBelowSurface;
+    cache.highestBelowY = highestBelowHit ? highestBelowY : null;
+    cache.lowestAboveY = lowestAboveHit ? lowestAboveY : null;
+    return cache;
+  },
+
+  // Detects direct aircraft contact with streamed 3D Tiles buildings, towers, bridges, and visual ground.
+  getGeoTilesSurfaceHit(planePos, planeQuat) {
+    if (
+      !this.geoLayer ||
+      !this._geoTilesGroup ||
+      !planePos ||
+      typeof THREE === 'undefined' ||
+      typeof THREE.Raycaster !== 'function' ||
+      typeof THREE.Vector3 !== 'function'
+    ) {
+      return null;
+    }
+
+    const prevPos = this._prevGeoCollisionPos || (this._prevGeoCollisionPos = new THREE.Vector3(planePos.x, planePos.y, planePos.z));
+    if (this.getGeoTilesFlattenFactor(planePos.x, planePos.z) > 0.05) {
+      prevPos.copy(planePos);
+      return null;
+    }
+
+    const moveDistSq = (planePos.x - prevPos.x) ** 2 + (planePos.y - prevPos.y) ** 2 + (planePos.z - prevPos.z) ** 2;
+    const isTeleport = moveDistSq > 250 * 250;
+    const startX = isTeleport ? planePos.x : prevPos.x;
+    const startY = isTeleport ? planePos.y : prevPos.y;
+    const startZ = isTeleport ? planePos.z : prevPos.z;
+    const moveDist = isTeleport ? 0 : Math.sqrt(moveDistSq);
+
+    const geom = this._flight3dConfig && this._flight3dConfig.geometry;
+    const halfSpan = Math.min(28, Math.max(5, ((geom && geom.wingspanM) || 34) * 0.45));
+    const noseReach = Math.min(24, Math.max(5, ((geom && geom.lengthM) || 36) * 0.45));
+    const bellyOffset = (this.currentPlaneType === 'ancestor')
+      ? 1.0
+      : (this.gearExtended ? 4.35 : 2.55);
+
+    const scenePos = (this.scene && this.scene.position) ? this.scene.position : null;
+    const offX = scenePos ? scenePos.x : 0;
+    const offY = scenePos ? scenePos.y : 0;
+    const offZ = scenePos ? scenePos.z : 0;
+    const rx = planePos.x + offX;
+    const ry = planePos.y + offY;
+    const rz = planePos.z + offZ;
+
+    const classifyHit = (hitSimX, hitSimY, hitSimZ, normalY, isBelowSurface) => {
+      let bareTerrainY = NaN;
+      if (this.terrainProvider && typeof this.terrainProvider.isReady === 'function' && this.terrainProvider.isReady(hitSimX, hitSimZ)) {
+        const simH = this.terrainProvider.getHeight(hitSimX, hitSimZ);
+        if (Number.isFinite(simH)) bareTerrainY = 2.12 + simH;
+      }
+      const isBuilding = normalY < 0.65 || (Number.isFinite(bareTerrainY) && hitSimY > bareTerrainY + 8.0);
+      return {
+        collider: { name: isBuilding ? '3D 건물/구조물' : '지형/지면' },
+        terrainY: hitSimY,
+        isBuilding,
+        isBelowSurface: Boolean(isBelowSurface),
+      };
+    };
+
+    const currentKmh = (this.speed || 0) * 280;
+    const isGentleGroundRoll = Boolean(this.isOnGround) && Boolean(this.gearExtended) && !this.isBellySliding && currentKmh <= 65;
+
+    const candidates = this._collectNearbyGeoTileMeshes(
+      rx,
+      ry,
+      rz,
+      Math.max(halfSpan, noseReach) + moveDist + 12,
+      Math.max(35, moveDist + 25)
+    );
+
+    if (candidates.length > 0) {
+      const raycaster = this._geoTileRaycaster || (this._geoTileRaycaster = new THREE.Raycaster());
+      const hits = this._geoTileRayHits || (this._geoTileRayHits = []);
+      const tmpDir = this._geoTileTmpDir || (this._geoTileTmpDir = new THREE.Vector3());
+      const tmpTarget = this._geoTileTmpTarget || (this._geoTileTmpTarget = new THREE.Vector3());
+      const tmpNormal = this._geoTileHitNormal || (this._geoTileHitNormal = new THREE.Vector3());
+
+      const castSegment = (ox, oy, oz, dx, dy, dz, maxDist, allowGentleGround) => {
+        if (!(maxDist > 0.05)) return null;
+        raycaster.ray.origin.set(ox, oy, oz);
+        raycaster.ray.direction.set(dx, dy, dz);
+        raycaster.near = 0;
+        raycaster.far = maxDist;
+        hits.length = 0;
+        for (let i = 0; i < candidates.length; i++) {
+          candidates[i].raycast(raycaster, hits);
+        }
+        if (hits.length === 0) return null;
+        let closest = null;
+        for (let i = 0; i < hits.length; i++) {
+          const h = hits[i];
+          if (!h || !h.point || !Number.isFinite(h.distance)) continue;
+          if (!closest || h.distance < closest.distance) closest = h;
+        }
+        if (!closest) return null;
+        this._extractGeoHitWorldNormal(closest, tmpNormal);
+        const hitSimX = closest.point.x - offX;
+        const hitSimY = closest.point.y - offY;
+        const hitSimZ = closest.point.z - offZ;
+        if (allowGentleGround) {
+          const isGentleGearTouchdown = Boolean(this.gearExtended)
+            && !this.isBellySliding
+            && tmpNormal.y > 0.85
+            && -(this.verticalSpeed || 0) <= 4.5
+            && (this.pitch || 0) > -0.18
+            && Math.abs(this.roll || 0) < 0.55;
+          if (isGentleGearTouchdown) return null;
+        } else if (isGentleGroundRoll && tmpNormal.y > 0.88 && hitSimY <= planePos.y - 2.0) {
+          return null;
+        }
+        return classifyHit(hitSimX, hitSimY, hitSimZ, tmpNormal.y, false);
+      };
+
+      // 1) Swept center-to-nose ray (prevents high-speed tunneling through buildings or ground)
+      tmpDir.set(0, 0, -1);
+      if (planeQuat) tmpDir.applyQuaternion(planeQuat);
+      tmpTarget.set(rx + tmpDir.x * noseReach, ry + tmpDir.y * noseReach, rz + tmpDir.z * noseReach);
+      const sweepOx = startX + offX;
+      const sweepOy = startY + offY;
+      const sweepOz = startZ + offZ;
+      const sdx = tmpTarget.x - sweepOx;
+      const sdy = tmpTarget.y - sweepOy;
+      const sdz = tmpTarget.z - sweepOz;
+      const sweepLen = Math.hypot(sdx, sdy, sdz);
+      if (sweepLen > 0.05) {
+        const noseHit = castSegment(sweepOx, sweepOy, sweepOz, sdx / sweepLen, sdy / sweepLen, sdz / sweepLen, sweepLen, false);
+        if (noseHit) {
+          prevPos.copy(planePos);
+          return noseHit;
+        }
+      }
+
+      // 2) Left & right wingtip structural rays
+      tmpDir.set(-1, 0, 0);
+      if (planeQuat) tmpDir.applyQuaternion(planeQuat);
+      const leftHit = castSegment(rx, ry, rz, tmpDir.x, tmpDir.y, tmpDir.z, halfSpan, false);
+      if (leftHit) {
+        prevPos.copy(planePos);
+        return leftHit;
+      }
+      const rightHit = castSegment(rx, ry, rz, -tmpDir.x, -tmpDir.y, -tmpDir.z, halfSpan, false);
+      if (rightHit) {
+        prevPos.copy(planePos);
+        return rightHit;
+      }
+
+      // 3) Downward belly / ground impact ray
+      const bellyHit = castSegment(rx, ry + 0.5, rz, 0, -1, 0, bellyOffset + 0.5, true);
+      if (bellyHit) {
+        prevPos.copy(planePos);
+        return bellyHit;
+      }
+    }
+
+    // 4) Vertical shell penetration guard: never allow descending underneath 3D Tiles ground or flying inside buildings
+    const surface = this.sampleGeoTilesSurface(planePos.x, planePos.y, planePos.z);
+    if (surface && surface.valid && surface.isBelowSurface) {
+      const penetrationThreshold = this.gearExtended ? 1.8 : 0.4;
+      if (surface.surfaceY > planePos.y - penetrationThreshold) {
+        prevPos.copy(planePos);
+        return classifyHit(planePos.x, surface.surfaceY, planePos.z, surface.normalY, true);
+      }
+    }
+
+    prevPos.copy(planePos);
+    return null;
+  },
+
   createProceduralTerrainGeometry({
     radius,
     height,
