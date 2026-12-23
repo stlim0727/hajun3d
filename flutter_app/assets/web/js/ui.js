@@ -1236,11 +1236,15 @@
 
     const spawnMode = place.spawnMode || 'cruise';
     const aglM = spawnMode === 'scenic' ? 350 : 1100;
-    const hasKnownElev = Number.isFinite(place.elevationM) && !place.elevationUnknown;
-    const groundElevM = hasKnownElev ? Number(place.elevationM) : 0;
     const airportMeta = (!isGimhaePlace && !isGimpoPlace && typeof this.resolveAirportRunwayMeta === 'function')
       ? this.resolveAirportRunwayMeta(place)
       : null;
+    const placeHasKnownElev = Number.isFinite(place.elevationM) && !place.elevationUnknown;
+    const metaHasKnownElev = Boolean(airportMeta && Number.isFinite(airportMeta.elevationM) && airportMeta.elevationM > 0);
+    const hasKnownElev = placeHasKnownElev || metaHasKnownElev;
+    const groundElevM = placeHasKnownElev
+      ? Number(place.elevationM)
+      : (metaHasKnownElev ? Number(airportMeta.elevationM) : 0);
     const headingDeg = isGimhaePlace && baseAnchor && Number.isFinite(baseAnchor.headingDeg)
       ? baseAnchor.headingDeg
       : (Number.isFinite(place.headingDeg)
@@ -1319,7 +1323,7 @@
       this.flightPhase = 'TAKEOFF_RUN';
       if (this.phaseDisplay) this.phaseDisplay.textContent = `${place.name} 활주로 이륙 활주 (Takeoff)`;
     } else {
-      const spawnAlt = hasKnownElev ? groundElevM + aglM : Math.max(2500, aglM);
+      const spawnAlt = hasKnownElev ? groundElevM + aglM : Math.max(4500, aglM);
       this.setupAirborneCruiseState(local.x, spawnAlt, local.z);
       this.flightPhase = 'CLIMB_CRUISE';
       const modeLabel = spawnMode === 'scenic' ? '저고도 경관 비행' : '상공 비행';
@@ -1387,8 +1391,40 @@
         url.searchParams.set('geoLon', anchorNext.lon.toFixed(5));
         if (Number.isFinite(anchorNext.headingDeg)) url.searchParams.set('geoHeading', anchorNext.headingDeg.toFixed(1));
         else url.searchParams.delete('geoHeading');
+        const resolvedAnchorHeight = (this.geoAnchor && Number.isFinite(this.geoAnchor.height))
+          ? this.geoAnchor.height
+          : NaN;
+        if (Number.isFinite(resolvedAnchorHeight)) {
+          url.searchParams.set('geoHeight', resolvedAnchorHeight.toFixed(1));
+        } else {
+          url.searchParams.delete('geoHeight');
+        }
         window.history.replaceState(null, '', url.toString());
       } catch (_) { /* file:// or sandboxed iframe */ }
+    }
+
+    // If elevation was unknown at launch (e.g. quick click on a mountain pin), sample real
+    // Terrarium MSL asynchronously and re-anchor the globe so terrain never sits above the plane.
+    if (!hasKnownElev && !isGimhaePlace && !isGimpoPlace && tilesOn && typeof this.sampleSpawnElevationM === 'function') {
+      const targetLat = anchorNext.lat;
+      const targetLon = anchorNext.lon;
+      this.sampleSpawnElevationM(targetLat, targetLon, 0).then((res) => {
+        if (!res || !res.sampled || !Number.isFinite(res.elevationM) || res.elevationM < 15) return;
+        if (!this.geoAnchor || Math.abs(this.geoAnchor.lat - targetLat) > 1e-4 || Math.abs(this.geoAnchor.lon - targetLon) > 1e-4) return;
+        if (typeof this.retargetGeo === 'function') {
+          const updatedAnchor = { ...anchorNext, height: res.elevationM };
+          this.retargetGeo(updatedAnchor, { ...retargetOptions, heightIsMsl: true });
+          if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function' && window.location) {
+            try {
+              const url = new URL(window.location.href);
+              if (this.geoAnchor && Number.isFinite(this.geoAnchor.height)) {
+                url.searchParams.set('geoHeight', this.geoAnchor.height.toFixed(1));
+                window.history.replaceState(null, '', url.toString());
+              }
+            } catch (_) { /* ignore */ }
+          }
+        }
+      }).catch(() => {});
     }
 
     if (typeof window !== 'undefined' && window.LocationPicker) {

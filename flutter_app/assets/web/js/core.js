@@ -387,8 +387,17 @@ class AirplaneGame {
     const hasUrlGeo = geoParams.has('geoLat') || geoParams.has('geoLon');
     const initLat = Number(geoParams.get('geoLat') ?? baseAnchor.lat);
     const initLon = Number(geoParams.get('geoLon') ?? baseAnchor.lon);
+    let urlFallbackElevM = 0;
+    if (hasUrlGeo && !geoParams.has('geoHeight') && window.GlobalAirports && typeof window.GlobalAirports.nearestAirport === 'function') {
+      try {
+        const near = window.GlobalAirports.nearestAirport(initLat, initLon);
+        if (near && near.airport && near.distanceKm <= 6 && Number.isFinite(near.airport.elevationM)) {
+          urlFallbackElevM = Number(near.airport.elevationM);
+        }
+      } catch (_) { /* optional global directory */ }
+    }
     const defaultInitHeight = hasUrlGeo && window.Geodesy && typeof window.Geodesy.mslToEllipsoid === 'function'
-      ? window.Geodesy.mslToEllipsoid(initLat, initLon, 0)
+      ? window.Geodesy.mslToEllipsoid(initLat, initLon, urlFallbackElevM)
       : (baseAnchor.height ?? 0);
     this.geoAnchor = {
       lat: initLat,
