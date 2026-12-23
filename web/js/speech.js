@@ -122,7 +122,7 @@
         this.stopMicrophone();
       }
     } else {
-      this.setMicMode(this.micMode || 'pa');
+      this.setMicMode(this.micMode || 'atc');
       this.startMicrophone();
     }
   },
@@ -163,6 +163,10 @@
     if (paChips) paChips.classList.toggle('hidden', isAtc);
     if (atcChips) atcChips.classList.toggle('hidden', !isAtc);
     if (atcBox) atcBox.classList.toggle('hidden', !isAtc);
+    if (isAtc) {
+      const paxBox = document.getElementById('passenger-reaction-box');
+      if (paxBox) paxBox.classList.add('hidden');
+    }
     if (atcBtn) {
       atcBtn.classList.toggle('active', isAtc && this.isMicActive);
       atcBtn.classList.toggle('mic-active', isAtc && this.isMicActive);
@@ -179,7 +183,7 @@
     }
     if (paText) {
       if (isAtc && info) {
-        paText.textContent = `"${info.short || info.icao} 타워(${info.towerMHz}MHz) 수신 대기 중 — 마이크로 호출하거나 아래 교신 칩을 누르세요!"`;
+        paText.textContent = `"📡 ${info.short || info.icao} 타워(${info.towerMHz}MHz) 송신 대기 중 — 하준 001편으로 말씀하세요!"`;
       } else {
         paText.textContent = '"기장님, 지금 마이크로 편하게 말씀하세요! 승객 285명이 실시간 AI로 반응합니다."';
       }
@@ -221,7 +225,7 @@
     const info = isAtc && typeof this.getCurrentATCAirportInfo === 'function' ? this.getCurrentATCAirportInfo() : null;
     if (paText) {
       paText.textContent = isAtc && info
-        ? `"${info.short || info.icao} 타워(${info.towerMHz}MHz) 수신 대기 중 — 마이크로 호출하거나 아래 교신 칩을 누르세요!"`
+        ? `"📡 ${info.short || info.icao} 타워(${info.towerMHz}MHz) 송신 대기 중 — 하준 001편으로 말씀하세요!"`
         : '"기장님, 지금 말씀하세요! 마이크로 말씀하시거나 아래 방송 칩을 누르면 승객들이 AI로 즉각 반응합니다."';
     }
 
@@ -519,7 +523,16 @@
 
         if (isSpeaking) {
           const now = Date.now();
-          if (now - this.lastVoiceDetectedTime > 1500) {
+          if (this.micMode === 'atc') {
+            if (this._atcSpeakingUntil && now < this._atcSpeakingUntil) {
+              this.flashSpeakingIndicator(false);
+            } else if (now - this.lastVoiceDetectedTime > 1200) {
+              this.lastVoiceDetectedTime = now;
+              if (paText && (!paText.textContent || paText.textContent.includes('송신 대기') || paText.textContent.includes('수신 대기') || paText.textContent.includes('TX'))) {
+                paText.textContent = '"📡 [TX 송신 중] 관제탑으로 무전 전송 중..."';
+              }
+            }
+          } else if (now - this.lastVoiceDetectedTime > 1500) {
             this.lastVoiceDetectedTime = now;
             this.micVoiceTriggerCount = (this.micVoiceTriggerCount || 0) + 1;
             if (paText && (!paText.textContent || paText.textContent.includes('편하게 말씀하세요') || paText.textContent.includes('감지 중'))) {

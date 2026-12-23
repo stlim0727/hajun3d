@@ -187,7 +187,7 @@
     <!-- Top Right Controls (Plane Switcher, Gear, Camera, Sound, Emergency, Deplane, Day/Night, Mic, HOTAS) -->
     <div class="hud-top-right">
       <button id="hotas-btn" class="icon-btn glass hotas-btn pc-only-hud" title="HOTAS 1 / Thrustmaster 에어버스 조이스틱 (클릭하여 상태 및 가이드 확인)" onclick="window.toggleHOTASModal()">🎮 <span id="hotas-status-text">HOTAS 1</span></button>
-      <button id="mic-toggle-btn" class="icon-btn glass mic-btn pc-only-hud" title="기장 안내 방송 마이크 (단축키 M)" onclick="window.toggleMicrophone()">🎙️ <span id="mic-status-text">마이크 ON</span></button>
+      <button id="mic-toggle-btn" class="icon-btn glass mic-btn pc-only-hud" title="관제탑 무전 마이크 (단축키 M/K)" onclick="window.toggleMicrophone()">🎙️ <span id="mic-status-text">마이크 ON</span></button>
       <button id="atc-mic-btn" class="icon-btn glass mic-btn pc-only-hud" title="관제탑(ATC) 무전 교신 (단축키 K)" onclick="window.toggleATCRadio()">📡 <span id="atc-status-text">관제 교신</span></button>
       <button id="engine-shutdown-btn" class="icon-btn glass engine-shutdown-btn pc-only-hud" title="엔진 정지 / 시동 (단축키 E)" onclick="window.toggleEngineShutdown()">🔴 <span id="engine-status-text">엔진 ON</span></button>
       <button id="deplane-quick-btn" class="icon-btn glass deplane-quick-btn hidden" title="승객 하선 시작 (단축키 Enter)" onclick="window.startDeplaning()">🚪 <span id="deplane-quick-text">하선 시작</span></button>
@@ -820,18 +820,18 @@
     <div id="pa-broadcast-banner" class="pa-broadcast-banner glass hidden">
       <div class="pa-header">
         <span class="pa-live-dot pulse-red"></span>
-        <span id="pa-banner-title" class="pa-title">🎙️ 조종석 기장 안내 방송 (CAPTAIN PA LIVE)</span>
-        <div id="pa-vu-meter" class="pa-vu-meter" title="실시간 음성 감지 레벨">
+        <span id="pa-banner-title" class="pa-title">📡 김해 관제탑 무전 (118.1 MHz)</span>
+        <div id="pa-vu-meter" class="pa-vu-meter" title="실시간 무전 송신 레벨">
           <div class="vu-bar"></div><div class="vu-bar"></div><div class="vu-bar"></div><div class="vu-bar"></div><div class="vu-bar"></div>
         </div>
-        <button id="pa-close-btn" class="pa-close-btn" title="방송창 닫기 (단축키 M/K)" onclick="window.toggleMicrophone()">✕</button>
+        <button id="pa-close-btn" class="pa-close-btn" title="무전창 닫기 (단축키 M/K)" onclick="window.toggleMicrophone()">✕</button>
       </div>
       <div class="pa-mode-tabs" role="tablist" aria-label="마이크 통신 모드">
-        <button id="mic-mode-pa-btn" class="pa-mode-tab active" type="button" onclick="window.setMicMode('pa')">🎙️ 객실 PA (M)</button>
-        <button id="mic-mode-atc-btn" class="pa-mode-tab" type="button" onclick="window.setMicMode('atc')">📡 관제탑 ATC (K)</button>
+        <button id="mic-mode-atc-btn" class="pa-mode-tab active" type="button" onclick="window.setMicMode('atc')">📡 관제탑 ATC (M/K)</button>
+        <button id="mic-mode-pa-btn" class="pa-mode-tab" type="button" onclick="window.setMicMode('pa')">🎙️ 객실 PA</button>
       </div>
-      <div id="pa-speech-text" class="pa-speech-text">"기장님, 지금 마이크로 편하게 말씀하세요! 승객 285명이 실시간 AI로 반응합니다."</div>
-      <div id="atc-response-box" class="atc-response-box hidden">
+      <div id="pa-speech-text" class="pa-speech-text">"📡 김해 타워(118.1MHz) 송신 대기 중 — 하준 001편으로 말씀하세요!"</div>
+      <div id="atc-response-box" class="atc-response-box">
         <div class="atc-response-header">
           <span id="atc-response-freq" class="atc-freq-badge">📡 김해 타워 (118.1 MHz)</span>
           <button class="atc-replay-btn" type="button" onclick="window.replayLastATC()" title="관제탑 교신 다시 듣기">🔊 다시 듣기</button>
@@ -840,7 +840,7 @@
       </div>
       
       <!-- Quick Captain Broadcast Preset Chips -->
-      <div id="pa-quick-chips" class="pa-quick-chips">
+      <div id="pa-quick-chips" class="pa-quick-chips hidden">
         <button class="pa-chip-btn" type="button" onclick="window.speakCaptainPreset('안녕하세요, 오늘 비행을 맡은 기장 하준입니다.')">👋 기장 하준 인사</button>
         <button class="pa-chip-btn" type="button" onclick="window.speakCaptainPreset('우리 비행기는 곧 이륙하겠습니다.')">🛫 곧 이륙하겠습니다</button>
         <button class="pa-chip-btn" type="button" onclick="window.speakCaptainPreset('현재 순항 고도 3,000m로 날씨가 아주 쾌청합니다.')">☁️ 순항 & 날씨</button>
@@ -852,7 +852,7 @@
       </div>
 
       <!-- Quick ATC Radio Preset Chips -->
-      <div id="atc-quick-chips" class="pa-quick-chips hidden">
+      <div id="atc-quick-chips" class="pa-quick-chips">
         <button class="pa-chip-btn" type="button" onclick="window.sendATCPreset('타워, 하준 001편 통신 점검 요청합니다.')">📻 통신 점검</button>
         <button class="pa-chip-btn" type="button" onclick="window.sendATCPreset('타워, 하준 001편 활주로 택싱 허가 요청합니다.')">🛞 택싱 요청</button>
         <button class="pa-chip-btn" type="button" onclick="window.sendATCPreset('타워, 하준 001편 이륙 허가 요청합니다.')">🛫 이륙 허가 요청</button>
@@ -1238,7 +1238,7 @@
   <script src="js/physics.js?v=20261223b"></script>
   <script src="js/input.js?v=20261223f"></script>
   <script src="js/emergency.js?v=20261221z"></script>
-  <script src="js/speech.js?v=20261223f"></script>
+  <script src="js/speech.js?v=20261223g"></script>
   <script src="js/airports_global.js?v=20261222g"></script>
   <script src="js/location_picker.js?v=20261222g"></script>
   <script src="js/ui.js?v=20261223e"></script>
