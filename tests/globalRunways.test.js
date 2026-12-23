@@ -139,10 +139,15 @@ test('retargetGeo builds and clears globalRunwayGroup based on runwayZone', () =
   assert.ok(game.globalRunwayGroup.getObjectByName('RunwayPavement'));
   assert.equal(game.globalRunwayGroup.visible, true);
 
-  // Once 3D Tiles load, hide the thick procedural runway deck overlay
+  // Once 3D Tiles load, hide the thick procedural runway deck overlay and flat fallback planes
+  const fallbackGround = { name: 'GeoFallbackGround', visible: true };
+  const fallbackWater = { name: 'GeoFallbackWater', visible: true };
+  game._geoFallbackPlanes = [fallbackGround, fallbackWater];
   game.geoLayer = { stats: () => ({ tiles: 12 }), update() {}, dispose() {} };
   game.syncGeoTerrainFallbackVisibility(true);
   assert.equal(game.globalRunwayGroup.visible, false);
+  assert.equal(fallbackGround.visible, false);
+  assert.equal(fallbackWater.visible, false);
 
   // Returning to default Gimhae anchor without runwayZone clears the procedural runway
   game.retargetGeo(game.defaultGeoAnchor, { ionToken: 'tok', simAnchor: { x: 160, y: 0, z: 1600 } });

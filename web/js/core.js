@@ -654,6 +654,15 @@ class AirplaneGame {
     });
     // Hide the thick procedural runway deck overlay once real photorealistic 3D Tiles have loaded.
     if (this.globalRunwayGroup) this.globalRunwayGroup.visible = (tileCount === 0);
+    // Hide flat fallback ground/water planes once 3D Tiles load so they never slice through
+    // valleys or slopes that sit below the anchor elevation (e.g. high-altitude mountain terrain).
+    if (Array.isArray(this._geoFallbackPlanes)) {
+      const showFallbackPlanes = (tileCount === 0);
+      for (let i = 0; i < this._geoFallbackPlanes.length; i++) {
+        const plane = this._geoFallbackPlanes[i];
+        if (plane) plane.visible = showFallbackPlanes;
+      }
+    }
   }
 
   syncGeoFallbackLighting() {
