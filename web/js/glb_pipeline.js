@@ -1821,56 +1821,89 @@
     const addGearLeg = (gx, gz, isNose) => {
       const leg = new THREE.Group();
       leg.name = isNose ? 'atr72NoseGear' : (gx < bodyCenterX ? 'atr72LeftMainGear' : 'atr72RightMainGear');
-      leg.position.set(gx, fuselageBottomLocalY + 0.35, gz);
+      const bayY = fuselageBottomLocalY + 0.36;
+      leg.position.set(gx, bayY, gz);
 
-      // 수납 베이 도어 (좌/우 개폐)
-      const doorMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide });
-      const doorW = isNose ? 0.55 : 0.72;
-      const doorL = isNose ? 1.55 : 1.75;
-      const doorLMesh = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.06, doorL), doorMat);
-      doorLMesh.position.set(-doorW / 2, -0.02, 0);
+      // 수납 베이 도어 (동체 배면에 슬림하게 밀착, 기어 수납 시 함께 닫혀 숨겨짐)
+      const doorMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.42, metalness: 0.25, side: THREE.DoubleSide });
+      const doorW = isNose ? 0.32 : 0.42;
+      const doorL = isNose ? 1.15 : 1.25;
       const doorLPivot = new THREE.Group();
-      doorLPivot.position.set(-doorW * 0.05, 0.02, 0);
+      doorLPivot.position.set(-doorW * 0.06, 0.08, 0);
+      const doorLMesh = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.035, doorL), doorMat);
+      doorLMesh.position.set(-doorW / 2, 0, 0);
       doorLPivot.add(doorLMesh);
       leg.add(doorLPivot);
 
-      const doorRMesh = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.06, doorL), doorMat);
-      doorRMesh.position.set(doorW / 2, -0.02, 0);
       const doorRPivot = new THREE.Group();
-      doorRPivot.position.set(doorW * 0.05, 0.02, 0);
+      doorRPivot.position.set(doorW * 0.06, 0.08, 0);
+      const doorRMesh = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.035, doorL), doorMat);
+      doorRMesh.position.set(doorW / 2, 0, 0);
       doorRPivot.add(doorRMesh);
       leg.add(doorRPivot);
 
       // 접이식 스트럿 피벗 (G 키로 -90° 스윙 수납/전개)
       const strutPivot = new THREE.Group();
       strutPivot.name = `${leg.name}StrutPivot`;
-      const strutLen = gearDrop + 0.1;
-      const strut = new THREE.Mesh(
-        new THREE.CylinderGeometry(isNose ? 0.10 : 0.13, isNose ? 0.09 : 0.12, strutLen, 12),
+      const strutLen = gearDrop + 0.08;
+
+      // 상부 메인 실린더 (화이트 도장) + 하부 올레오 크롬 피스톤
+      const upperLen = strutLen * 0.62;
+      const lowerLen = strutLen * 0.44;
+      const upperStrut = new THREE.Mesh(
+        new THREE.CylinderGeometry(isNose ? 0.085 : 0.115, isNose ? 0.08 : 0.105, upperLen, 12),
         strutMat
       );
-      strut.position.set(0, -strutLen / 2, 0);
-      strut.castShadow = true;
-      strutPivot.add(strut);
+      upperStrut.position.set(0, -upperLen / 2, 0);
+      upperStrut.castShadow = true;
+      strutPivot.add(upperStrut);
 
-      // 보조 대각선 토크 링크 (실제 ATR 72 기어 느낌)
-      const brace = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.035, 0.035, strutLen * 0.85, 8),
+      const lowerPiston = new THREE.Mesh(
+        new THREE.CylinderGeometry(isNose ? 0.055 : 0.075, isNose ? 0.055 : 0.075, lowerLen, 12),
         rimMat
       );
-      brace.position.set(0, -strutLen * 0.36, isNose ? 0.28 : -0.28);
-      brace.rotation.x = isNose ? -0.45 : 0.45;
+      lowerPiston.position.set(0, -upperLen - lowerLen * 0.42, 0);
+      strutPivot.add(lowerPiston);
+
+      // 시저스 토크 링크 (실제 여객기 유압 링크 형상)
+      const linkTop = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.06), rimMat);
+      linkTop.position.set(0, -upperLen + 0.04, isNose ? 0.13 : -0.15);
+      linkTop.rotation.x = isNose ? 0.55 : -0.55;
+      strutPivot.add(linkTop);
+      const linkBot = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.06), rimMat);
+      linkBot.position.set(0, -upperLen - 0.14, isNose ? 0.13 : -0.15);
+      linkBot.rotation.x = isNose ? -0.55 : 0.55;
+      strutPivot.add(linkBot);
+
+      // 대각선 드래그 브레이스 (측면/전방 지지대)
+      const brace = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.028, 0.028, strutLen * 0.78, 8),
+        strutMat
+      );
+      brace.position.set(0, -strutLen * 0.34, isNose ? 0.24 : -0.24);
+      brace.rotation.x = isNose ? -0.42 : 0.42;
       strutPivot.add(brace);
+
+      // 노즈 기어 전용 소형 착륙/택시등
+      if (isNose) {
+        const taxiLamp = new THREE.Mesh(
+          new THREE.CircleGeometry(0.07, 10),
+          new THREE.MeshBasicMaterial({ color: 0xfef9c3 })
+        );
+        taxiLamp.position.set(0, -upperLen * 0.55, -0.095);
+        taxiLamp.rotation.y = Math.PI;
+        strutPivot.add(taxiLamp);
+      }
 
       // 듀얼 휠 어셈블리
       const axleGroup = new THREE.Group();
-      axleGroup.position.set(0, wheelY - (fuselageBottomLocalY + 0.35), 0);
-      const wheelRadius = isNose ? 0.30 : 0.42;
-      const wheelWidth = isNose ? 0.18 : 0.26;
-      const wheelOffset = isNose ? 0.20 : 0.32;
+      axleGroup.position.set(0, wheelY - bayY, 0);
+      const wheelRadius = isNose ? 0.28 : 0.40;
+      const wheelWidth = isNose ? 0.17 : 0.24;
+      const wheelOffset = isNose ? 0.18 : 0.29;
 
       const axle = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.05, 0.05, wheelOffset * 2 + 0.08, 8),
+        new THREE.CylinderGeometry(0.045, 0.045, wheelOffset * 2 + 0.06, 8),
         rimMat
       );
       axle.rotation.z = Math.PI / 2;
@@ -1887,7 +1920,7 @@
         axleGroup.add(tire);
 
         const hubCap = new THREE.Mesh(
-          new THREE.CylinderGeometry(wheelRadius * 0.52, wheelRadius * 0.52, wheelWidth + 0.02, 12),
+          new THREE.CylinderGeometry(wheelRadius * 0.50, wheelRadius * 0.50, wheelWidth + 0.02, 12),
           rimMat
         );
         hubCap.rotation.z = Math.PI / 2;
@@ -1899,17 +1932,20 @@
       strutPivot.add(axleGroup);
       leg.add(strutPivot);
 
-      // 초기 접힘/전개 상태 동기화
+      // 초기 접힘/전개 상태 동기화 (UP이면 도어·스트럿 모두 깔끔하게 닫고 숨김)
       const isDown = this.gearExtended !== false;
       strutPivot.rotation.x = isDown ? 0 : -Math.PI / 2;
       strutPivot.visible = isDown;
+      doorLPivot.visible = isDown;
+      doorRPivot.visible = isDown;
 
       leg.userData = {
         strutPivot,
         doorL: doorLPivot,
         doorR: doorRPivot,
         isNose,
-        localBottomY: (fuselageBottomLocalY + 0.35) + (wheelY - (fuselageBottomLocalY + 0.35)) - wheelRadius
+        hideDoorsWhenUp: true,
+        localBottomY: bayY + (wheelY - bayY) - wheelRadius
       };
 
       if (isNose && this.controlSurfaces) {

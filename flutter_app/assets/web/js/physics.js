@@ -173,6 +173,8 @@
 
       this.landingGears.forEach(g => {
         if (g.userData && g.userData.strutPivot) g.userData.strutPivot.visible = true;
+        if (g.userData && g.userData.doorL) g.userData.doorL.visible = true;
+        if (g.userData && g.userData.doorR) g.userData.doorR.visible = true;
       });
 
     } else {
@@ -270,8 +272,14 @@
         this.landingGears.forEach(gear => {
           const u = gear.userData;
           if (u) {
-            if (u.doorL) u.doorL.rotation.z = 0;
-            if (u.doorR) u.doorR.rotation.z = 0;
+            if (u.doorL) {
+              u.doorL.rotation.z = 0;
+              u.doorL.visible = true;
+            }
+            if (u.doorR) {
+              u.doorR.rotation.z = 0;
+              u.doorR.visible = true;
+            }
             if (u.strutPivot) {
               u.strutPivot.rotation.x = 0;
               u.strutPivot.visible = true;
@@ -307,8 +315,14 @@
         this.landingGears.forEach(gear => {
           const u = gear.userData;
           if (u) {
-            if (u.doorL) u.doorL.rotation.z = 0;
-            if (u.doorR) u.doorR.rotation.z = 0;
+            if (u.doorL) {
+              u.doorL.rotation.z = 0;
+              if (u.hideDoorsWhenUp) u.doorL.visible = false;
+            }
+            if (u.doorR) {
+              u.doorR.rotation.z = 0;
+              if (u.hideDoorsWhenUp) u.doorR.visible = false;
+            }
             if (u.strutPivot) {
               u.strutPivot.rotation.x = retractedStrutAngle;
               u.strutPivot.visible = false;
