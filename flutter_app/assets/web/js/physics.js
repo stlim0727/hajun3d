@@ -1770,16 +1770,11 @@
     this.clearGPWS();
   },
 
-  triggerGPWS(type, text, _subtext, level = 'danger') {
+  triggerGPWS(type, _text, _subtext, _level = 'danger') {
     this.gpwsState = type;
+    // 화면에는 경고 자막 배너를 띄우지 않고, 기계 경고음과 짧은 표준 콜아웃 음성만 출력
     if (this.gpwsBanner) {
-      this.gpwsBanner.className = `gpws-banner ${level}`;
-      if (this.gpwsText) this.gpwsText.textContent = text;
-      // 긴 텍스트 경고문(자막)은 표시하지 않고 핵심 경고 단어와 경고음·콜아웃만 유지
-      if (this.gpwsSubtext) this.gpwsSubtext.textContent = '';
-      if (this.gpwsIcon) {
-        this.gpwsIcon.textContent = type === 'STALL' ? '⚠️' : (type === 'GEAR' ? '🛞' : '🚨');
-      }
+      this.gpwsBanner.className = 'gpws-banner hidden';
     }
   },
 
