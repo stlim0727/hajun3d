@@ -393,3 +393,34 @@ test('sampleSpawnElevationM uses (lat, lon, zoom) -> { fx, fy } and decodes RGBA
   assert.ok(Number.isInteger(called.tile.x) && called.tile.x >= 0);
   assert.ok(Number.isInteger(called.tile.y) && called.tile.y >= 0);
 });
+
+test('buildFlight3dEnvironment lowers seaSimY seabed floor for high-altitude anchors (no mid-air floor)', () => {
+  const sandbox = loadModules([
+    'web/js/flightsim_core_bundle.js',
+    'web/js/geodesy.js',
+    'web/js/core.js',
+    'web/js/physics.js',
+  ]);
+  const AirplaneGame = vm.runInContext('AirplaneGame', sandbox);
+  const { window } = sandbox;
+  window.TerrainProvider = {
+    createGroundSurfaceQueries: window.FlightSimCore.createGroundSurfaceQueries,
+  };
+  sandbox.TerrainProvider = window.TerrainProvider;
+  const game = Object.create(AirplaneGame.prototype);
+  game.groundY = 1.65;
+  game.geoLayer = { stats: () => ({ tiles: 100 }) };
+  game.geoAnchor = { lat: 34.1642, lon: 77.58481, headingDeg: 0, height: 3475.23 };
+  game.isDefaultGeoAnchor = () => false;
+  game.isOverAirport = () => false;
+  game.terrainProvider = {
+    kind: 'terrarium',
+    getHeight: () => -156.6,
+    isReady: () => true,
+    isWater: () => false,
+  };
+
+  const env = game.buildFlight3dEnvironment();
+  assert.ok(env.getGroundHeight(-2204, 1956) < -150, 'valley floor below -45m must not clamp to mid-air floor');
+  assert.ok(env.getGroundHeight(-2204, 1956) > -160);
+});

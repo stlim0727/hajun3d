@@ -739,23 +739,25 @@
   ensureTerrainSurfaceQueries(seaSimY) {
     const TP = globalThis.TerrainProvider;
     const hasTP = Boolean(TP?.createGroundSurfaceQueries);
+    const minSimY = seaSimY - 45.0;
     if (this._terrainSurfaceQueries && this._terrainSurfaceSeaSimY === seaSimY && this._terrainSurfaceHasTP === hasTP) {
       return this._terrainSurfaceQueries;
     }
     this._terrainSurfaceSeaSimY = seaSimY;
+    this._terrainSurfaceMinY = minSimY;
     this._terrainSurfaceHasTP = hasTP;
     this._terrainEnvironment = null;
     const fallbackHeight = (sx, sz) => {
       const overAirport = typeof this.isOverAirport === 'function' ? this.isOverAirport(sx, sz) : true;
-      return overAirport ? 0.0 : this._terrainSurfaceSeaSimY - 45.0;
+      return overAirport ? 0.0 : this._terrainSurfaceMinY;
     };
     if (hasTP) {
       this._terrainSurfaceQueries = TP.createGroundSurfaceQueries({
         getProvider: () => this.terrainProvider,
         getFallbackHeight: fallbackHeight,
         getFallbackNormal: () => null,
-        minHeight: seaSimY - 45.0,
-        waterFloorHeight: seaSimY - 45.0,
+        minHeight: minSimY,
+        waterFloorHeight: minSimY,
         Vector3: globalThis.THREE?.Vector3 || (typeof THREE !== 'undefined' ? THREE.Vector3 : null),
       });
     } else {
@@ -771,7 +773,19 @@
   buildFlight3dEnvironment() {
     const seaWorldY = -1.5;
     const groundOffset = this._flight3dGroundOffset ?? 3.5;
-    const seaSimY = seaWorldY - (this.groundY || 6.84) + groundOffset;
+    // True sea level is -anchorMslM below a high-altitude anchor (e.g. Leh at ~3504m MSL).
+    // Without this offset, minHeight = seaSimY - 45 creates an invisible glass floor in mid-air
+    // across every valley deeper than 45m below the spawn anchor.
+    let anchorMslM = 0;
+    const geo = (typeof window !== 'undefined' && window.Geodesy) || globalThis.Geodesy;
+    if (this.geoLayer && this.geoAnchor && geo && typeof geo.ellipsoidToMsl === 'function') {
+      const isDefault = typeof this.isDefaultGeoAnchor === 'function' && this.isDefaultGeoAnchor();
+      if (!isDefault) {
+        const msl = geo.ellipsoidToMsl(this.geoAnchor.lat, this.geoAnchor.lon, this.geoAnchor.height);
+        if (Number.isFinite(msl) && msl > 20) anchorMslM = msl;
+      }
+    }
+    const seaSimY = seaWorldY - (this.groundY || 6.84) + groundOffset - anchorMslM;
     const surface = this.ensureTerrainSurfaceQueries(seaSimY);
     if (this._terrainEnvironment) return this._terrainEnvironment;
 
@@ -793,7 +807,7 @@
         const tileSurf = getTileSurfaceFor(sx, sz);
         if (!tileSurf) return baseH;
         if (surface.isWater(sx, sz) === true && tileSurf.surfaceY <= 4.0) return baseH;
-        return Math.max(this._terrainSurfaceSeaSimY - 45.0, tileSurf.surfaceY - 2.12);
+        return Math.max(this._terrainSurfaceMinY, tileSurf.surfaceY - 2.12);
       },
       getGroundNormal: (sx, sz) => {
         const tileSurf = getTileSurfaceFor(sx, sz);
