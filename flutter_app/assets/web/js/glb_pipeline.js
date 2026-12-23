@@ -2162,6 +2162,7 @@
     if (activeBtn) activeBtn.classList.add('active');
     const planeNameText = document.getElementById('plane-name-text');
     if (planeNameText) planeNameText.textContent = planeName;
+    if (typeof this.updatePropFeatherUI === 'function') this.updatePropFeatherUI();
 
     // 캐시된 버퍼가 있으면 즉시 바이너리 파싱 & 장착
     this.glbBuffers = this.glbBuffers || {};

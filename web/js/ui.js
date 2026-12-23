@@ -133,6 +133,9 @@
     this.spoilerText = document.getElementById('spoiler-text');
     this.reverserBtn = document.getElementById('reverser-btn');
     this.reverserText = document.getElementById('reverser-text');
+    this.featherBtn = document.getElementById('feather-btn');
+    this.featherText = document.getElementById('feather-text');
+    if (typeof this.updatePropFeatherUI === 'function') this.updatePropFeatherUI();
 
     // 자세계(인공수평의), 헤딩, VSI, 실속 뱃지, GPWS 배너 바인딩
     this.attitudeHorizon = document.getElementById('attitude-horizon');
@@ -1625,6 +1628,18 @@
     if (btnB) {
       btnB.classList.toggle('hidden', !isProp);
       btnB.classList.toggle('reverser-active', featBoth);
+    }
+
+    const mobFeatherBtn = document.getElementById('mobile-feather-btn');
+    const mobFeatherStatus = document.getElementById('mobile-feather-status');
+    if (mobFeatherBtn) {
+      mobFeatherBtn.classList.toggle('hidden', !isProp);
+    }
+    if (mobFeatherStatus) {
+      if (featBoth) mobFeatherStatus.textContent = '양쪽 ON';
+      else if (featL) mobFeatherStatus.textContent = 'L ON';
+      else if (featR) mobFeatherStatus.textContent = 'R ON';
+      else mobFeatherStatus.textContent = 'OFF';
     }
   },
 
