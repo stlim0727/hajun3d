@@ -92,6 +92,8 @@
     this._propPitchAngle = 0.25;
     this._propPitchAngleL = 0.25;
     this._propPitchAngleR = 0.25;
+    this._propFeatherDeltaL = 0;
+    this._propFeatherDeltaR = 0;
     if (typeof this.updatePropFeatherUI === 'function') this.updatePropFeatherUI();
     this.groundY = (type === 'ancestor') ? 1.65 : 6.84;
     this.gearExtended = true;

@@ -1775,12 +1775,27 @@
 
       blades.forEach((b) => {
         if (typeof hub.attach === 'function') hub.attach(b);
-        // GLB 블레이드는 원본 회전을 유지하고, 페더링 시 회전 정지 + 블러 디스크 투명화로 표현
+        hub.updateMatrixWorld(true);
+        // 허브 원점(0,0,0)에서 블레이드 중심을 향하는 방사형 스팬 축을 계산해 페더링 시에만 제자리에서 피치 회전
+        const bBox = new THREE.Box3().setFromObject(b);
+        const bCenterWorld = new THREE.Vector3();
+        bBox.getCenter(bCenterWorld);
+        const bCenterLocal = hub.worldToLocal(bCenterWorld.clone());
+        const featherAxis = new THREE.Vector3(bCenterLocal.x, bCenterLocal.y, 0);
+        if (featherAxis.lengthSq() > 1e-6) {
+          featherAxis.normalize();
+        } else {
+          featherAxis.set(1, 0, 0);
+        }
         b.userData.isGlbBlade = true;
         b.userData.side = side;
         b.userData.baseRotX = b.rotation.x;
         b.userData.baseRotY = b.rotation.y;
         b.userData.baseRotZ = b.rotation.z;
+        b.userData.basePos = b.position.clone();
+        b.userData.baseQuat = b.quaternion.clone();
+        b.userData.featherAxis = featherAxis;
+        this.propellerBlades.push(b);
       });
       return hub;
     };

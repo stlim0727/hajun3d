@@ -1190,17 +1190,49 @@ class AirplaneGame {
       }
     }
     if (this.propellerBlades && this.propellerBlades.length > 0) {
-      const rate = Math.min(1, dt * 3.5);
+      // 페더링 시 블레이드 피치각이 천천히 돌아가는 모습이 육안으로 보이도록 부드럽게 보간
+      const pitchRate = Math.min(1, dt * 2.2);
       const targetPitchL = featL ? 1.45 : (isReversePitch ? -0.38 : 0.25); // 페더 +83° / 역추진 -22° / 정상 +14°
       const targetPitchR = featR ? 1.45 : (isReversePitch ? -0.38 : 0.25);
       const curL = Number.isFinite(this._propPitchAngleL) ? this._propPitchAngleL : 0.25;
       const curR = Number.isFinite(this._propPitchAngleR) ? this._propPitchAngleR : 0.25;
-      this._propPitchAngleL = curL + (targetPitchL - curL) * rate;
-      this._propPitchAngleR = curR + (targetPitchR - curR) * rate;
+      this._propPitchAngleL = curL + (targetPitchL - curL) * pitchRate;
+      this._propPitchAngleR = curR + (targetPitchR - curR) * pitchRate;
+
+      // GLB 블레이드는 오직 페더링(featL/featR)할 때만 스팬 축 기준으로 피치각을 변경 (평소 0° 원본 유지)
+      const targetFeatherDeltaL = featL ? 1.22 : 0; // 약 +70° 페더링 각도
+      const targetFeatherDeltaR = featR ? 1.22 : 0;
+      const curDeltaL = Number.isFinite(this._propFeatherDeltaL) ? this._propFeatherDeltaL : 0;
+      const curDeltaR = Number.isFinite(this._propFeatherDeltaR) ? this._propFeatherDeltaR : 0;
+      this._propFeatherDeltaL = curDeltaL + (targetFeatherDeltaL - curDeltaL) * pitchRate;
+      this._propFeatherDeltaR = curDeltaR + (targetFeatherDeltaR - curDeltaR) * pitchRate;
+      if (Math.abs(this._propFeatherDeltaL) < 0.001 && !featL) this._propFeatherDeltaL = 0;
+      if (Math.abs(this._propFeatherDeltaR) < 0.001 && !featR) this._propFeatherDeltaR = 0;
+
+      if (!this._tmpFeatherQuat && typeof THREE !== 'undefined' && typeof THREE.Quaternion === 'function') {
+        this._tmpFeatherQuat = new THREE.Quaternion();
+      }
+
       for (let i = 0; i < this.propellerBlades.length; i++) {
         const blade = this.propellerBlades[i];
-        if (blade?.userData?.isGlbBlade) continue;
         const side = blade?.userData?.side || (i % 2 === 0 ? 'L' : 'R');
+        if (blade?.userData?.isGlbBlade) {
+          const basePos = blade.userData.basePos;
+          const baseQuat = blade.userData.baseQuat;
+          const axis = blade.userData.featherAxis;
+          const delta = (side === 'L') ? this._propFeatherDeltaL : this._propFeatherDeltaR;
+          if (basePos && baseQuat && axis && this._tmpFeatherQuat) {
+            if (Math.abs(delta) > 0.0005) {
+              this._tmpFeatherQuat.setFromAxisAngle(axis, delta);
+              blade.position.copy(basePos).applyQuaternion(this._tmpFeatherQuat);
+              blade.quaternion.copy(this._tmpFeatherQuat).multiply(baseQuat);
+            } else {
+              blade.position.copy(basePos);
+              blade.quaternion.copy(baseQuat);
+            }
+          }
+          continue;
+        }
         blade.rotation.y = (side === 'L') ? this._propPitchAngleL : this._propPitchAngleR;
       }
     }
