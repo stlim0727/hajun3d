@@ -593,9 +593,9 @@ class AirplaneGame {
     if (this.geoLayer) {
       this._captureGeoTilesGroup(prevSceneChildren);
       this.enableTerrainProvider();
-      ['terrainGroup', 'islandsGroup', 'mountainsGroup', 'treesGroup', 'jejuAirportGroup'].forEach(name => {
-        if (this[name]) this[name].visible = false;
-      });
+      // 3D 타일이 아직 로드되지 않은 동안에는 김해 산·지형 GLB를 유지하고, 타일 도착 시 자동 숨김
+      this.syncGeoTerrainFallbackVisibility(true);
+      if (this.jejuAirportGroup) this.jejuAirportGroup.visible = false;
       this.applyAirfieldMinimalism();
     }
     return Boolean(this.geoLayer);
@@ -622,6 +622,27 @@ class AirplaneGame {
     }
     this.syncGeoFallbackLighting();
     return this._geoTilesGroup;
+  }
+
+  syncGeoTerrainFallbackVisibility(force = false) {
+    if (!this.geoLayer) return;
+    if (!force) {
+      this._geoFallbackVisFrame = (this._geoFallbackVisFrame || 0) + 1;
+      if (this._geoFallbackVisFrame % 30 !== 1) return;
+    }
+    let tileCount = 0;
+    try {
+      const st = typeof this.geoLayer.stats === 'function' ? this.geoLayer.stats() : this.geoLayer.stats;
+      tileCount = Number(st && st.tiles) || 0;
+    } catch (_) {
+      tileCount = 0;
+    }
+    const isDefault = typeof this.isDefaultGeoAnchor === 'function' ? this.isDefaultGeoAnchor() : true;
+    // 기본 김해 앵커에서 3D 타일이 아직 도착하지 않았으면 원래 GLB 산·지형을 표시해 초록색 빈 평지 방지
+    const showLegacyTerrain = isDefault && tileCount === 0;
+    ['terrainGroup', 'islandsGroup', 'mountainsGroup', 'treesGroup'].forEach(name => {
+      if (this[name]) this[name].visible = showLegacyTerrain;
+    });
   }
 
   syncGeoFallbackLighting() {
@@ -914,9 +935,7 @@ class AirplaneGame {
       flatZones = [];
     }
     this.enableTerrainProvider({ simOffset: worldSimAnchor, flatZones });
-    ['terrainGroup', 'islandsGroup', 'mountainsGroup', 'treesGroup'].forEach(name => {
-      if (this[name]) this[name].visible = false;
-    });
+    this.syncGeoTerrainFallbackVisibility(true);
     this.applyAirfieldMinimalism();
     if (typeof this.alignGimpoAirportToActiveGeo === 'function') this.alignGimpoAirportToActiveGeo();
     if (this.activeRunwayZone && Number.isFinite(this.activeRunwayZone.halfL) && !this.activeRunwayZone.skipProceduralRunway) {
@@ -1252,6 +1271,7 @@ class AirplaneGame {
     if (this.geoLayer) {
       this.geoLayer.update();
       this.applyGeoTilesFlattenZones();
+      this.syncGeoTerrainFallbackVisibility(false);
     }
     if (this.terrainProvider && this.planeGroup) this.terrainProvider.update(this.planeGroup.position);
     if (window.LandmarkPins && typeof window.LandmarkPins.update === 'function') {
