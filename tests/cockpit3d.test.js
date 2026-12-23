@@ -184,9 +184,10 @@ test('3D cockpit hides outside 1st-person mode and animates levers & live canvas
   assert.ok(indexHtml.includes('js/cockpit_3d.js'), 'web/index.html must load cockpit_3d.js');
   assert.equal(game.getCockpitGLBKey('a320'), 'cockpit_airbus');
   assert.equal(game.getCockpitGLBKey('a350'), 'cockpit_airbus');
-  assert.equal(game.getCockpitGLBKey('b737_max8'), null);
-  assert.equal(game.getCockpitGLBKey('b737_200'), null);
-  assert.equal(game.getCockpitGLBKey('b747'), null);
+  assert.equal(game.getCockpitGLBKey('atr72'), 'cockpit_airbus');
+  assert.equal(game.getCockpitGLBKey('b737_max8'), 'cockpit_boeing');
+  assert.equal(game.getCockpitGLBKey('b737_200'), 'cockpit_boeing');
+  assert.equal(game.getCockpitGLBKey('b747'), 'cockpit_boeing');
   assert.equal(game.getCockpitGLBKey('ancestor'), null);
 
   for (const filename of ['cockpit_airbus.glb', 'cockpit_boeing.glb']) {

@@ -145,7 +145,12 @@
     getCockpitGLBKey(planeType) {
       const profile = getCockpitProfile(planeType || this.currentPlaneType);
       if (profile.windowStyle === 'open_biplane') return null;
-      return profile.manufacturer === 'airbus' ? 'cockpit_airbus' : null;
+      // Airbus / ATR(글래스 칵핏) → 실제 A320 CAD 칵핏 GLB
+      // Boeing / Douglas / Concorde / CL-215(요크 기반) → 실제 B737 CAD 칵핏 GLB
+      if (profile.manufacturer === 'airbus' || profile.manufacturer === 'atr') {
+        return 'cockpit_airbus';
+      }
+      return 'cockpit_boeing';
     },
 
     _mountRealCockpitGLB(root, fallbackShell, state, type) {

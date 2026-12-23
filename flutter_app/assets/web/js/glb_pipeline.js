@@ -1463,8 +1463,8 @@
       this.glbPlaneBuffer = buf;
     });
 
-    // 모든 기종 백그라운드 프리페치 유지 (기종 변경 즉시 반응)
-    ['a320', 'a350', 'b737_max8', 'b737_200', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'atr72', 'ancestor'].forEach(m => {
+    // 모든 기종 및 실제 3D CAD 칵핏 백그라운드 프리페치 유지 (기종·시점 변경 즉시 반응)
+    ['a320', 'a350', 'b737_max8', 'b737_200', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'atr72', 'ancestor', 'cockpit_airbus', 'cockpit_boeing'].forEach(m => {
       if (!this.glbBuffers[m]) {
         fetch(`models/${m}.glb`)
           .then(r => r.ok ? r.arrayBuffer() : null)
