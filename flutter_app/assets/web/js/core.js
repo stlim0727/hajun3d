@@ -975,25 +975,49 @@ class AirplaneGame {
   // Sample real Terrarium terrain elevation (metres MSL) at any WGS84 lat/lon.
   async sampleSpawnElevationM(lat, lon, fallbackElevM = 0, timeoutMs = 1800) {
     const TP = typeof window !== 'undefined' ? window.TerrainProvider : null;
-    const TE = typeof window !== 'undefined' ? window.TileEngine : null;
-    if (!TP || !TE || typeof TP.decodeTerrarium !== 'function' || typeof TP.lonLatToTilePixel !== 'function') {
+    if (!TP || typeof TP.lonLatToTilePixel !== 'function') {
       return { elevationM: fallbackElevM, sampled: false };
     }
     try {
-      if (!this._spawnElevationEngine) {
-        this._spawnElevationEngine = TE.create({ maxBytes: 8 * 1024 * 1024, maxConcurrent: 2, timeoutMs });
+      if (!this._spawnElevationLoader) {
+        if (typeof TP.createBrowserTileLoader === 'function') {
+          this._spawnElevationLoader = TP.createBrowserTileLoader(undefined, {
+            maxBytes: 8 * 1024 * 1024,
+            maxConcurrent: 2,
+            timeoutMs
+          });
+        } else {
+          const TE = typeof window !== 'undefined' ? window.TileEngine : null;
+          if (!TE || typeof TE.create !== 'function') {
+            return { elevationM: fallbackElevM, sampled: false };
+          }
+          const engine = TE.create({
+            urlTemplate: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+            maxBytes: 8 * 1024 * 1024,
+            maxConcurrent: 2,
+            timeoutMs
+          });
+          this._spawnElevationLoader = (z, x, y) => engine.loadTile(z, x, y);
+        }
       }
       const zoom = 11;
-      const tp = TP.lonLatToTilePixel(lon, lat, zoom);
+      const tp = TP.lonLatToTilePixel(lat, lon, zoom);
+      const n = 2 ** zoom;
+      const fx = Number.isFinite(tp.fx) ? tp.fx : (tp.x + (tp.px || 0) / 256);
+      const fy = Number.isFinite(tp.fy) ? tp.fy : (tp.y + (tp.py || 0) / 256);
+      const tx = ((Math.floor(fx) % n) + n) % n;
+      const ty = Math.max(0, Math.min(n - 1, Math.floor(fy)));
+      const px = Math.max(0, Math.min(255, Math.floor((fx - Math.floor(fx)) * 256)));
+      const py = Math.max(0, Math.min(255, Math.floor((fy - Math.floor(fy)) * 256)));
       const timer = new Promise((_, reject) => setTimeout(() => reject(new Error('elev timeout')), timeoutMs));
       const pixels = await Promise.race([
-        this._spawnElevationEngine.loadTile(zoom, tp.x, tp.y),
+        this._spawnElevationLoader(zoom, tx, ty),
         timer
       ]);
-      const px = Math.max(0, Math.min(255, Math.floor(tp.px)));
-      const py = Math.max(0, Math.min(255, Math.floor(tp.py)));
       const idx = (py * 256 + px) * 4;
-      const elev = TP.decodeTerrarium(pixels[idx], pixels[idx + 1], pixels[idx + 2]);
+      const elev = (pixels && pixels.length > idx + 2)
+        ? (pixels[idx] * 256 + pixels[idx + 1] + pixels[idx + 2] / 256 - 32768)
+        : NaN;
       if (Number.isFinite(elev)) {
         return { elevationM: Math.max(0, Math.round(elev)), sampled: true };
       }

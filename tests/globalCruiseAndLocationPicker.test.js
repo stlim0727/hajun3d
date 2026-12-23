@@ -346,3 +346,50 @@ test('lobby place-select includes curated [3D] airports while preserving last fl
   assert.equal(selected.id, 'RJTT');
   assert.equal(selected.tiles3d, true);
 });
+
+test('sampleSpawnElevationM uses (lat, lon, zoom) -> { fx, fy } and decodes RGBA Terrarium elevation', async () => {
+  const sandbox = loadModules([
+    'web/js/flightsim_core_bundle.js',
+    'web/js/geodesy.js',
+    'web/js/core.js',
+  ]);
+  const AirplaneGame = vm.runInContext('AirplaneGame', sandbox);
+  const { window } = sandbox;
+  const called = {};
+  const encodeTerrarium = (elevM) => {
+    const v = elevM + 32768;
+    const r = Math.floor(v / 256);
+    const g = Math.floor(v - r * 256);
+    const b = Math.round((v - r * 256 - g) * 256);
+    return [r, g, b, 255];
+  };
+  const lehRgba = new Uint8Array(256 * 256 * 4);
+  const [r, g, b, a] = encodeTerrarium(3500);
+  for (let i = 0; i < lehRgba.length; i += 4) {
+    lehRgba[i] = r;
+    lehRgba[i + 1] = g;
+    lehRgba[i + 2] = b;
+    lehRgba[i + 3] = a;
+  }
+  window.TerrainProvider = {
+    lonLatToTilePixel: (lat, lon, zoom) => {
+      called.args = { lat, lon, zoom };
+      return window.FlightSimCore.lonLatToTilePixel(lat, lon, zoom);
+    },
+    createBrowserTileLoader: () => async (z, x, y) => {
+      called.tile = { z, x, y };
+      return lehRgba;
+    },
+  };
+
+  const game = Object.create(AirplaneGame.prototype);
+  const res = await game.sampleSpawnElevationM(34.1642, 77.58481, 0);
+  assert.equal(res.sampled, true);
+  assert.equal(res.elevationM, 3500);
+  assert.equal(called.args.lat, 34.1642);
+  assert.equal(called.args.lon, 77.58481);
+  assert.equal(called.args.zoom, 11);
+  assert.equal(called.tile.z, 11);
+  assert.ok(Number.isInteger(called.tile.x) && called.tile.x >= 0);
+  assert.ok(Number.isInteger(called.tile.y) && called.tile.y >= 0);
+});

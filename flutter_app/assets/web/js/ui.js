@@ -1403,9 +1403,11 @@
       } catch (_) { /* file:// or sandboxed iframe */ }
     }
 
-    // If elevation was unknown at launch (e.g. quick click on a mountain pin), sample real
-    // Terrarium MSL asynchronously and re-anchor the globe so terrain never sits above the plane.
-    if (!hasKnownElev && !isGimhaePlace && !isGimpoPlace && tilesOn && typeof this.sampleSpawnElevationM === 'function') {
+    // If elevation was unknown or defaulted to 0 at launch (e.g. mountain pin or stale dropdown option
+    // with elevationUnknown stripped), sample real Terrarium MSL asynchronously and re-anchor the globe
+    // so terrain never sits above the plane.
+    const needsElevationCheck = (!hasKnownElev || groundElevM === 0);
+    if (needsElevationCheck && !isGimhaePlace && !isGimpoPlace && tilesOn && typeof this.sampleSpawnElevationM === 'function') {
       const targetLat = anchorNext.lat;
       const targetLon = anchorNext.lon;
       this.sampleSpawnElevationM(targetLat, targetLon, 0).then((res) => {
