@@ -96,6 +96,33 @@ function cleanName(raw) {
     .trim();
 }
 
+function initialBearingDeg(lat1, lon1, lat2, lon2) {
+  const toRad = Math.PI / 180;
+  const p1 = lat1 * toRad;
+  const p2 = lat2 * toRad;
+  const dLon = (lon2 - lon1) * toRad;
+  const y = Math.sin(dLon) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+function runwayMidpoint(leLat, leLon, heLat, heLon) {
+  const lat = (leLat + heLat) / 2;
+  let dLon = heLon - leLon;
+  if (dLon > 180) dLon -= 360;
+  if (dLon < -180) dLon += 360;
+  let lon = leLon + dLon / 2;
+  if (lon > 180) lon -= 360;
+  if (lon < -180) lon += 360;
+  return { lat, lon };
+}
+
+function parseFinite(raw) {
+  if (raw === undefined || raw === null || raw === '') return NaN;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : NaN;
+}
+
 async function main() {
   console.log('Fetching OurAirports CSVs...');
   const [airportsRes, runwaysRes] = await Promise.all([
@@ -113,6 +140,7 @@ async function main() {
   const runwayRows = parseCsvRows(runwaysText);
   const rIdx = indexByHeader(runwayRows[0]);
   const bestRunway = new Map();
+  let midpointCount = 0;
   for (let i = 1; i < runwayRows.length; i++) {
     const r = runwayRows[i];
     if (r[rIdx.closed] === '1') continue;
@@ -120,14 +148,26 @@ async function main() {
     if (!ident) continue;
     const lengthFt = Number(r[rIdx.length_ft]) || 0;
     const lighted = r[rIdx.lighted] === '1' ? 1 : 0;
-    const heading = Number(r[rIdx.le_heading_degT]);
+    const leLat = parseFinite(r[rIdx.le_latitude_deg]);
+    const leLon = parseFinite(r[rIdx.le_longitude_deg]);
+    const heLat = parseFinite(r[rIdx.he_latitude_deg]);
+    const heLon = parseFinite(r[rIdx.he_longitude_deg]);
+    const hasEndpoints = Number.isFinite(leLat) && Number.isFinite(leLon)
+      && Number.isFinite(heLat) && Number.isFinite(heLon);
+    const rawHeading = parseFinite(r[rIdx.le_heading_degT]);
+    const heading = Number.isFinite(rawHeading)
+      ? ((rawHeading % 360) + 360) % 360
+      : (hasEndpoints ? initialBearingDeg(leLat, leLon, heLat, heLon) : NaN);
     const score = lengthFt + (lighted ? 500 : 0);
     const prev = bestRunway.get(ident);
     if (!prev || score > prev.score) {
+      const mid = hasEndpoints ? runwayMidpoint(leLat, leLon, heLat, heLon) : null;
       bestRunway.set(ident, {
         score,
         lengthM: lengthFt > 0 ? Math.round(lengthFt * 0.3048) : 0,
-        headingDeg: Number.isFinite(heading) ? Math.round(((heading % 360) + 360) % 360) : 0,
+        headingDeg: Number.isFinite(heading) ? Math.round((((heading % 360) + 360) % 360) * 10) / 10 : 0,
+        midLat: mid ? mid.lat : NaN,
+        midLon: mid ? mid.lon : NaN,
       });
     }
   }
@@ -149,12 +189,14 @@ async function main() {
       continue;
     }
 
-    const lat = Number(r[aIdx.latitude_deg]);
-    const lon = Number(r[aIdx.longitude_deg]);
+    const rwy = bestRunway.get(icao) || { lengthM: 0, headingDeg: 0, midLat: NaN, midLon: NaN };
+    const useRunwayMid = Number.isFinite(rwy.midLat) && Number.isFinite(rwy.midLon);
+    if (useRunwayMid) midpointCount++;
+    const lat = useRunwayMid ? rwy.midLat : Number(r[aIdx.latitude_deg]);
+    const lon = useRunwayMid ? rwy.midLon : Number(r[aIdx.longitude_deg]);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     const elevFt = Number(r[aIdx.elevation_ft]);
     const elevM = Number.isFinite(elevFt) ? Math.round(elevFt * 0.3048) : 0;
-    const rwy = bestRunway.get(icao) || { lengthM: 0, headingDeg: 0 };
     const name = NAME_OVERRIDES[icao] || cleanName(r[aIdx.name]);
     const city = (r[aIdx.municipality] || '').trim();
     const country = (r[aIdx.iso_country] || '').trim();
@@ -167,8 +209,8 @@ async function main() {
       name,
       city,
       country,
-      Number(lat.toFixed(4)),
-      Number(lon.toFixed(4)),
+      Number(lat.toFixed(5)),
+      Number(lon.toFixed(5)),
       elevM,
       rwy.headingDeg,
       rwy.lengthM,
@@ -176,6 +218,7 @@ async function main() {
       tier,
     ]);
   }
+  console.log(`Used true runway midpoint coordinates for ${midpointCount} / ${entries.length} airports`);
 
   // Sort modeled first, then tier 1 (large), then alphabetical by ICAO.
   entries.sort((a, b) => (b[10] - a[10]) || (a[11] - b[11]) || a[0].localeCompare(b[0]));

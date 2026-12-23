@@ -44,17 +44,21 @@ test('resolveAirportRunwayMeta resolves Jeju & global airports and skips GLB-mod
   const game = Object.create(sandbox.AirplaneGame.prototype);
 
   // Jeju (RKPC) has no GLB so it must receive a procedural runway
-  const jeju = game.resolveAirportRunwayMeta({ icao: 'RKPC', lat: 33.5141, lon: 126.5117 });
+  const jeju = game.resolveAirportRunwayMeta({ icao: 'RKPC' });
   assert.ok(jeju);
   assert.equal(jeju.icao, 'RKPC');
   assert.equal(jeju.runwayLengthM, 3180);
-  assert.equal(jeju.headingDeg, 59);
+  assert.equal(jeju.headingDeg, 58.5);
+  assert.ok(Math.abs(jeju.lat - 33.50745) < 0.001);
+  assert.ok(Math.abs(jeju.lon - 126.483) < 0.001);
 
-  // Global airport lookup by nearest coords (JFK)
-  const jfk = game.resolveAirportRunwayMeta({ lat: 40.6413, lon: -73.7781 });
+  // Global airport lookup by nearest coords (JFK) resolves real 13R/31L midpoint
+  const jfk = game.resolveAirportRunwayMeta({ icao: 'KJFK' });
   assert.ok(jfk);
   assert.equal(jfk.icao, 'KJFK');
   assert.ok(jfk.runwayLengthM >= 3000);
+  assert.ok(Math.abs(jfk.lat - 40.63815) < 0.001);
+  assert.ok(Math.abs(jfk.lon - (-73.79415)) < 0.001);
 
   // GLB-modeled airports must return null to avoid overlapping procedural runways
   assert.equal(game.resolveAirportRunwayMeta({ icao: 'RKPK' }), null);
@@ -133,6 +137,12 @@ test('retargetGeo builds and clears globalRunwayGroup based on runwayZone', () =
   assert.equal(game.globalRunwayGroup.position.z, 157000);
   assert.ok(game.globalRunwayGroup.getObjectByName('GlobalRunwayDeck'));
   assert.ok(game.globalRunwayGroup.getObjectByName('RunwayPavement'));
+  assert.equal(game.globalRunwayGroup.visible, true);
+
+  // Once 3D Tiles load, hide the thick procedural runway deck overlay
+  game.geoLayer = { stats: () => ({ tiles: 12 }), update() {}, dispose() {} };
+  game.syncGeoTerrainFallbackVisibility(true);
+  assert.equal(game.globalRunwayGroup.visible, false);
 
   // Returning to default Gimhae anchor without runwayZone clears the procedural runway
   game.retargetGeo(game.defaultGeoAnchor, { ionToken: 'tok', simAnchor: { x: 160, y: 0, z: 1600 } });

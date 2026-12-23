@@ -643,6 +643,8 @@ class AirplaneGame {
     ['terrainGroup', 'islandsGroup', 'mountainsGroup', 'treesGroup'].forEach(name => {
       if (this[name]) this[name].visible = showLegacyTerrain;
     });
+    // Hide the thick procedural runway deck overlay once real photorealistic 3D Tiles have loaded.
+    if (this.globalRunwayGroup) this.globalRunwayGroup.visible = (tileCount === 0);
   }
 
   syncGeoFallbackLighting() {
@@ -957,6 +959,7 @@ class AirplaneGame {
     } else if (typeof this.clearProceduralAirportRunway === 'function') {
       this.clearProceduralAirportRunway();
     }
+    this.syncGeoTerrainFallbackVisibility(true);
     return true;
   }
 
