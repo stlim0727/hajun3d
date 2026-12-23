@@ -122,7 +122,67 @@
         this.stopMicrophone();
       }
     } else {
+      this.setMicMode(this.micMode || 'pa');
       this.startMicrophone();
+    }
+  },
+
+  toggleATCRadio() {
+    const paBanner = document.getElementById('pa-broadcast-banner');
+    if (this.isMicActive && this.micMode === 'atc' && paBanner && !paBanner.classList.contains('hidden')) {
+      this.stopMicrophone();
+      return;
+    }
+    this.setMicMode('atc');
+    if (!this.isMicActive) {
+      this.startMicrophone(true);
+    } else if (paBanner) {
+      paBanner.classList.remove('hidden');
+      if (typeof this.playATCRadioStatic === 'function') this.playATCRadioStatic(0.08, false);
+    }
+  },
+
+  setMicMode(mode) {
+    const nextMode = mode === 'atc' ? 'atc' : 'pa';
+    this.micMode = nextMode;
+    const isAtc = nextMode === 'atc';
+
+    const titleEl = document.getElementById('pa-banner-title');
+    const paTab = document.getElementById('mic-mode-pa-btn');
+    const atcTab = document.getElementById('mic-mode-atc-btn');
+    const paChips = document.getElementById('pa-quick-chips');
+    const atcChips = document.getElementById('atc-quick-chips');
+    const atcBox = document.getElementById('atc-response-box');
+    const paText = document.getElementById('pa-speech-text');
+    const atcBtn = document.getElementById('atc-mic-btn');
+    const atcBtnText = document.getElementById('atc-status-text');
+    const info = typeof this.getCurrentATCAirportInfo === 'function' ? this.getCurrentATCAirportInfo() : null;
+
+    if (paTab) paTab.classList.toggle('active', !isAtc);
+    if (atcTab) atcTab.classList.toggle('active', isAtc);
+    if (paChips) paChips.classList.toggle('hidden', isAtc);
+    if (atcChips) atcChips.classList.toggle('hidden', !isAtc);
+    if (atcBox) atcBox.classList.toggle('hidden', !isAtc);
+    if (atcBtn) {
+      atcBtn.classList.toggle('active', isAtc && this.isMicActive);
+      atcBtn.classList.toggle('mic-active', isAtc && this.isMicActive);
+    }
+    if (atcBtnText) {
+      atcBtnText.textContent = (isAtc && this.isMicActive) ? '관제 교신 중' : '관제 교신';
+    }
+    if (titleEl) {
+      if (isAtc && info) {
+        titleEl.textContent = `📡 ${info.short || info.icao} 관제탑 무전 (${info.towerMHz} MHz)`;
+      } else {
+        titleEl.textContent = '🎙️ 조종석 기장 안내 방송 (CAPTAIN PA LIVE)';
+      }
+    }
+    if (paText) {
+      if (isAtc && info) {
+        paText.textContent = `"${info.short || info.icao} 타워(${info.towerMHz}MHz) 수신 대기 중 — 마이크로 호출하거나 아래 교신 칩을 누르세요!"`;
+      } else {
+        paText.textContent = '"기장님, 지금 마이크로 편하게 말씀하세요! 승객 285명이 실시간 AI로 반응합니다."';
+      }
     }
   },
 
@@ -144,20 +204,38 @@
     const paBanner = document.getElementById('pa-broadcast-banner');
     const paText = document.getElementById('pa-speech-text');
 
+    const isAtc = this.micMode === 'atc';
     if (micBtn) {
       micBtn.classList.add('mic-active');
       micBtn.classList.add('active');
     }
-    if (micText) micText.textContent = '마이크 LIVE (듣는 중)';
+    if (micText) micText.textContent = isAtc ? '마이크 LIVE (관제)' : '마이크 LIVE (듣는 중)';
+    const atcBtn = document.getElementById('atc-mic-btn');
+    const atcBtnText = document.getElementById('atc-status-text');
+    if (atcBtn) {
+      atcBtn.classList.toggle('mic-active', isAtc);
+      atcBtn.classList.toggle('active', isAtc);
+    }
+    if (atcBtnText && isAtc) atcBtnText.textContent = '관제 교신 중';
     if (paBanner && showBanner) paBanner.classList.remove('hidden');
-    if (paText) paText.textContent = '"기장님, 지금 말씀하세요! 마이크로 말씀하시거나 아래 방송 칩을 누르면 승객들이 AI로 즉각 반응합니다."';
+    const info = isAtc && typeof this.getCurrentATCAirportInfo === 'function' ? this.getCurrentATCAirportInfo() : null;
+    if (paText) {
+      paText.textContent = isAtc && info
+        ? `"${info.short || info.icao} 타워(${info.towerMHz}MHz) 수신 대기 중 — 마이크로 호출하거나 아래 교신 칩을 누르세요!"`
+        : '"기장님, 지금 말씀하세요! 마이크로 말씀하시거나 아래 방송 칩을 누르면 승객들이 AI로 즉각 반응합니다."';
+    }
 
     const isMobile = (typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''));
-    this.playPAChime();
-    this.showPopup(isMobile
-      ? '🎙️ 조종석 마이크 ON (블루투스/통화 모드 전환 시 마이크를 끄면 고음질 미디어 사운드로 복원됩니다)'
-      : '🎙️ 조종석 마이크 상시 청취 가동! 편하게 말씀하세요.');
-    this.triggerPassengerReaction('pa_start');
+    if (isAtc) {
+      if (typeof this.playATCRadioStatic === 'function') this.playATCRadioStatic(0.09, false);
+      this.showPopup(`📡 ${info ? `${info.short || info.icao} 타워 ${info.towerMHz}MHz` : '관제탑'} 마이크 교신 가동! 관제탑 응답이 스피커로 출력됩니다.`);
+    } else {
+      this.playPAChime();
+      this.showPopup(isMobile
+        ? '🎙️ 조종석 마이크 ON (블루투스/통화 모드 전환 시 마이크를 끄면 고음질 미디어 사운드로 복원됩니다)'
+        : '🎙️ 조종석 마이크 상시 청취 가동! 편하게 말씀하세요.');
+      this.triggerPassengerReaction('pa_start');
+    }
 
     // 1. Web Audio API 마이크 볼륨 실시간 분석 (getUserMedia)
     this.initMicrophoneAudioStream();
@@ -271,13 +349,21 @@
         }
 
         const currentText = (finalTranscript || interimTranscript).trim();
+        // 관제탑 스피커 음성 출력 중에는 마이크 에코 재인식 방지
+        if (this.micMode === 'atc' && this._atcSpeakingUntil && Date.now() < this._atcSpeakingUntil) {
+          return;
+        }
         if (currentText && paText) {
           paText.textContent = `"${currentText}"`;
           this.flashSpeakingIndicator(true);
         }
 
         if (finalTranscript.trim()) {
-          this.handleCaptainSpeechAI(finalTranscript.trim());
+          if (this.micMode === 'atc') {
+            this.handleATCRadioTransmission(finalTranscript.trim());
+          } else {
+            this.handleCaptainSpeechAI(finalTranscript.trim());
+          }
         } else if (interimTranscript.trim().length >= 3) {
           this.scheduleInterimResponse(interimTranscript.trim());
         }
@@ -326,9 +412,14 @@
     if (this.interimDebounceTimer) clearTimeout(this.interimDebounceTimer);
     this.interimDebounceTimer = setTimeout(() => {
       if (this.isMicActive && text && text !== this.micLastRecognizedText) {
-        this.handleCaptainSpeechAI(text);
+        if (this.micMode === 'atc') {
+          if (this._atcSpeakingUntil && Date.now() < this._atcSpeakingUntil) return;
+          this.handleATCRadioTransmission(text);
+        } else {
+          this.handleCaptainSpeechAI(text);
+        }
       }
-    }, 750);
+    }, 850);
   },
 
   flashSpeakingIndicator(active) {
@@ -359,6 +450,13 @@
       micBtn.classList.remove('mic-speaking');
     }
     if (micText) micText.textContent = '마이크 ON';
+    const atcBtn = document.getElementById('atc-mic-btn');
+    const atcBtnText = document.getElementById('atc-status-text');
+    if (atcBtn) {
+      atcBtn.classList.remove('mic-active');
+      atcBtn.classList.remove('active');
+    }
+    if (atcBtnText) atcBtnText.textContent = '관제 교신';
     this.flashSpeakingIndicator(false);
     this.showPopup('🎙️ 마이크 OFF (고음질 미디어 사운드 복원)');
 
@@ -523,6 +621,150 @@
 
     // AI 화답 생성
     this.generateAIPassengerResponse(intent, text);
+  },
+
+  getCurrentATCAirportInfo() {
+    const dir = (typeof window !== 'undefined' && window.AirportIndicators) ? window.AirportIndicators : null;
+    const airports = (dir && Array.isArray(dir.airports)) ? dir.airports : [];
+    const targetIcao = this.selectedDestinationIcao || 'RKSI';
+    const isNearDeparture = Boolean(this.isOnGround && (!this.aircraft || Math.abs(this.aircraft.position.z || 0) < 12000));
+    let apt = null;
+    if (isNearDeparture && airports.length > 0) {
+      apt = airports.find((a) => a.icao === 'RKPK') || airports[0];
+    } else if (airports.length > 0) {
+      apt = airports.find((a) => a.icao === targetIcao) || airports[0];
+    }
+    if (apt) {
+      return {
+        icao: apt.icao || 'RKPK',
+        short: apt.short || apt.name || '김해',
+        name: apt.name || apt.short || '김해국제공항',
+        towerMHz: apt.towerMHz || '118.1',
+        runway: (Array.isArray(apt.runways) && apt.runways[0]) ? apt.runways[0] : '36L'
+      };
+    }
+    return {
+      icao: 'RKPK',
+      short: '김해',
+      name: '김해국제공항',
+      towerMHz: '118.1',
+      runway: '36L'
+    };
+  },
+
+  handleATCRadioTransmission(rawText, options = {}) {
+    if (!rawText || !rawText.trim()) return null;
+    if (!options.force && this._atcSpeakingUntil && Date.now() < this._atcSpeakingUntil) return null;
+
+    const text = rawText.trim();
+    this.micLastRecognizedText = text;
+    this.lastAITriggerTime = Date.now();
+
+    const paText = document.getElementById('pa-speech-text');
+    if (paText) paText.textContent = `🧑‍✈️ "${text}"`;
+
+    const info = this.getCurrentATCAirportInfo();
+    const towerLabel = `${info.short} 타워`;
+    const altM = Math.max(0, Math.round(this.aircraft ? (this.aircraft.position.y - (this.groundY || 6.84)) : 0));
+    const speedKmh = Math.max(0, Math.round((this.speed || 0) * 180));
+    const hdgDeg = (() => {
+      if (this.aircraft && this.aircraft.rotation) {
+        let deg = Math.round((-this.aircraft.rotation.y * 180 / Math.PI) % 360);
+        if (deg < 0) deg += 360;
+        return deg;
+      }
+      return 360;
+    })();
+    const gearState = this.gearPhase || (this.gearExtended ? 'DOWN' : 'UP');
+    const windDeg = 270;
+    const windKt = 8;
+    const qnh = 1013;
+
+    const lower = text.toLowerCase();
+    let intent = 'GENERAL';
+    if (lower.includes('메이데이') || lower.includes('mayday') || lower.includes('비상') || lower.includes('화재') || lower.includes('불') || lower.includes('엔진') || lower.includes('버드') || lower.includes('긴급') || lower.includes('팬팬') || lower.includes('pan-pan') || lower.includes('emergency')) {
+      intent = 'EMERGENCY_MAYDAY';
+    } else if (lower.includes('복행') || lower.includes('고어라운드') || lower.includes('고 어라운드') || lower.includes('go around') || lower.includes('go-around')) {
+      intent = 'GO_AROUND';
+    } else if (lower.includes('통신') || lower.includes('체크') || lower.includes('들리') || lower.includes('감도') || lower.includes('radio check')) {
+      intent = 'RADIO_CHECK';
+    } else if (lower.includes('이륙') || lower.includes('테이크오프') || lower.includes('takeoff') || lower.includes('출발 허가')) {
+      intent = 'TAKEOFF_CLEARANCE';
+    } else if (lower.includes('택싱') || lower.includes('택시') || lower.includes('푸시백') || lower.includes('지상 이동') || lower.includes('taxi') || lower.includes('pushback')) {
+      intent = 'TAXI_CLEARANCE';
+    } else if (lower.includes('착륙') || lower.includes('어프로치') || lower.includes('접근') || lower.includes('landing') || lower.includes('approach')) {
+      intent = 'APPROACH_LANDING';
+    } else if (lower.includes('날씨') || lower.includes('바람') || lower.includes('풍향') || lower.includes('풍속') || lower.includes('기압') || lower.includes('qnh') || lower.includes('시정') || lower.includes('weather') || lower.includes('wind')) {
+      intent = 'WEATHER_WIND';
+    } else if (lower.includes('게이트') || lower.includes('주기장') || lower.includes('도킹') || lower.includes('하선') || lower.includes('gate')) {
+      intent = 'GATE_DOCKING';
+    } else if (lower.includes('고도') || lower.includes('상승') || lower.includes('하강') || lower.includes('순항') || lower.includes('위치') || lower.includes('altitude') || lower.includes('climb') || lower.includes('descend')) {
+      intent = 'CLIMB_ALTITUDE';
+    } else if (lower.includes('헤딩') || lower.includes('방향') || lower.includes('선회') || lower.includes('heading') || lower.includes('turn')) {
+      intent = 'HEADING_VECTOR';
+    } else if (lower.includes('대기') || lower.includes('홀딩') || lower.includes('잠시') || lower.includes('hold')) {
+      intent = 'HOLD_WAIT';
+    } else if (lower.includes('알겠') || lower.includes('라저') || lower.includes('윌코') || lower.includes('확인') || lower.includes('감사') || lower.includes('roger') || lower.includes('wilco')) {
+      intent = 'ROGER_WILCO';
+    }
+
+    let replyText = '';
+    switch (intent) {
+      case 'EMERGENCY_MAYDAY':
+        replyText = `하준 001편, ${towerLabel} 메이데이 수신! 비상 우선권 부여합니다. 활주로 ${info.runway} 즉시 비워두겠습니다. 소방차 출동 완료. 현재 고도 ${altM}미터, 속도 ${speedKmh}킬로미터. 안전하게 접근하십시오.`;
+        break;
+      case 'RADIO_CHECK':
+        replyText = `하준 001편, 여기는 ${towerLabel}입니다. 주파수 ${info.towerMHz} 메가헤르츠, 감도 5점 매우 잘 들립니다. 말씀하십시오.`;
+        break;
+      case 'TAXI_CLEARANCE':
+        replyText = `하준 001편, ${towerLabel}. 활주로 ${info.runway} 진입 지점까지 택싱 허가합니다. 바람 ${windDeg}도 ${windKt}노트, 기압 ${qnh} 헥토파스칼. 준비되면 보고하십시오.`;
+        break;
+      case 'TAKEOFF_CLEARANCE':
+        replyText = `하준 001편, ${towerLabel}. 바람 ${windDeg}도 ${windKt}노트, 활주로 ${info.runway} 이륙 허가합니다! 안전 비행하십시오.`;
+        break;
+      case 'APPROACH_LANDING':
+        replyText = gearState === 'UP'
+          ? `하준 001편, ${towerLabel}. 활주로 ${info.runway} 최종 접근 허가합니다. 랜딩 기어가 올라가 있습니다, 기어 다운 확인하십시오! 바람 ${windDeg}도 ${windKt}노트.`
+          : `하준 001편, ${towerLabel}. 랜딩 기어 전개 확인. 바람 ${windDeg}도 ${windKt}노트, 활주로 ${info.runway} 착륙 허가합니다.`;
+        break;
+      case 'GO_AROUND':
+        replyText = `하준 001편, 복행 확인했습니다. 즉시 상승하여 고도 1000미터 유지, 헤딩 ${hdgDeg}도 직진 후 재접근하십시오.`;
+        break;
+      case 'WEATHER_WIND':
+        replyText = `하준 001편, 현재 ${info.short} 기상 정보입니다. 풍향 ${windDeg}도 풍속 ${windKt}노트, 기압 ${qnh} 헥토파스칼, 시정 양호합니다.`;
+        break;
+      case 'CLIMB_ALTITUDE':
+        replyText = `하준 001편, 레이더 포착 중. 현재 고도 ${altM}미터, 속도 ${speedKmh}킬로미터, 헤딩 ${hdgDeg}도. 지시 고도 유지하며 비행하십시오.`;
+        break;
+      case 'HEADING_VECTOR':
+        replyText = `하준 001편, ${towerLabel}. 현재 헤딩 ${hdgDeg}도 확인. 활주로 ${info.runway} 방면으로 유도 중입니다.`;
+        break;
+      case 'GATE_DOCKING':
+        replyText = `하준 001편, 착륙 수고하셨습니다. 게이트 1번으로 진입하십시오. 정지선에서 엔진을 끄면 탑승교를 연결하겠습니다.`;
+        break;
+      case 'HOLD_WAIT':
+        replyText = `하준 001편, 현재 위치 대기 확인했습니다. 준비되면 다시 호출하십시오.`;
+        break;
+      case 'ROGER_WILCO':
+        replyText = `하준 001편, 복명 확인. ${towerLabel} 계속 감시하겠습니다. 좋은 비행 되십시오.`;
+        break;
+      default:
+        replyText = `하준 001편, 여기는 ${towerLabel}입니다. 교신 수신했습니다. 현재 고도 ${altM}미터, 속도 ${speedKmh}킬로미터, 헤딩 ${hdgDeg}도 확인. 추가 요청 말씀하십시오.`;
+        break;
+    }
+
+    const atcBox = document.getElementById('atc-response-box');
+    const atcFreqEl = document.getElementById('atc-response-freq');
+    const atcTextEl = document.getElementById('atc-response-text');
+    if (atcBox) atcBox.classList.remove('hidden');
+    if (atcFreqEl) atcFreqEl.textContent = `📡 ${towerLabel} (${info.towerMHz} MHz)`;
+    if (atcTextEl) atcTextEl.textContent = `"${replyText}"`;
+
+    if (typeof this.speakATCRadio === 'function') {
+      this.speakATCRadio(replyText, { lang: 'ko-KR' });
+    }
+    this.showPopup(`📡 [${towerLabel} ${info.towerMHz}MHz] ${replyText.slice(0, 44)}${replyText.length > 44 ? '…' : ''}`);
+    return { intent, towerLabel, freq: info.towerMHz, spokenText: replyText };
   },
 
   generateAIPassengerResponse(intent, spokenText) {

@@ -513,6 +513,9 @@
         case 'KeyM':
           this.toggleMicrophone();
           break;
+        case 'KeyK':
+          if (typeof this.toggleATCRadio === 'function') this.toggleATCRadio();
+          break;
         case 'KeyE':
           if (this.isOnGround && (this.speed < 0.35 || this.flightPhase === 'TAXI_IN' || this.flightPhase === 'DEPLANING')) {
             this.toggleEngineShutdown();

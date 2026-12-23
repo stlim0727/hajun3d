@@ -526,12 +526,55 @@ window.speakCaptainPreset = function(phrase) {
   if (!debounceAction('speakCaptainPreset', 300)) return;
   if (!window.airplaneGame) initGame();
   if (window.airplaneGame) {
+    if (typeof window.airplaneGame.setMicMode === 'function') {
+      window.airplaneGame.setMicMode('pa');
+    }
     const paBanner = document.getElementById('pa-broadcast-banner');
     if (paBanner && paBanner.classList.contains('hidden')) {
       paBanner.classList.remove('hidden');
     }
     window.airplaneGame.playPAChime();
     window.airplaneGame.handleCaptainSpeechAI(phrase);
+  }
+};
+
+window.toggleATCRadio = function() {
+  if (!debounceAction('toggleATCRadio', 220)) return;
+  if (!window.airplaneGame) initGame();
+  if (window.airplaneGame && typeof window.airplaneGame.toggleATCRadio === 'function') {
+    window.airplaneGame.toggleATCRadio();
+  }
+};
+
+window.setMicMode = function(mode) {
+  if (!window.airplaneGame) initGame();
+  if (window.airplaneGame && typeof window.airplaneGame.setMicMode === 'function') {
+    window.airplaneGame.setMicMode(mode);
+  }
+};
+
+window.sendATCPreset = function(phrase) {
+  if (!debounceAction('sendATCPreset', 250)) return;
+  if (!window.airplaneGame) initGame();
+  if (window.airplaneGame) {
+    if (typeof window.airplaneGame.setMicMode === 'function') {
+      window.airplaneGame.setMicMode('atc');
+    }
+    const paBanner = document.getElementById('pa-broadcast-banner');
+    if (paBanner && paBanner.classList.contains('hidden')) {
+      paBanner.classList.remove('hidden');
+    }
+    if (typeof window.airplaneGame.handleATCRadioTransmission === 'function') {
+      window.airplaneGame.handleATCRadioTransmission(phrase, { force: true });
+    }
+  }
+};
+
+window.replayLastATC = function() {
+  if (!debounceAction('replayLastATC', 250)) return;
+  if (!window.airplaneGame) initGame();
+  if (window.airplaneGame && window.airplaneGame.lastATCSpokenText && typeof window.airplaneGame.speakATCRadio === 'function') {
+    window.airplaneGame.speakATCRadio(window.airplaneGame.lastATCSpokenText);
   }
 };
 

@@ -1317,6 +1317,116 @@
     } catch (e) {}
   },
 
+  // VHF 항공 무전 스퀠치(Squelch) 및 송수신 PTT 클릭 노이즈 합성
+  playATCRadioStatic(durationSec = 0.09, isClosing = false) {
+    if (!this.audioCtx) this.initAudio();
+    if (!this.audioCtx || !this.soundEnabled) return;
+    try {
+      this.resumeAudio();
+      const ctx = this.audioCtx;
+      const now = ctx.currentTime;
+      const dur = Math.max(0.05, Math.min(0.3, durationSec));
+      const frameCount = Math.floor(ctx.sampleRate * dur);
+      const buffer = ctx.createBuffer(1, frameCount, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < frameCount; i++) {
+        const env = Math.sin((i / frameCount) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env * 0.45;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(isClosing ? 1450 : 1850, now);
+      filter.Q.setValueAtTime(2.0, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.getAudioDestination());
+      noise.start(now);
+      noise.stop(now + dur);
+
+      // PTT / Roger 짧은 무전 비프음
+      const beep = ctx.createOscillator();
+      const beepGain = ctx.createGain();
+      beep.type = 'sine';
+      beep.frequency.setValueAtTime(isClosing ? 1520 : 2100, now);
+      beepGain.gain.setValueAtTime(0.06, now);
+      beepGain.gain.exponentialRampToValueAtTime(0.001, now + (isClosing ? 0.08 : 0.04));
+      beep.connect(beepGain);
+      beepGain.connect(this.getAudioDestination());
+      beep.start(now);
+      beep.stop(now + (isClosing ? 0.09 : 0.045));
+    } catch (e) {}
+  },
+
+  // 관제탑(ATC) 교신 음성을 스피커로 출력 (앞뒤 VHF 무전 클릭 + 에코 방지 타이머)
+  speakATCRadio(phrase, options = {}) {
+    if (!this.soundEnabled || !phrase) return false;
+    const text = String(phrase).trim();
+    if (!text) return false;
+
+    const now = Date.now();
+    this.lastATCSpokenText = text;
+    this.lastATCSpokenTime = now;
+    // 스피커 소리가 마이크로 다시 들어가 루프되지 않도록 발화 중 음성 인식 무시 구간 설정
+    const estimatedMs = Math.max(2400, Math.min(12000, text.length * 145));
+    this._atcSpeakingUntil = now + estimatedMs + 600;
+
+    this.playATCRadioStatic(0.08, false);
+
+    try {
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = options.lang || 'ko-KR';
+        u.rate = options.rate || 1.08;
+        u.pitch = options.pitch || 0.92;
+        u.volume = 1.0;
+
+        // 가능한 경우 한국어 음성 우선 선택
+        if (typeof window.speechSynthesis.getVoices === 'function') {
+          const voices = window.speechSynthesis.getVoices() || [];
+          const koVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('ko'));
+          if (koVoice && u.lang.toLowerCase().startsWith('ko')) {
+            u.voice = koVoice;
+          }
+        }
+
+        let finished = false;
+        const finishRadio = () => {
+          if (finished) return;
+          finished = true;
+          this._atcSpeakingUntil = Date.now() + 550;
+          this.playATCRadioStatic(0.11, true);
+        };
+        u.onend = finishRadio;
+        u.onerror = finishRadio;
+
+        setTimeout(() => {
+          if (!finished && this._atcSpeakingUntil && Date.now() >= this._atcSpeakingUntil) {
+            finishRadio();
+          }
+        }, estimatedMs + 900);
+
+        setTimeout(() => {
+          try {
+            window.speechSynthesis.speak(u);
+          } catch (_) {
+            finishRadio();
+          }
+        }, 120);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  },
+
   setMuted(muted) {
     this.soundEnabled = !muted;
     if (typeof this.persistSoundEnabled === 'function') this.persistSoundEnabled();
