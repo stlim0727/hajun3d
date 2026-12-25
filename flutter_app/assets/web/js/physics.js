@@ -1082,7 +1082,11 @@
     const groundOffset = this._flight3dGroundOffset ?? 3.5;
     if (this.planeGroup) {
       const rawDeltaY = result.position.y - groundOffset;
+      const onFlatAirport = typeof this.isOverAirport === 'function'
+        ? this.isOverAirport(result.position.x, result.position.z)
+        : true;
       const onSolidRunwayWithGear = Boolean(
+        onFlatAirport &&
         (result.telemetry?.wow || core.gear?.onGround) &&
         !result.telemetry?.onWater &&
         !this._isOverWaterSurface &&

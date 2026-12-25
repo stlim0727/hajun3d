@@ -433,6 +433,12 @@
       const yawDeg = rot ? rot.y * radToDeg : null;
       const headingDeg = yawDeg != null ? round2(((headingBaseDeg - yawDeg) % 360 + 360) % 360) : null;
       const groundYM = typeof this.groundY === 'number' ? round2(this.groundY) : null;
+      const tileCache = this._geoTilesSurfaceCache;
+      const geoTilesSurfaceY = (
+        tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY) &&
+        pos && Math.hypot(pos.x - tileCache.x, pos.z - tileCache.z) <= 80
+      ) ? round2(tileCache.surfaceY) : null;
+      const refGroundY = geoTilesSurfaceY != null ? geoTilesSurfaceY : groundYM;
 
       return {
         generatedAt: new Date().toISOString(),
@@ -457,6 +463,7 @@
             ? this.floatingOrigin.debug() : null,
           terrainProviderReady: providerReady,
           terrainProviderHeightM: providerHeight,
+          geoTilesSurfaceY,
           terrainProviderWater: providerReady && typeof this.terrainProvider.isWater === 'function'
             ? this.terrainProvider.isWater(pos.x, pos.z)
             : null
@@ -475,7 +482,7 @@
           verticalSpeed: this.verticalSpeed,
           altitudeM: pos ? round2(pos.y) : null,
           groundYM,
-          aglM: (pos && groundYM != null) ? round2(pos.y - groundYM) : null,
+          aglM: (pos && refGroundY != null) ? round2(pos.y - refGroundY) : null,
           pitchDeg: rot ? round2(rot.x * radToDeg) : null,
           rollDeg: rot ? round2(rot.z * radToDeg) : null,
           yawDeg: round2(yawDeg),
