@@ -25,7 +25,7 @@ var HajunGeoTiles = (() => {
     create: () => create
   });
 
-  // node_modules/three/build/three.module.js
+  // ../../hajun3d/node_modules/three/build/three.module.js
   var three_module_exports = {};
   __export(three_module_exports, {
     ACESFilmicToneMapping: () => ACESFilmicToneMapping,
@@ -474,7 +474,7 @@ var HajunGeoTiles = (() => {
     warnOnce: () => warnOnce
   });
 
-  // node_modules/three/build/three.core.js
+  // ../../hajun3d/node_modules/three/build/three.core.js
   var REVISION = "186";
   var MOUSE = { LEFT: 0, MIDDLE: 1, RIGHT: 2, ROTATE: 0, DOLLY: 1, PAN: 2 };
   var TOUCH = { ROTATE: 0, PAN: 1, DOLLY_PAN: 2, DOLLY_ROTATE: 3 };
@@ -909,36 +909,36 @@ var HajunGeoTiles = (() => {
   function euclideanModulo(n2, m) {
     return (n2 % m + m) % m;
   }
-  function mapLinear(x3, a1, a22, b1, b22) {
-    return b1 + (x3 - a1) * (b22 - b1) / (a22 - a1);
+  function mapLinear(x2, a1, a22, b1, b2) {
+    return b1 + (x2 - a1) * (b2 - b1) / (a22 - a1);
   }
-  function inverseLerp(x3, y2, value) {
-    if (x3 !== y2) {
-      return (value - x3) / (y2 - x3);
+  function inverseLerp(x2, y2, value) {
+    if (x2 !== y2) {
+      return (value - x2) / (y2 - x2);
     } else {
       return 0;
     }
   }
-  function lerp(x3, y2, t2) {
-    return (1 - t2) * x3 + t2 * y2;
+  function lerp(x2, y2, t2) {
+    return (1 - t2) * x2 + t2 * y2;
   }
-  function damp(x3, y2, lambda, dt3) {
-    return lerp(x3, y2, 1 - Math.exp(-lambda * dt3));
+  function damp(x2, y2, lambda, dt3) {
+    return lerp(x2, y2, 1 - Math.exp(-lambda * dt3));
   }
-  function pingpong(x3, length = 1) {
-    return length - Math.abs(euclideanModulo(x3, length * 2) - length);
+  function pingpong(x2, length = 1) {
+    return length - Math.abs(euclideanModulo(x2, length * 2) - length);
   }
-  function smoothstep(x3, min, max) {
-    if (x3 <= min) return 0;
-    if (x3 >= max) return 1;
-    x3 = (x3 - min) / (max - min);
-    return x3 * x3 * (3 - 2 * x3);
+  function smoothstep(x2, min, max) {
+    if (x2 <= min) return 0;
+    if (x2 >= max) return 1;
+    x2 = (x2 - min) / (max - min);
+    return x2 * x2 * (3 - 2 * x2);
   }
-  function smootherstep(x3, min, max) {
-    if (x3 <= min) return 0;
-    if (x3 >= max) return 1;
-    x3 = (x3 - min) / (max - min);
-    return x3 * x3 * x3 * (x3 * (x3 * 6 - 15) + 10);
+  function smootherstep(x2, min, max) {
+    if (x2 <= min) return 0;
+    if (x2 >= max) return 1;
+    x2 = (x2 - min) / (max - min);
+    return x2 * x2 * x2 * (x2 * (x2 * 6 - 15) + 10);
   }
   function randInt(low, high) {
     return low + Math.floor(Math.random() * (high - low + 1));
@@ -971,11 +971,11 @@ var HajunGeoTiles = (() => {
   function floorPowerOfTwo(value) {
     return Math.pow(2, Math.floor(Math.log(value) / Math.LN2));
   }
-  function setQuaternionFromProperEuler(q2, a3, b3, c3, order) {
+  function setQuaternionFromProperEuler(q2, a3, b2, c3, order) {
     const cos = Math.cos;
     const sin = Math.sin;
-    const c22 = cos(b3 / 2);
-    const s22 = sin(b3 / 2);
+    const c22 = cos(b2 / 2);
+    const s22 = sin(b2 / 2);
     const c13 = cos((a3 + c3) / 2);
     const s13 = sin((a3 + c3) / 2);
     const c1_3 = cos((a3 - c3) / 2);
@@ -1298,8 +1298,8 @@ var HajunGeoTiles = (() => {
      * @param {number} [x=0] - The x value of this vector.
      * @param {number} [y=0] - The y value of this vector.
      */
-    constructor(x3 = 0, y2 = 0) {
-      this.x = x3;
+    constructor(x2 = 0, y2 = 0) {
+      this.x = x2;
       this.y = y2;
     }
     /**
@@ -1331,8 +1331,8 @@ var HajunGeoTiles = (() => {
      * @param {number} y - The value of the y component.
      * @return {Vector2} A reference to this vector.
      */
-    set(x3, y2) {
-      this.x = x3;
+    set(x2, y2) {
+      this.x = x2;
       this.y = y2;
       return this;
     }
@@ -1353,8 +1353,8 @@ var HajunGeoTiles = (() => {
      * @param {number} x - The value to set.
      * @return {Vector2} A reference to this vector.
      */
-    setX(x3) {
-      this.x = x3;
+    setX(x2) {
+      this.x = x2;
       return this;
     }
     /**
@@ -1451,9 +1451,9 @@ var HajunGeoTiles = (() => {
      * @param {Vector2} b - The second vector.
      * @return {Vector2} A reference to this vector.
      */
-    addVectors(a3, b3) {
-      this.x = a3.x + b3.x;
-      this.y = a3.y + b3.y;
+    addVectors(a3, b2) {
+      this.x = a3.x + b2.x;
+      this.y = a3.y + b2.y;
       return this;
     }
     /**
@@ -1497,9 +1497,9 @@ var HajunGeoTiles = (() => {
      * @param {Vector2} b - The second vector.
      * @return {Vector2} A reference to this vector.
      */
-    subVectors(a3, b3) {
-      this.x = a3.x - b3.x;
-      this.y = a3.y - b3.y;
+    subVectors(a3, b2) {
+      this.x = a3.x - b2.x;
+      this.y = a3.y - b2.y;
       return this;
     }
     /**
@@ -1552,10 +1552,10 @@ var HajunGeoTiles = (() => {
      * @return {Vector2} A reference to this vector.
      */
     applyMatrix3(m) {
-      const x3 = this.x, y2 = this.y;
+      const x2 = this.x, y2 = this.y;
       const e = m.elements;
-      this.x = e[0] * x3 + e[3] * y2 + e[6];
-      this.y = e[1] * x3 + e[4] * y2 + e[7];
+      this.x = e[0] * x2 + e[3] * y2 + e[6];
+      this.y = e[1] * x2 + e[4] * y2 + e[7];
       return this;
     }
     /**
@@ -1876,10 +1876,10 @@ var HajunGeoTiles = (() => {
      */
     rotateAround(center, angle) {
       const c3 = Math.cos(angle), s3 = Math.sin(angle);
-      const x3 = this.x - center.x;
+      const x2 = this.x - center.x;
       const y2 = this.y - center.y;
-      this.x = x3 * c3 - y2 * s3 + center.x;
-      this.y = x3 * s3 + y2 * c3 + center.y;
+      this.x = x2 * c3 - y2 * s3 + center.x;
+      this.y = x2 * s3 + y2 * c3 + center.y;
       return this;
     }
     /**
@@ -1909,9 +1909,9 @@ var HajunGeoTiles = (() => {
      * @param {number} [z=0] - The z value of this quaternion.
      * @param {number} [w=1] - The w value of this quaternion.
      */
-    constructor(x3 = 0, y2 = 0, z3 = 0, w3 = 1) {
+    constructor(x2 = 0, y2 = 0, z3 = 0, w3 = 1) {
       this.isQuaternion = true;
-      this._x = x3;
+      this._x = x2;
       this._y = y2;
       this._z = z3;
       this._w = w3;
@@ -2057,8 +2057,8 @@ var HajunGeoTiles = (() => {
      * @param {number} w - The w value of this quaternion.
      * @return {Quaternion} A reference to this quaternion.
      */
-    set(x3, y2, z3, w3) {
-      this._x = x3;
+    set(x2, y2, z3, w3) {
+      this._x = x2;
       this._y = y2;
       this._z = z3;
       this._w = w3;
@@ -2096,13 +2096,13 @@ var HajunGeoTiles = (() => {
      * @return {Quaternion} A reference to this quaternion.
      */
     setFromEuler(euler, update = true) {
-      const x3 = euler._x, y2 = euler._y, z3 = euler._z, order = euler._order;
+      const x2 = euler._x, y2 = euler._y, z3 = euler._z, order = euler._order;
       const cos = Math.cos;
       const sin = Math.sin;
-      const c1 = cos(x3 / 2);
+      const c1 = cos(x2 / 2);
       const c22 = cos(y2 / 2);
       const c3 = cos(z3 / 2);
-      const s1 = sin(x3 / 2);
+      const s1 = sin(x2 / 2);
       const s22 = sin(y2 / 2);
       const s3 = sin(z3 / 2);
       switch (order) {
@@ -2364,9 +2364,9 @@ var HajunGeoTiles = (() => {
      * @param {Quaternion} b - The second quaternion.
      * @return {Quaternion} A reference to this quaternion.
      */
-    multiplyQuaternions(a3, b3) {
+    multiplyQuaternions(a3, b2) {
       const qax = a3._x, qay = a3._y, qaz = a3._z, qaw = a3._w;
-      const qbx = b3._x, qby = b3._y, qbz = b3._z, qbw = b3._w;
+      const qbx = b2._x, qby = b2._y, qbz = b2._z, qbw = b2._w;
       this._x = qax * qbw + qaw * qbx + qay * qbz - qaz * qby;
       this._y = qay * qbw + qaw * qby + qaz * qbx - qax * qbz;
       this._z = qaz * qbw + qaw * qbz + qax * qby - qay * qbx;
@@ -2382,10 +2382,10 @@ var HajunGeoTiles = (() => {
      * @return {Quaternion} A reference to this quaternion.
      */
     slerp(qb, t2) {
-      let x3 = qb._x, y2 = qb._y, z3 = qb._z, w3 = qb._w;
+      let x2 = qb._x, y2 = qb._y, z3 = qb._z, w3 = qb._w;
       let dot = this.dot(qb);
       if (dot < 0) {
-        x3 = -x3;
+        x2 = -x2;
         y2 = -y2;
         z3 = -z3;
         w3 = -w3;
@@ -2397,13 +2397,13 @@ var HajunGeoTiles = (() => {
         const sin = Math.sin(theta);
         s3 = Math.sin(s3 * theta) / sin;
         t2 = Math.sin(t2 * theta) / sin;
-        this._x = this._x * s3 + x3 * t2;
+        this._x = this._x * s3 + x2 * t2;
         this._y = this._y * s3 + y2 * t2;
         this._z = this._z * s3 + z3 * t2;
         this._w = this._w * s3 + w3 * t2;
         this._onChangeCallback();
       } else {
-        this._x = this._x * s3 + x3 * t2;
+        this._x = this._x * s3 + x2 * t2;
         this._y = this._y * s3 + y2 * t2;
         this._z = this._z * s3 + z3 * t2;
         this._w = this._w * s3 + w3 * t2;
@@ -2525,8 +2525,8 @@ var HajunGeoTiles = (() => {
      * @param {number} [y=0] - The y value of this vector.
      * @param {number} [z=0] - The z value of this vector.
      */
-    constructor(x3 = 0, y2 = 0, z3 = 0) {
-      this.x = x3;
+    constructor(x2 = 0, y2 = 0, z3 = 0) {
+      this.x = x2;
       this.y = y2;
       this.z = z3;
     }
@@ -2538,9 +2538,9 @@ var HajunGeoTiles = (() => {
      * @param {number} z - The value of the z component.
      * @return {Vector3} A reference to this vector.
      */
-    set(x3, y2, z3) {
+    set(x2, y2, z3) {
       if (z3 === void 0) z3 = this.z;
-      this.x = x3;
+      this.x = x2;
       this.y = y2;
       this.z = z3;
       return this;
@@ -2563,8 +2563,8 @@ var HajunGeoTiles = (() => {
      * @param {number} x - The value to set.
      * @return {Vector3} A reference to this vector.
      */
-    setX(x3) {
-      this.x = x3;
+    setX(x2) {
+      this.x = x2;
       return this;
     }
     /**
@@ -2679,10 +2679,10 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} b - The second vector.
      * @return {Vector3} A reference to this vector.
      */
-    addVectors(a3, b3) {
-      this.x = a3.x + b3.x;
-      this.y = a3.y + b3.y;
-      this.z = a3.z + b3.z;
+    addVectors(a3, b2) {
+      this.x = a3.x + b2.x;
+      this.y = a3.y + b2.y;
+      this.z = a3.z + b2.z;
       return this;
     }
     /**
@@ -2729,10 +2729,10 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} b - The second vector.
      * @return {Vector3} A reference to this vector.
      */
-    subVectors(a3, b3) {
-      this.x = a3.x - b3.x;
-      this.y = a3.y - b3.y;
-      this.z = a3.z - b3.z;
+    subVectors(a3, b2) {
+      this.x = a3.x - b2.x;
+      this.y = a3.y - b2.y;
+      this.z = a3.z - b2.z;
       return this;
     }
     /**
@@ -2766,10 +2766,10 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} b - The second vector.
      * @return {Vector3} A reference to this vector.
      */
-    multiplyVectors(a3, b3) {
-      this.x = a3.x * b3.x;
-      this.y = a3.y * b3.y;
-      this.z = a3.z * b3.z;
+    multiplyVectors(a3, b2) {
+      this.x = a3.x * b2.x;
+      this.y = a3.y * b2.y;
+      this.z = a3.z * b2.z;
       return this;
     }
     /**
@@ -2798,11 +2798,11 @@ var HajunGeoTiles = (() => {
      * @return {Vector3} A reference to this vector.
      */
     applyMatrix3(m) {
-      const x3 = this.x, y2 = this.y, z3 = this.z;
+      const x2 = this.x, y2 = this.y, z3 = this.z;
       const e = m.elements;
-      this.x = e[0] * x3 + e[3] * y2 + e[6] * z3;
-      this.y = e[1] * x3 + e[4] * y2 + e[7] * z3;
-      this.z = e[2] * x3 + e[5] * y2 + e[8] * z3;
+      this.x = e[0] * x2 + e[3] * y2 + e[6] * z3;
+      this.y = e[1] * x2 + e[4] * y2 + e[7] * z3;
+      this.z = e[2] * x2 + e[5] * y2 + e[8] * z3;
       return this;
     }
     /**
@@ -2823,12 +2823,12 @@ var HajunGeoTiles = (() => {
      * @return {Vector3} A reference to this vector.
      */
     applyMatrix4(m) {
-      const x3 = this.x, y2 = this.y, z3 = this.z;
+      const x2 = this.x, y2 = this.y, z3 = this.z;
       const e = m.elements;
-      const w3 = 1 / (e[3] * x3 + e[7] * y2 + e[11] * z3 + e[15]);
-      this.x = (e[0] * x3 + e[4] * y2 + e[8] * z3 + e[12]) * w3;
-      this.y = (e[1] * x3 + e[5] * y2 + e[9] * z3 + e[13]) * w3;
-      this.z = (e[2] * x3 + e[6] * y2 + e[10] * z3 + e[14]) * w3;
+      const w3 = 1 / (e[3] * x2 + e[7] * y2 + e[11] * z3 + e[15]);
+      this.x = (e[0] * x2 + e[4] * y2 + e[8] * z3 + e[12]) * w3;
+      this.y = (e[1] * x2 + e[5] * y2 + e[9] * z3 + e[13]) * w3;
+      this.z = (e[2] * x2 + e[6] * y2 + e[10] * z3 + e[14]) * w3;
       return this;
     }
     /**
@@ -2876,11 +2876,11 @@ var HajunGeoTiles = (() => {
      * @return {Vector3} A reference to this vector.
      */
     transformDirection(m) {
-      const x3 = this.x, y2 = this.y, z3 = this.z;
+      const x2 = this.x, y2 = this.y, z3 = this.z;
       const e = m.elements;
-      this.x = e[0] * x3 + e[4] * y2 + e[8] * z3;
-      this.y = e[1] * x3 + e[5] * y2 + e[9] * z3;
-      this.z = e[2] * x3 + e[6] * y2 + e[10] * z3;
+      this.x = e[0] * x2 + e[4] * y2 + e[8] * z3;
+      this.y = e[1] * x2 + e[5] * y2 + e[9] * z3;
+      this.z = e[2] * x2 + e[6] * y2 + e[10] * z3;
       return this.normalize();
     }
     /**
@@ -3134,9 +3134,9 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} b - The second vector.
      * @return {Vector3} A reference to this vector.
      */
-    crossVectors(a3, b3) {
+    crossVectors(a3, b2) {
       const ax = a3.x, ay = a3.y, az = a3.z;
-      const bx = b3.x, by = b3.y, bz = b3.z;
+      const bx = b2.x, by = b2.y, bz = b2.z;
       this.x = ay * bz - az * by;
       this.y = az * bx - ax * bz;
       this.z = ax * by - ay * bx;
@@ -3584,9 +3584,9 @@ var HajunGeoTiles = (() => {
      * @param {Matrix3} b - The second matrix.
      * @return {Matrix3} A reference to this matrix.
      */
-    multiplyMatrices(a3, b3) {
+    multiplyMatrices(a3, b2) {
       const ae = a3.elements;
-      const be2 = b3.elements;
+      const be2 = b2.elements;
       const te2 = this.elements;
       const a11 = ae[0], a12 = ae[3], a13 = ae[6];
       const a21 = ae[1], a22 = ae[4], a23 = ae[7];
@@ -3631,8 +3631,8 @@ var HajunGeoTiles = (() => {
      */
     determinant() {
       const te2 = this.elements;
-      const a3 = te2[0], b3 = te2[1], c3 = te2[2], d2 = te2[3], e = te2[4], f = te2[5], g2 = te2[6], h = te2[7], i3 = te2[8];
-      return a3 * e * i3 - a3 * f * h - b3 * d2 * i3 + b3 * f * g2 + c3 * d2 * h - c3 * e * g2;
+      const a3 = te2[0], b2 = te2[1], c3 = te2[2], d2 = te2[3], e = te2[4], f = te2[5], g2 = te2[6], h = te2[7], i3 = te2[8];
+      return a3 * e * i3 - a3 * f * h - b2 * d2 * i3 + b2 * f * g2 + c3 * d2 * h - c3 * e * g2;
     }
     /**
      * Inverts this matrix, using the [analytic method](https://en.wikipedia.org/wiki/Invertible_matrix#Analytic_solution).
@@ -3778,15 +3778,15 @@ var HajunGeoTiles = (() => {
      * @param {number} y - The amount to translate in the Y axis.
      * @return {Matrix3} A reference to this matrix.
      */
-    makeTranslation(x3, y2) {
-      if (x3.isVector2) {
+    makeTranslation(x2, y2) {
+      if (x2.isVector2) {
         this.set(
           1,
           0,
-          x3.x,
+          x2.x,
           0,
           1,
-          x3.y,
+          x2.y,
           0,
           0,
           1
@@ -3795,7 +3795,7 @@ var HajunGeoTiles = (() => {
         this.set(
           1,
           0,
-          x3,
+          x2,
           0,
           1,
           y2,
@@ -3835,9 +3835,9 @@ var HajunGeoTiles = (() => {
      * @param {number} y - The amount to scale in the Y axis.
      * @return {Matrix3} A reference to this matrix.
      */
-    makeScale(x3, y2) {
+    makeScale(x2, y2) {
       this.set(
-        x3,
+        x2,
         0,
         0,
         0,
@@ -4563,8 +4563,8 @@ var HajunGeoTiles = (() => {
      * @param {number} [z=0] - The z value of this vector.
      * @param {number} [w=1] - The w value of this vector.
      */
-    constructor(x3 = 0, y2 = 0, z3 = 0, w3 = 1) {
-      this.x = x3;
+    constructor(x2 = 0, y2 = 0, z3 = 0, w3 = 1) {
+      this.x = x2;
       this.y = y2;
       this.z = z3;
       this.w = w3;
@@ -4600,8 +4600,8 @@ var HajunGeoTiles = (() => {
      * @param {number} w - The value of the w component.
      * @return {Vector4} A reference to this vector.
      */
-    set(x3, y2, z3, w3) {
-      this.x = x3;
+    set(x2, y2, z3, w3) {
+      this.x = x2;
       this.y = y2;
       this.z = z3;
       this.w = w3;
@@ -4626,8 +4626,8 @@ var HajunGeoTiles = (() => {
      * @param {number} x - The value to set.
      * @return {Vector4} A reference to this vector.
      */
-    setX(x3) {
-      this.x = x3;
+    setX(x2) {
+      this.x = x2;
       return this;
     }
     /**
@@ -4762,11 +4762,11 @@ var HajunGeoTiles = (() => {
      * @param {Vector4} b - The second vector.
      * @return {Vector4} A reference to this vector.
      */
-    addVectors(a3, b3) {
-      this.x = a3.x + b3.x;
-      this.y = a3.y + b3.y;
-      this.z = a3.z + b3.z;
-      this.w = a3.w + b3.w;
+    addVectors(a3, b2) {
+      this.x = a3.x + b2.x;
+      this.y = a3.y + b2.y;
+      this.z = a3.z + b2.z;
+      this.w = a3.w + b2.w;
       return this;
     }
     /**
@@ -4816,11 +4816,11 @@ var HajunGeoTiles = (() => {
      * @param {Vector4} b - The second vector.
      * @return {Vector4} A reference to this vector.
      */
-    subVectors(a3, b3) {
-      this.x = a3.x - b3.x;
-      this.y = a3.y - b3.y;
-      this.z = a3.z - b3.z;
-      this.w = a3.w - b3.w;
+    subVectors(a3, b2) {
+      this.x = a3.x - b2.x;
+      this.y = a3.y - b2.y;
+      this.z = a3.z - b2.z;
+      this.w = a3.w - b2.w;
       return this;
     }
     /**
@@ -4856,12 +4856,12 @@ var HajunGeoTiles = (() => {
      * @return {Vector4} A reference to this vector.
      */
     applyMatrix4(m) {
-      const x3 = this.x, y2 = this.y, z3 = this.z, w3 = this.w;
+      const x2 = this.x, y2 = this.y, z3 = this.z, w3 = this.w;
       const e = m.elements;
-      this.x = e[0] * x3 + e[4] * y2 + e[8] * z3 + e[12] * w3;
-      this.y = e[1] * x3 + e[5] * y2 + e[9] * z3 + e[13] * w3;
-      this.z = e[2] * x3 + e[6] * y2 + e[10] * z3 + e[14] * w3;
-      this.w = e[3] * x3 + e[7] * y2 + e[11] * z3 + e[15] * w3;
+      this.x = e[0] * x2 + e[4] * y2 + e[8] * z3 + e[12] * w3;
+      this.y = e[1] * x2 + e[5] * y2 + e[9] * z3 + e[13] * w3;
+      this.z = e[2] * x2 + e[6] * y2 + e[10] * z3 + e[14] * w3;
+      this.w = e[3] * x2 + e[7] * y2 + e[11] * z3 + e[15] * w3;
       return this;
     }
     /**
@@ -4915,7 +4915,7 @@ var HajunGeoTiles = (() => {
      * @return {Vector4} A reference to this vector.
      */
     setAxisAngleFromRotationMatrix(m) {
-      let angle, x3, y2, z3;
+      let angle, x2, y2, z3;
       const epsilon = 0.01, epsilon2 = 0.1, te2 = m.elements, m11 = te2[0], m12 = te2[4], m13 = te2[8], m21 = te2[1], m22 = te2[5], m23 = te2[9], m31 = te2[2], m32 = te2[6], m33 = te2[10];
       if (Math.abs(m12 - m21) < epsilon && Math.abs(m13 - m31) < epsilon && Math.abs(m23 - m32) < epsilon) {
         if (Math.abs(m12 + m21) < epsilon2 && Math.abs(m13 + m31) < epsilon2 && Math.abs(m23 + m32) < epsilon2 && Math.abs(m11 + m22 + m33 - 3) < epsilon2) {
@@ -4931,36 +4931,36 @@ var HajunGeoTiles = (() => {
         const yz = (m23 + m32) / 4;
         if (xx > yy && xx > zz) {
           if (xx < epsilon) {
-            x3 = 0;
+            x2 = 0;
             y2 = 0.707106781;
             z3 = 0.707106781;
           } else {
-            x3 = Math.sqrt(xx);
-            y2 = xy / x3;
-            z3 = xz / x3;
+            x2 = Math.sqrt(xx);
+            y2 = xy / x2;
+            z3 = xz / x2;
           }
         } else if (yy > zz) {
           if (yy < epsilon) {
-            x3 = 0.707106781;
+            x2 = 0.707106781;
             y2 = 0;
             z3 = 0.707106781;
           } else {
             y2 = Math.sqrt(yy);
-            x3 = xy / y2;
+            x2 = xy / y2;
             z3 = yz / y2;
           }
         } else {
           if (zz < epsilon) {
-            x3 = 0.707106781;
+            x2 = 0.707106781;
             y2 = 0.707106781;
             z3 = 0;
           } else {
             z3 = Math.sqrt(zz);
-            x3 = xz / z3;
+            x2 = xz / z3;
             y2 = yz / z3;
           }
         }
-        this.set(x3, y2, z3, angle);
+        this.set(x2, y2, z3, angle);
         return this;
       }
       let s3 = Math.sqrt((m32 - m23) * (m32 - m23) + (m13 - m31) * (m13 - m31) + (m21 - m12) * (m21 - m12));
@@ -5934,45 +5934,45 @@ var HajunGeoTiles = (() => {
      */
     makeRotationFromEuler(euler) {
       const te2 = this.elements;
-      const x3 = euler.x, y2 = euler.y, z3 = euler.z;
-      const a3 = Math.cos(x3), b3 = Math.sin(x3);
+      const x2 = euler.x, y2 = euler.y, z3 = euler.z;
+      const a3 = Math.cos(x2), b2 = Math.sin(x2);
       const c3 = Math.cos(y2), d2 = Math.sin(y2);
       const e = Math.cos(z3), f = Math.sin(z3);
       if (euler.order === "XYZ") {
-        const ae = a3 * e, af = a3 * f, be2 = b3 * e, bf = b3 * f;
+        const ae = a3 * e, af = a3 * f, be2 = b2 * e, bf = b2 * f;
         te2[0] = c3 * e;
         te2[4] = -c3 * f;
         te2[8] = d2;
         te2[1] = af + be2 * d2;
         te2[5] = ae - bf * d2;
-        te2[9] = -b3 * c3;
+        te2[9] = -b2 * c3;
         te2[2] = bf - ae * d2;
         te2[6] = be2 + af * d2;
         te2[10] = a3 * c3;
       } else if (euler.order === "YXZ") {
         const ce2 = c3 * e, cf = c3 * f, de2 = d2 * e, df = d2 * f;
-        te2[0] = ce2 + df * b3;
-        te2[4] = de2 * b3 - cf;
+        te2[0] = ce2 + df * b2;
+        te2[4] = de2 * b2 - cf;
         te2[8] = a3 * d2;
         te2[1] = a3 * f;
         te2[5] = a3 * e;
-        te2[9] = -b3;
-        te2[2] = cf * b3 - de2;
-        te2[6] = df + ce2 * b3;
+        te2[9] = -b2;
+        te2[2] = cf * b2 - de2;
+        te2[6] = df + ce2 * b2;
         te2[10] = a3 * c3;
       } else if (euler.order === "ZXY") {
         const ce2 = c3 * e, cf = c3 * f, de2 = d2 * e, df = d2 * f;
-        te2[0] = ce2 - df * b3;
+        te2[0] = ce2 - df * b2;
         te2[4] = -a3 * f;
-        te2[8] = de2 + cf * b3;
-        te2[1] = cf + de2 * b3;
+        te2[8] = de2 + cf * b2;
+        te2[1] = cf + de2 * b2;
         te2[5] = a3 * e;
-        te2[9] = df - ce2 * b3;
+        te2[9] = df - ce2 * b2;
         te2[2] = -a3 * d2;
-        te2[6] = b3;
+        te2[6] = b2;
         te2[10] = a3 * c3;
       } else if (euler.order === "ZYX") {
-        const ae = a3 * e, af = a3 * f, be2 = b3 * e, bf = b3 * f;
+        const ae = a3 * e, af = a3 * f, be2 = b2 * e, bf = b2 * f;
         te2[0] = c3 * e;
         te2[4] = be2 * d2 - af;
         te2[8] = ae * d2 + bf;
@@ -5980,21 +5980,21 @@ var HajunGeoTiles = (() => {
         te2[5] = bf * d2 + ae;
         te2[9] = af * d2 - be2;
         te2[2] = -d2;
-        te2[6] = b3 * c3;
+        te2[6] = b2 * c3;
         te2[10] = a3 * c3;
       } else if (euler.order === "YZX") {
-        const ac = a3 * c3, ad = a3 * d2, bc2 = b3 * c3, bd = b3 * d2;
+        const ac = a3 * c3, ad = a3 * d2, bc2 = b2 * c3, bd = b2 * d2;
         te2[0] = c3 * e;
         te2[4] = bd - ac * f;
         te2[8] = bc2 * f + ad;
         te2[1] = f;
         te2[5] = a3 * e;
-        te2[9] = -b3 * e;
+        te2[9] = -b2 * e;
         te2[2] = -d2 * e;
         te2[6] = ad * f + bc2;
         te2[10] = ac - bd * f;
       } else if (euler.order === "XZY") {
-        const ac = a3 * c3, ad = a3 * d2, bc2 = b3 * c3, bd = b3 * d2;
+        const ac = a3 * c3, ad = a3 * d2, bc2 = b2 * c3, bd = b2 * d2;
         te2[0] = c3 * e;
         te2[4] = -f;
         te2[8] = d2 * e;
@@ -6002,7 +6002,7 @@ var HajunGeoTiles = (() => {
         te2[5] = a3 * e;
         te2[9] = ad * f - bc2;
         te2[2] = bc2 * f - ad;
-        te2[6] = b3 * e;
+        te2[6] = b2 * e;
         te2[10] = bd * f + ac;
       }
       te2[3] = 0;
@@ -6090,9 +6090,9 @@ var HajunGeoTiles = (() => {
      * @param {Matrix4} b - The second matrix.
      * @return {Matrix4} A reference to this matrix.
      */
-    multiplyMatrices(a3, b3) {
+    multiplyMatrices(a3, b2) {
       const ae = a3.elements;
-      const be2 = b3.elements;
+      const be2 = b2.elements;
       const te2 = this.elements;
       const a11 = ae[0], a12 = ae[4], a13 = ae[8], a14 = ae[12];
       const a21 = ae[1], a22 = ae[5], a23 = ae[9], a24 = ae[13];
@@ -6220,14 +6220,14 @@ var HajunGeoTiles = (() => {
      * @param {number} z - The z component of the vector.
      * @return {Matrix4} A reference to this matrix.
      */
-    setPosition(x3, y2, z3) {
+    setPosition(x2, y2, z3) {
       const te2 = this.elements;
-      if (x3.isVector3) {
-        te2[12] = x3.x;
-        te2[13] = x3.y;
-        te2[14] = x3.z;
+      if (x2.isVector3) {
+        te2[12] = x2.x;
+        te2[13] = x2.y;
+        te2[14] = x2.z;
       } else {
-        te2[12] = x3;
+        te2[12] = x2;
         te2[13] = y2;
         te2[14] = z3;
       }
@@ -6271,17 +6271,17 @@ var HajunGeoTiles = (() => {
      */
     scale(v2) {
       const te2 = this.elements;
-      const x3 = v2.x, y2 = v2.y, z3 = v2.z;
-      te2[0] *= x3;
+      const x2 = v2.x, y2 = v2.y, z3 = v2.z;
+      te2[0] *= x2;
       te2[4] *= y2;
       te2[8] *= z3;
-      te2[1] *= x3;
+      te2[1] *= x2;
       te2[5] *= y2;
       te2[9] *= z3;
-      te2[2] *= x3;
+      te2[2] *= x2;
       te2[6] *= y2;
       te2[10] *= z3;
-      te2[3] *= x3;
+      te2[3] *= x2;
       te2[7] *= y2;
       te2[11] *= z3;
       return this;
@@ -6306,21 +6306,21 @@ var HajunGeoTiles = (() => {
      * @param {number} z - The amount to translate in the z axis.
      * @return {Matrix4} A reference to this matrix.
      */
-    makeTranslation(x3, y2, z3) {
-      if (x3.isVector3) {
+    makeTranslation(x2, y2, z3) {
+      if (x2.isVector3) {
         this.set(
           1,
           0,
           0,
-          x3.x,
+          x2.x,
           0,
           1,
           0,
-          x3.y,
+          x2.y,
           0,
           0,
           1,
-          x3.z,
+          x2.z,
           0,
           0,
           0,
@@ -6331,7 +6331,7 @@ var HajunGeoTiles = (() => {
           1,
           0,
           0,
-          x3,
+          x2,
           0,
           1,
           0,
@@ -6447,19 +6447,19 @@ var HajunGeoTiles = (() => {
       const c3 = Math.cos(angle);
       const s3 = Math.sin(angle);
       const t2 = 1 - c3;
-      const x3 = axis.x, y2 = axis.y, z3 = axis.z;
-      const tx = t2 * x3, ty = t2 * y2;
+      const x2 = axis.x, y2 = axis.y, z3 = axis.z;
+      const tx = t2 * x2, ty = t2 * y2;
       this.set(
-        tx * x3 + c3,
+        tx * x2 + c3,
         tx * y2 - s3 * z3,
         tx * z3 + s3 * y2,
         0,
         tx * y2 + s3 * z3,
         ty * y2 + c3,
-        ty * z3 - s3 * x3,
+        ty * z3 - s3 * x2,
         0,
         tx * z3 - s3 * y2,
-        ty * z3 + s3 * x3,
+        ty * z3 + s3 * x2,
         t2 * z3 * z3 + c3,
         0,
         0,
@@ -6477,9 +6477,9 @@ var HajunGeoTiles = (() => {
      * @param {number} z - The amount to scale in the Z axis.
      * @return {Matrix4} A reference to this matrix.
      */
-    makeScale(x3, y2, z3) {
+    makeScale(x2, y2, z3) {
       this.set(
-        x3,
+        x2,
         0,
         0,
         0,
@@ -6541,9 +6541,9 @@ var HajunGeoTiles = (() => {
      */
     compose(position, quaternion, scale) {
       const te2 = this.elements;
-      const x3 = quaternion._x, y2 = quaternion._y, z3 = quaternion._z, w3 = quaternion._w;
-      const x22 = x3 + x3, y22 = y2 + y2, z22 = z3 + z3;
-      const xx = x3 * x22, xy = x3 * y22, xz = x3 * z22;
+      const x2 = quaternion._x, y2 = quaternion._y, z3 = quaternion._z, w3 = quaternion._w;
+      const x22 = x2 + x2, y22 = y2 + y2, z22 = z3 + z3;
+      const xx = x2 * x22, xy = x2 * y22, xz = x2 * z22;
       const yy = y2 * y22, yz = y2 * z22, zz = z3 * z22;
       const wx = w3 * x22, wy = w3 * y22, wz = w3 * z22;
       const sx = scale.x, sy = scale.y, sz = scale.z;
@@ -6628,10 +6628,10 @@ var HajunGeoTiles = (() => {
     	 */
     makePerspective(left, right, top, bottom, near, far, coordinateSystem = WebGLCoordinateSystem, reversedDepth = false) {
       const te2 = this.elements;
-      const x3 = 2 * near / (right - left);
+      const x2 = 2 * near / (right - left);
       const y2 = 2 * near / (top - bottom);
       const a3 = (right + left) / (right - left);
-      const b3 = (top + bottom) / (top - bottom);
+      const b2 = (top + bottom) / (top - bottom);
       let c3, d2;
       if (reversedDepth) {
         c3 = near / (far - near);
@@ -6647,13 +6647,13 @@ var HajunGeoTiles = (() => {
           throw new Error("THREE.Matrix4.makePerspective(): Invalid coordinate system: " + coordinateSystem);
         }
       }
-      te2[0] = x3;
+      te2[0] = x2;
       te2[4] = 0;
       te2[8] = a3;
       te2[12] = 0;
       te2[1] = 0;
       te2[5] = y2;
-      te2[9] = b3;
+      te2[9] = b2;
       te2[13] = 0;
       te2[2] = 0;
       te2[6] = 0;
@@ -6681,10 +6681,10 @@ var HajunGeoTiles = (() => {
     	 */
     makeOrthographic(left, right, top, bottom, near, far, coordinateSystem = WebGLCoordinateSystem, reversedDepth = false) {
       const te2 = this.elements;
-      const x3 = 2 / (right - left);
+      const x2 = 2 / (right - left);
       const y2 = 2 / (top - bottom);
       const a3 = -(right + left) / (right - left);
-      const b3 = -(top + bottom) / (top - bottom);
+      const b2 = -(top + bottom) / (top - bottom);
       let c3, d2;
       if (reversedDepth) {
         c3 = 1 / (far - near);
@@ -6700,14 +6700,14 @@ var HajunGeoTiles = (() => {
           throw new Error("THREE.Matrix4.makeOrthographic(): Invalid coordinate system: " + coordinateSystem);
         }
       }
-      te2[0] = x3;
+      te2[0] = x2;
       te2[4] = 0;
       te2[8] = 0;
       te2[12] = a3;
       te2[1] = 0;
       te2[5] = y2;
       te2[9] = 0;
-      te2[13] = b3;
+      te2[13] = b2;
       te2[2] = 0;
       te2[6] = 0;
       te2[10] = c3;
@@ -6794,9 +6794,9 @@ var HajunGeoTiles = (() => {
      * @param {number} [z=0] - The angle of the z axis in radians.
      * @param {string} [order=Euler.DEFAULT_ORDER] - A string representing the order that the rotations are applied.
      */
-    constructor(x3 = 0, y2 = 0, z3 = 0, order = _Euler.DEFAULT_ORDER) {
+    constructor(x2 = 0, y2 = 0, z3 = 0, order = _Euler.DEFAULT_ORDER) {
       this.isEuler = true;
-      this._x = x3;
+      this._x = x2;
       this._y = y2;
       this._z = z3;
       this._order = order;
@@ -6862,8 +6862,8 @@ var HajunGeoTiles = (() => {
      * @param {string} [order] - A string representing the order that the rotations are applied.
      * @return {Euler} A reference to this Euler instance.
      */
-    set(x3, y2, z3, order = this._order) {
-      this._x = x3;
+    set(x2, y2, z3, order = this._order) {
+      this._x = x2;
       this._y = y2;
       this._z = z3;
       this._order = order;
@@ -7485,11 +7485,11 @@ var HajunGeoTiles = (() => {
      * @param {number} [y] - The y coordinate in world space.
      * @param {number} [z] - The z coordinate in world space.
      */
-    lookAt(x3, y2, z3) {
-      if (x3.isVector3) {
-        _target.copy(x3);
+    lookAt(x2, y2, z3) {
+      if (x2.isVector3) {
+        _target.copy(x2);
       } else {
-        _target.set(x3, y2, z3);
+        _target.set(x2, y2, z3);
       }
       const parent = this.parent;
       this.updateWorldMatrix(true, false);
@@ -8533,12 +8533,12 @@ var HajunGeoTiles = (() => {
      * @param {number} [g] - The green component.
      * @param {number} [b] - The blue component.
      */
-    constructor(r2, g2, b3) {
+    constructor(r2, g2, b2) {
       this.isColor = true;
       this.r = 1;
       this.g = 1;
       this.b = 1;
-      return this.set(r2, g2, b3);
+      return this.set(r2, g2, b2);
     }
     /**
      * Sets the colors's components from the given values.
@@ -8549,8 +8549,8 @@ var HajunGeoTiles = (() => {
      * @param {number} [b] - The blue component.
      * @return {Color} A reference to this color.
      */
-    set(r2, g2, b3) {
-      if (g2 === void 0 && b3 === void 0) {
+    set(r2, g2, b2) {
+      if (g2 === void 0 && b2 === void 0) {
         const value = r2;
         if (value && value.isColor) {
           this.copy(value);
@@ -8560,7 +8560,7 @@ var HajunGeoTiles = (() => {
           this.setStyle(value);
         }
       } else {
-        this.setRGB(r2, g2, b3);
+        this.setRGB(r2, g2, b2);
       }
       return this;
     }
@@ -8600,10 +8600,10 @@ var HajunGeoTiles = (() => {
      * @param {string} [colorSpace=ColorManagement.workingColorSpace] - The color space.
      * @return {Color} A reference to this color.
      */
-    setRGB(r2, g2, b3, colorSpace = ColorManagement.workingColorSpace) {
+    setRGB(r2, g2, b2, colorSpace = ColorManagement.workingColorSpace) {
       this.r = r2;
       this.g = g2;
-      this.b = b3;
+      this.b = b2;
       ColorManagement.colorSpaceToWorking(this, colorSpace);
       return this;
     }
@@ -8826,9 +8826,9 @@ var HajunGeoTiles = (() => {
      */
     getHSL(target, colorSpace = ColorManagement.workingColorSpace) {
       ColorManagement.workingToColorSpace(_color.copy(this), colorSpace);
-      const r2 = _color.r, g2 = _color.g, b3 = _color.b;
-      const max = Math.max(r2, g2, b3);
-      const min = Math.min(r2, g2, b3);
+      const r2 = _color.r, g2 = _color.g, b2 = _color.b;
+      const max = Math.max(r2, g2, b2);
+      const min = Math.min(r2, g2, b2);
       let hue, saturation;
       const lightness = (min + max) / 2;
       if (min === max) {
@@ -8839,12 +8839,12 @@ var HajunGeoTiles = (() => {
         saturation = lightness <= 0.5 ? delta / (max + min) : delta / (2 - max - min);
         switch (max) {
           case r2:
-            hue = (g2 - b3) / delta + (g2 < b3 ? 6 : 0);
+            hue = (g2 - b2) / delta + (g2 < b2 ? 6 : 0);
             break;
           case g2:
-            hue = (b3 - r2) / delta + 2;
+            hue = (b2 - r2) / delta + 2;
             break;
-          case b3:
+          case b2:
             hue = (r2 - g2) / delta + 4;
             break;
         }
@@ -8877,11 +8877,11 @@ var HajunGeoTiles = (() => {
      */
     getStyle(colorSpace = SRGBColorSpace) {
       ColorManagement.workingToColorSpace(_color.copy(this), colorSpace);
-      const r2 = _color.r, g2 = _color.g, b3 = _color.b;
+      const r2 = _color.r, g2 = _color.g, b2 = _color.b;
       if (colorSpace !== SRGBColorSpace) {
-        return `color(${colorSpace} ${r2.toFixed(3)} ${g2.toFixed(3)} ${b3.toFixed(3)})`;
+        return `color(${colorSpace} ${r2.toFixed(3)} ${g2.toFixed(3)} ${b2.toFixed(3)})`;
       }
-      return `rgb(${Math.round(r2 * 255)},${Math.round(g2 * 255)},${Math.round(b3 * 255)})`;
+      return `rgb(${Math.round(r2 * 255)},${Math.round(g2 * 255)},${Math.round(b2 * 255)})`;
     }
     /**
      * Adds the given HSL values to this color's values.
@@ -9040,11 +9040,11 @@ var HajunGeoTiles = (() => {
      * @return {Color} A reference to this color.
      */
     applyMatrix3(m) {
-      const r2 = this.r, g2 = this.g, b3 = this.b;
+      const r2 = this.r, g2 = this.g, b2 = this.b;
       const e = m.elements;
-      this.r = e[0] * r2 + e[3] * g2 + e[6] * b3;
-      this.g = e[1] * r2 + e[4] * g2 + e[7] * b3;
-      this.b = e[2] * r2 + e[5] * g2 + e[8] * b3;
+      this.r = e[0] * r2 + e[3] * g2 + e[6] * b2;
+      this.g = e[1] * r2 + e[4] * g2 + e[7] * b2;
+      this.b = e[2] * r2 + e[5] * g2 + e[8] * b2;
       return this;
     }
     /**
@@ -9255,9 +9255,9 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} [b=(0,0,0)] - The second corner of the triangle.
      * @param {Vector3} [c=(0,0,0)] - The third corner of the triangle.
      */
-    constructor(a3 = new Vector3(), b3 = new Vector3(), c3 = new Vector3()) {
+    constructor(a3 = new Vector3(), b2 = new Vector3(), c3 = new Vector3()) {
       this.a = a3;
-      this.b = b3;
+      this.b = b2;
       this.c = c3;
     }
     /**
@@ -9269,9 +9269,9 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} target - The target vector that is used to store the method's result.
      * @return {Vector3} The triangle's normal.
      */
-    static getNormal(a3, b3, c3, target) {
-      target.subVectors(c3, b3);
-      _v0$2.subVectors(a3, b3);
+    static getNormal(a3, b2, c3, target) {
+      target.subVectors(c3, b2);
+      _v0$2.subVectors(a3, b2);
       target.cross(_v0$2);
       const targetLengthSq = target.lengthSq();
       if (targetLengthSq > 0) {
@@ -9290,9 +9290,9 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} target - The target vector that is used to store the method's result.
      * @return {?Vector3} The barycentric coordinates for the given point
      */
-    static getBarycoord(point, a3, b3, c3, target) {
+    static getBarycoord(point, a3, b2, c3, target) {
       _v0$2.subVectors(c3, a3);
-      _v1$5.subVectors(b3, a3);
+      _v1$5.subVectors(b2, a3);
       _v2$4.subVectors(point, a3);
       const dot00 = _v0$2.dot(_v0$2);
       const dot01 = _v0$2.dot(_v1$5);
@@ -9320,8 +9320,8 @@ var HajunGeoTiles = (() => {
      * @return {boolean} Whether the given point, when projected onto the plane of the
      * triangle, lies within the triangle or not.
      */
-    static containsPoint(point, a3, b3, c3) {
-      if (this.getBarycoord(point, a3, b3, c3, _v3$2) === null) {
+    static containsPoint(point, a3, b2, c3) {
+      if (this.getBarycoord(point, a3, b2, c3, _v3$2) === null) {
         return false;
       }
       return _v3$2.x >= 0 && _v3$2.y >= 0 && _v3$2.x + _v3$2.y <= 1;
@@ -9387,9 +9387,9 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} direction - The (normalized) direction vector.
      * @return {boolean} Whether the triangle is oriented towards the given direction or not.
      */
-    static isFrontFacing(a3, b3, c3, direction) {
-      _v0$2.subVectors(c3, b3);
-      _v1$5.subVectors(a3, b3);
+    static isFrontFacing(a3, b2, c3, direction) {
+      _v0$2.subVectors(c3, b2);
+      _v1$5.subVectors(a3, b2);
       return _v0$2.cross(_v1$5).dot(direction) < 0;
     }
     /**
@@ -9400,9 +9400,9 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} c - The third corner of the triangle.
      * @return {Triangle} A reference to this triangle.
      */
-    set(a3, b3, c3) {
+    set(a3, b2, c3) {
       this.a.copy(a3);
-      this.b.copy(b3);
+      this.b.copy(b2);
       this.c.copy(c3);
       return this;
     }
@@ -9555,9 +9555,9 @@ var HajunGeoTiles = (() => {
      * @return {Vector3} The closest point on the triangle.
      */
     closestPointToPoint(p, target) {
-      const a3 = this.a, b3 = this.b, c3 = this.c;
+      const a3 = this.a, b2 = this.b, c3 = this.c;
       let v2, w3;
-      _vab.subVectors(b3, a3);
+      _vab.subVectors(b2, a3);
       _vac.subVectors(c3, a3);
       _vap.subVectors(p, a3);
       const d1 = _vab.dot(_vap);
@@ -9565,11 +9565,11 @@ var HajunGeoTiles = (() => {
       if (d1 <= 0 && d2 <= 0) {
         return target.copy(a3);
       }
-      _vbp.subVectors(p, b3);
+      _vbp.subVectors(p, b2);
       const d3 = _vab.dot(_vbp);
       const d4 = _vac.dot(_vbp);
       if (d3 >= 0 && d4 <= d3) {
-        return target.copy(b3);
+        return target.copy(b2);
       }
       const vc = d1 * d4 - d3 * d2;
       if (vc <= 0 && d1 >= 0 && d3 <= 0) {
@@ -9589,9 +9589,9 @@ var HajunGeoTiles = (() => {
       }
       const va2 = d3 * d6 - d5 * d4;
       if (va2 <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
-        _vbc.subVectors(c3, b3);
+        _vbc.subVectors(c3, b2);
         w3 = (d4 - d3) / (d4 - d3 + (d5 - d6));
-        return target.copy(b3).addScaledVector(_vbc, w3);
+        return target.copy(b2).addScaledVector(_vbc, w3);
       }
       const denom = 1 / (va2 + vb + vc);
       v2 = vb * denom;
@@ -10490,9 +10490,9 @@ var HajunGeoTiles = (() => {
      * @return {number} The x component.
      */
     getX(index) {
-      let x3 = this.array[index * this.itemSize];
-      if (this.normalized) x3 = denormalize(x3, this.array);
-      return x3;
+      let x2 = this.array[index * this.itemSize];
+      if (this.normalized) x2 = denormalize(x2, this.array);
+      return x2;
     }
     /**
      * Sets the x component of the vector at the given index.
@@ -10501,9 +10501,9 @@ var HajunGeoTiles = (() => {
      * @param {number} x - The value to set.
      * @return {BufferAttribute} A reference to this instance.
      */
-    setX(index, x3) {
-      if (this.normalized) x3 = normalize(x3, this.array);
-      this.array[index * this.itemSize] = x3;
+    setX(index, x2) {
+      if (this.normalized) x2 = normalize(x2, this.array);
+      this.array[index * this.itemSize] = x2;
       return this;
     }
     /**
@@ -10583,13 +10583,13 @@ var HajunGeoTiles = (() => {
      * @param {number} y - The value for the y component to set.
      * @return {BufferAttribute} A reference to this instance.
      */
-    setXY(index, x3, y2) {
+    setXY(index, x2, y2) {
       index *= this.itemSize;
       if (this.normalized) {
-        x3 = normalize(x3, this.array);
+        x2 = normalize(x2, this.array);
         y2 = normalize(y2, this.array);
       }
-      this.array[index + 0] = x3;
+      this.array[index + 0] = x2;
       this.array[index + 1] = y2;
       return this;
     }
@@ -10602,14 +10602,14 @@ var HajunGeoTiles = (() => {
      * @param {number} z - The value for the z component to set.
      * @return {BufferAttribute} A reference to this instance.
      */
-    setXYZ(index, x3, y2, z3) {
+    setXYZ(index, x2, y2, z3) {
       index *= this.itemSize;
       if (this.normalized) {
-        x3 = normalize(x3, this.array);
+        x2 = normalize(x2, this.array);
         y2 = normalize(y2, this.array);
         z3 = normalize(z3, this.array);
       }
-      this.array[index + 0] = x3;
+      this.array[index + 0] = x2;
       this.array[index + 1] = y2;
       this.array[index + 2] = z3;
       return this;
@@ -10624,15 +10624,15 @@ var HajunGeoTiles = (() => {
      * @param {number} w - The value for the w component to set.
      * @return {BufferAttribute} A reference to this instance.
      */
-    setXYZW(index, x3, y2, z3, w3) {
+    setXYZW(index, x2, y2, z3, w3) {
       index *= this.itemSize;
       if (this.normalized) {
-        x3 = normalize(x3, this.array);
+        x2 = normalize(x2, this.array);
         y2 = normalize(y2, this.array);
         z3 = normalize(z3, this.array);
         w3 = normalize(w3, this.array);
       }
-      this.array[index + 0] = x3;
+      this.array[index + 0] = x2;
       this.array[index + 1] = y2;
       this.array[index + 2] = z3;
       this.array[index + 3] = w3;
@@ -10779,13 +10779,13 @@ var HajunGeoTiles = (() => {
       this.isFloat16BufferAttribute = true;
     }
     getX(index) {
-      let x3 = fromHalfFloat(this.array[index * this.itemSize]);
-      if (this.normalized) x3 = denormalize(x3, this.array);
-      return x3;
+      let x2 = fromHalfFloat(this.array[index * this.itemSize]);
+      if (this.normalized) x2 = denormalize(x2, this.array);
+      return x2;
     }
-    setX(index, x3) {
-      if (this.normalized) x3 = normalize(x3, this.array);
-      this.array[index * this.itemSize] = toHalfFloat(x3);
+    setX(index, x2) {
+      if (this.normalized) x2 = normalize(x2, this.array);
+      this.array[index * this.itemSize] = toHalfFloat(x2);
       return this;
     }
     getY(index) {
@@ -10818,37 +10818,37 @@ var HajunGeoTiles = (() => {
       this.array[index * this.itemSize + 3] = toHalfFloat(w3);
       return this;
     }
-    setXY(index, x3, y2) {
+    setXY(index, x2, y2) {
       index *= this.itemSize;
       if (this.normalized) {
-        x3 = normalize(x3, this.array);
+        x2 = normalize(x2, this.array);
         y2 = normalize(y2, this.array);
       }
-      this.array[index + 0] = toHalfFloat(x3);
+      this.array[index + 0] = toHalfFloat(x2);
       this.array[index + 1] = toHalfFloat(y2);
       return this;
     }
-    setXYZ(index, x3, y2, z3) {
+    setXYZ(index, x2, y2, z3) {
       index *= this.itemSize;
       if (this.normalized) {
-        x3 = normalize(x3, this.array);
+        x2 = normalize(x2, this.array);
         y2 = normalize(y2, this.array);
         z3 = normalize(z3, this.array);
       }
-      this.array[index + 0] = toHalfFloat(x3);
+      this.array[index + 0] = toHalfFloat(x2);
       this.array[index + 1] = toHalfFloat(y2);
       this.array[index + 2] = toHalfFloat(z3);
       return this;
     }
-    setXYZW(index, x3, y2, z3, w3) {
+    setXYZW(index, x2, y2, z3, w3) {
       index *= this.itemSize;
       if (this.normalized) {
-        x3 = normalize(x3, this.array);
+        x2 = normalize(x2, this.array);
         y2 = normalize(y2, this.array);
         z3 = normalize(z3, this.array);
         w3 = normalize(w3, this.array);
       }
-      this.array[index + 0] = toHalfFloat(x3);
+      this.array[index + 0] = toHalfFloat(x2);
       this.array[index + 1] = toHalfFloat(y2);
       this.array[index + 2] = toHalfFloat(z3);
       this.array[index + 3] = toHalfFloat(w3);
@@ -11375,8 +11375,8 @@ var HajunGeoTiles = (() => {
      * @param {number} z - The z offset.
      * @return {BufferGeometry} A reference to this instance.
      */
-    translate(x3, y2, z3) {
-      _m1.makeTranslation(x3, y2, z3);
+    translate(x2, y2, z3) {
+      _m1.makeTranslation(x2, y2, z3);
       this.applyMatrix4(_m1);
       return this;
     }
@@ -11390,8 +11390,8 @@ var HajunGeoTiles = (() => {
      * @param {number} z - The z scale.
      * @return {BufferGeometry} A reference to this instance.
      */
-    scale(x3, y2, z3) {
-      _m1.makeScale(x3, y2, z3);
+    scale(x2, y2, z3) {
+      _m1.makeScale(x2, y2, z3);
       this.applyMatrix4(_m1);
       return this;
     }
@@ -11584,12 +11584,12 @@ var HajunGeoTiles = (() => {
         tan2[i3] = new Vector3();
       }
       const vA = new Vector3(), vB = new Vector3(), vC = new Vector3(), uvA = new Vector2(), uvB = new Vector2(), uvC = new Vector2(), sdir = new Vector3(), tdir = new Vector3();
-      function handleTriangle(a3, b3, c3) {
+      function handleTriangle(a3, b2, c3) {
         vA.fromBufferAttribute(positionAttribute, a3);
-        vB.fromBufferAttribute(positionAttribute, b3);
+        vB.fromBufferAttribute(positionAttribute, b2);
         vC.fromBufferAttribute(positionAttribute, c3);
         uvA.fromBufferAttribute(uvAttribute, a3);
-        uvB.fromBufferAttribute(uvAttribute, b3);
+        uvB.fromBufferAttribute(uvAttribute, b2);
         uvC.fromBufferAttribute(uvAttribute, c3);
         vB.sub(vA);
         vC.sub(vA);
@@ -11600,10 +11600,10 @@ var HajunGeoTiles = (() => {
         sdir.copy(vB).multiplyScalar(uvC.y).addScaledVector(vC, -uvB.y).multiplyScalar(r2);
         tdir.copy(vC).multiplyScalar(uvB.x).addScaledVector(vB, -uvC.x).multiplyScalar(r2);
         tan1[a3].add(sdir);
-        tan1[b3].add(sdir);
+        tan1[b2].add(sdir);
         tan1[c3].add(sdir);
         tan2[a3].add(tdir);
-        tan2[b3].add(tdir);
+        tan2[b2].add(tdir);
         tan2[c3].add(tdir);
       }
       let groups = this.groups;
@@ -12197,9 +12197,9 @@ var HajunGeoTiles = (() => {
      * @param {number} x - The value to set.
      * @return {InterleavedBufferAttribute} A reference to this instance.
      */
-    setX(index, x3) {
-      if (this.normalized) x3 = normalize(x3, this.array);
-      this.data.array[index * this.data.stride + this.offset] = x3;
+    setX(index, x2) {
+      if (this.normalized) x2 = normalize(x2, this.array);
+      this.data.array[index * this.data.stride + this.offset] = x2;
       return this;
     }
     /**
@@ -12245,9 +12245,9 @@ var HajunGeoTiles = (() => {
      * @return {number} The x component.
      */
     getX(index) {
-      let x3 = this.data.array[index * this.data.stride + this.offset];
-      if (this.normalized) x3 = denormalize(x3, this.array);
-      return x3;
+      let x2 = this.data.array[index * this.data.stride + this.offset];
+      if (this.normalized) x2 = denormalize(x2, this.array);
+      return x2;
     }
     /**
      * Returns the y component of the vector at the given index.
@@ -12290,13 +12290,13 @@ var HajunGeoTiles = (() => {
      * @param {number} y - The value for the y component to set.
      * @return {InterleavedBufferAttribute} A reference to this instance.
      */
-    setXY(index, x3, y2) {
+    setXY(index, x2, y2) {
       index = index * this.data.stride + this.offset;
       if (this.normalized) {
-        x3 = normalize(x3, this.array);
+        x2 = normalize(x2, this.array);
         y2 = normalize(y2, this.array);
       }
-      this.data.array[index + 0] = x3;
+      this.data.array[index + 0] = x2;
       this.data.array[index + 1] = y2;
       return this;
     }
@@ -12309,14 +12309,14 @@ var HajunGeoTiles = (() => {
      * @param {number} z - The value for the z component to set.
      * @return {InterleavedBufferAttribute} A reference to this instance.
      */
-    setXYZ(index, x3, y2, z3) {
+    setXYZ(index, x2, y2, z3) {
       index = index * this.data.stride + this.offset;
       if (this.normalized) {
-        x3 = normalize(x3, this.array);
+        x2 = normalize(x2, this.array);
         y2 = normalize(y2, this.array);
         z3 = normalize(z3, this.array);
       }
-      this.data.array[index + 0] = x3;
+      this.data.array[index + 0] = x2;
       this.data.array[index + 1] = y2;
       this.data.array[index + 2] = z3;
       return this;
@@ -12331,15 +12331,15 @@ var HajunGeoTiles = (() => {
      * @param {number} w - The value for the w component to set.
      * @return {InterleavedBufferAttribute} A reference to this instance.
      */
-    setXYZW(index, x3, y2, z3, w3) {
+    setXYZW(index, x2, y2, z3, w3) {
       index = index * this.data.stride + this.offset;
       if (this.normalized) {
-        x3 = normalize(x3, this.array);
+        x2 = normalize(x2, this.array);
         y2 = normalize(y2, this.array);
         z3 = normalize(z3, this.array);
         w3 = normalize(w3, this.array);
       }
-      this.data.array[index + 0] = x3;
+      this.data.array[index + 0] = x2;
       this.data.array[index + 1] = y2;
       this.data.array[index + 2] = z3;
       this.data.array[index + 3] = w3;
@@ -12452,8 +12452,8 @@ var HajunGeoTiles = (() => {
      * @param {number} w - The constant value.
      * @return {Plane} A reference to this plane.
      */
-    setComponents(x3, y2, z3, w3) {
-      this.normal.set(x3, y2, z3);
+    setComponents(x2, y2, z3, w3) {
+      this.normal.set(x2, y2, z3);
       this.constant = w3;
       return this;
     }
@@ -12480,8 +12480,8 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} c - The third coplanar point.
      * @return {Plane} A reference to this plane.
      */
-    setFromCoplanarPoints(a3, b3, c3) {
-      const normal = _vector1.subVectors(c3, b3).cross(_vector2.subVectors(a3, b3)).normalize();
+    setFromCoplanarPoints(a3, b2, c3) {
+      const normal = _vector1.subVectors(c3, b2).cross(_vector2.subVectors(a3, b2)).normalize();
       this.setFromNormalAndCoplanarPoint(normal, a3);
       return this;
     }
@@ -13912,14 +13912,14 @@ var HajunGeoTiles = (() => {
      * @param {Vector3} target - The target vector that is used to store the method's result.
      * @return {?Vector3} The intersection point.
      */
-    intersectTriangle(a3, b3, c3, backfaceCulling, target) {
+    intersectTriangle(a3, b2, c3, backfaceCulling, target) {
       const origin = this.origin;
       const direction = this.direction;
       const dx = direction.x;
       const dy = direction.y;
       const dz = direction.z;
       const aox = a3.x - origin.x, aoy = a3.y - origin.y, aoz = a3.z - origin.z;
-      const box = b3.x - origin.x, boy = b3.y - origin.y, boz = b3.z - origin.z;
+      const box = b2.x - origin.x, boy = b2.y - origin.y, boz = b2.z - origin.z;
       const cox = c3.x - origin.x, coy = c3.y - origin.y, coz = c3.z - origin.z;
       const adx = Math.abs(dx), ady = Math.abs(dy), adz = Math.abs(dz);
       let dkx, dky, dkz;
@@ -14251,9 +14251,9 @@ var HajunGeoTiles = (() => {
             const end = Math.min(index.count, Math.min(group.start + group.count, drawRange.start + drawRange.count));
             for (let j3 = start, jl = end; j3 < jl; j3 += 3) {
               const a3 = index.getX(j3);
-              const b3 = index.getX(j3 + 1);
+              const b2 = index.getX(j3 + 1);
               const c3 = index.getX(j3 + 2);
-              intersection = checkGeometryIntersection(this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a3, b3, c3);
+              intersection = checkGeometryIntersection(this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a3, b2, c3);
               if (intersection) {
                 intersection.faceIndex = Math.floor(j3 / 3);
                 intersection.face.materialIndex = group.materialIndex;
@@ -14266,9 +14266,9 @@ var HajunGeoTiles = (() => {
           const end = Math.min(index.count, drawRange.start + drawRange.count);
           for (let i3 = start, il = end; i3 < il; i3 += 3) {
             const a3 = index.getX(i3);
-            const b3 = index.getX(i3 + 1);
+            const b2 = index.getX(i3 + 1);
             const c3 = index.getX(i3 + 2);
-            intersection = checkGeometryIntersection(this, material, raycaster, rayLocalSpace, uv, uv1, normal, a3, b3, c3);
+            intersection = checkGeometryIntersection(this, material, raycaster, rayLocalSpace, uv, uv1, normal, a3, b2, c3);
             if (intersection) {
               intersection.faceIndex = Math.floor(i3 / 3);
               intersects2.push(intersection);
@@ -14284,9 +14284,9 @@ var HajunGeoTiles = (() => {
             const end = Math.min(position.count, Math.min(group.start + group.count, drawRange.start + drawRange.count));
             for (let j3 = start, jl = end; j3 < jl; j3 += 3) {
               const a3 = j3;
-              const b3 = j3 + 1;
+              const b2 = j3 + 1;
               const c3 = j3 + 2;
-              intersection = checkGeometryIntersection(this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a3, b3, c3);
+              intersection = checkGeometryIntersection(this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a3, b2, c3);
               if (intersection) {
                 intersection.faceIndex = Math.floor(j3 / 3);
                 intersection.face.materialIndex = group.materialIndex;
@@ -14299,9 +14299,9 @@ var HajunGeoTiles = (() => {
           const end = Math.min(position.count, drawRange.start + drawRange.count);
           for (let i3 = start, il = end; i3 < il; i3 += 3) {
             const a3 = i3;
-            const b3 = i3 + 1;
+            const b2 = i3 + 1;
             const c3 = i3 + 2;
-            intersection = checkGeometryIntersection(this, material, raycaster, rayLocalSpace, uv, uv1, normal, a3, b3, c3);
+            intersection = checkGeometryIntersection(this, material, raycaster, rayLocalSpace, uv, uv1, normal, a3, b2, c3);
             if (intersection) {
               intersection.faceIndex = Math.floor(i3 / 3);
               intersects2.push(intersection);
@@ -14329,29 +14329,29 @@ var HajunGeoTiles = (() => {
       object
     };
   }
-  function checkGeometryIntersection(object, material, raycaster, ray, uv, uv1, normal, a3, b3, c3) {
+  function checkGeometryIntersection(object, material, raycaster, ray, uv, uv1, normal, a3, b2, c3) {
     object.getVertexPosition(a3, _vA);
-    object.getVertexPosition(b3, _vB);
+    object.getVertexPosition(b2, _vB);
     object.getVertexPosition(c3, _vC);
     const intersection = checkIntersection$1(object, material, raycaster, ray, _vA, _vB, _vC, _intersectionPoint);
     if (intersection) {
       const barycoord = new Vector3();
       Triangle.getBarycoord(_intersectionPoint, _vA, _vB, _vC, barycoord);
       if (uv) {
-        intersection.uv = Triangle.getInterpolatedAttribute(uv, a3, b3, c3, barycoord, new Vector2());
+        intersection.uv = Triangle.getInterpolatedAttribute(uv, a3, b2, c3, barycoord, new Vector2());
       }
       if (uv1) {
-        intersection.uv1 = Triangle.getInterpolatedAttribute(uv1, a3, b3, c3, barycoord, new Vector2());
+        intersection.uv1 = Triangle.getInterpolatedAttribute(uv1, a3, b2, c3, barycoord, new Vector2());
       }
       if (normal) {
-        intersection.normal = Triangle.getInterpolatedAttribute(normal, a3, b3, c3, barycoord, new Vector3());
+        intersection.normal = Triangle.getInterpolatedAttribute(normal, a3, b2, c3, barycoord, new Vector3());
         if (intersection.normal.dot(ray.direction) > 0) {
           intersection.normal.multiplyScalar(-1);
         }
       }
       const face = {
         a: a3,
-        b: b3,
+        b: b2,
         c: c3,
         normal: new Vector3(),
         materialIndex: 0
@@ -15324,14 +15324,14 @@ var HajunGeoTiles = (() => {
       return new _FrustumArray().copy(this);
     }
   };
-  function ascIdSort(a3, b3) {
-    return a3 - b3;
+  function ascIdSort(a3, b2) {
+    return a3 - b2;
   }
-  function sortOpaque(a3, b3) {
-    return a3.z - b3.z;
+  function sortOpaque(a3, b2) {
+    return a3.z - b2.z;
   }
-  function sortTransparent(a3, b3) {
-    return b3.z - a3.z;
+  function sortTransparent(a3, b2) {
+    return b2.z - a3.z;
   }
   var MultiDrawRenderList = class {
     constructor() {
@@ -15816,8 +15816,8 @@ var HajunGeoTiles = (() => {
       let nextVertexStart = 0;
       let nextIndexStart = 0;
       const geometryInfoList = this._geometryInfo;
-      const indices = geometryInfoList.map((e, i3) => i3).sort((a3, b3) => {
-        return geometryInfoList[a3].vertexStart - geometryInfoList[b3].vertexStart;
+      const indices = geometryInfoList.map((e, i3) => i3).sort((a3, b2) => {
+        return geometryInfoList[a3].vertexStart - geometryInfoList[b2].vertexStart;
       });
       const geometry = this.geometry;
       for (let i3 = 0, l3 = geometryInfoList.length; i3 < l3; i3++) {
@@ -16449,16 +16449,16 @@ var HajunGeoTiles = (() => {
         const end = Math.min(index.count, drawRange.start + drawRange.count);
         for (let i3 = start, l3 = end - 1; i3 < l3; i3 += step) {
           const a3 = index.getX(i3);
-          const b3 = index.getX(i3 + 1);
-          const intersect2 = checkIntersection(this, raycaster, _ray$1, localThresholdSq, a3, b3, i3);
+          const b2 = index.getX(i3 + 1);
+          const intersect2 = checkIntersection(this, raycaster, _ray$1, localThresholdSq, a3, b2, i3);
           if (intersect2) {
             intersects2.push(intersect2);
           }
         }
         if (this.isLineLoop) {
           const a3 = index.getX(end - 1);
-          const b3 = index.getX(start);
-          const intersect2 = checkIntersection(this, raycaster, _ray$1, localThresholdSq, a3, b3, end - 1);
+          const b2 = index.getX(start);
+          const intersect2 = checkIntersection(this, raycaster, _ray$1, localThresholdSq, a3, b2, end - 1);
           if (intersect2) {
             intersects2.push(intersect2);
           }
@@ -16502,10 +16502,10 @@ var HajunGeoTiles = (() => {
       }
     }
   };
-  function checkIntersection(object, raycaster, ray, thresholdSq, a3, b3, i3) {
+  function checkIntersection(object, raycaster, ray, thresholdSq, a3, b2, i3) {
     const positionAttribute = object.geometry.attributes.position;
     _vStart.fromBufferAttribute(positionAttribute, a3);
-    _vEnd.fromBufferAttribute(positionAttribute, b3);
+    _vEnd.fromBufferAttribute(positionAttribute, b2);
     const distSq = ray.distanceSqToSegment(_vStart, _vEnd, _intersectPointOnRay, _intersectPointOnSegment);
     if (distSq > thresholdSq) return;
     _intersectPointOnRay.applyMatrix4(object.matrixWorld);
@@ -17148,8 +17148,8 @@ var HajunGeoTiles = (() => {
         for (let iy = 0; iy < gridY1; iy++) {
           const y2 = iy * segmentHeight - heightHalf;
           for (let ix = 0; ix < gridX1; ix++) {
-            const x3 = ix * segmentWidth - widthHalf;
-            vector[u2] = x3 * udir;
+            const x2 = ix * segmentWidth - widthHalf;
+            vector[u2] = x2 * udir;
             vector[v2] = y2 * vdir;
             vector[w3] = depthHalf;
             vertices.push(vector.x, vector.y, vector.z);
@@ -17165,11 +17165,11 @@ var HajunGeoTiles = (() => {
         for (let iy = 0; iy < gridY; iy++) {
           for (let ix = 0; ix < gridX; ix++) {
             const a3 = numberOfVertices + ix + gridX1 * iy;
-            const b3 = numberOfVertices + ix + gridX1 * (iy + 1);
+            const b2 = numberOfVertices + ix + gridX1 * (iy + 1);
             const c3 = numberOfVertices + (ix + 1) + gridX1 * (iy + 1);
             const d2 = numberOfVertices + (ix + 1) + gridX1 * iy;
-            indices.push(a3, b3, d2);
-            indices.push(b3, c3, d2);
+            indices.push(a3, b2, d2);
+            indices.push(b2, c3, d2);
             groupCount += 6;
           }
         }
@@ -17433,8 +17433,8 @@ var HajunGeoTiles = (() => {
           const indexRow = [];
           const v2 = y2 / heightSegments;
           const radius = v2 * (radiusBottom - radiusTop) + radiusTop;
-          for (let x3 = 0; x3 <= radialSegments; x3++) {
-            const u2 = x3 / radialSegments;
+          for (let x2 = 0; x2 <= radialSegments; x2++) {
+            const u2 = x2 / radialSegments;
             const theta = u2 * thetaLength + thetaStart;
             const sinTheta = Math.sin(theta);
             const cosTheta = Math.cos(theta);
@@ -17449,18 +17449,18 @@ var HajunGeoTiles = (() => {
           }
           indexArray.push(indexRow);
         }
-        for (let x3 = 0; x3 < radialSegments; x3++) {
+        for (let x2 = 0; x2 < radialSegments; x2++) {
           for (let y2 = 0; y2 < heightSegments; y2++) {
-            const a3 = indexArray[y2][x3];
-            const b3 = indexArray[y2 + 1][x3];
-            const c3 = indexArray[y2 + 1][x3 + 1];
-            const d2 = indexArray[y2][x3 + 1];
+            const a3 = indexArray[y2][x2];
+            const b2 = indexArray[y2 + 1][x2];
+            const c3 = indexArray[y2 + 1][x2 + 1];
+            const d2 = indexArray[y2][x2 + 1];
             if (radiusTop > 0 || y2 !== 0) {
-              indices.push(a3, b3, d2);
+              indices.push(a3, b2, d2);
               groupCount += 3;
             }
             if (radiusBottom > 0 || y2 !== heightSegments - 1) {
-              indices.push(b3, c3, d2);
+              indices.push(b2, c3, d2);
               groupCount += 3;
             }
           }
@@ -17475,15 +17475,15 @@ var HajunGeoTiles = (() => {
         let groupCount = 0;
         const radius = top === true ? radiusTop : radiusBottom;
         const sign2 = top === true ? 1 : -1;
-        for (let x3 = 1; x3 <= radialSegments; x3++) {
+        for (let x2 = 1; x2 <= radialSegments; x2++) {
           vertices.push(0, halfHeight * sign2, 0);
           normals.push(0, sign2, 0);
           uvs.push(0.5, 0.5);
           index++;
         }
         const centerIndexEnd = index;
-        for (let x3 = 0; x3 <= radialSegments; x3++) {
-          const u2 = x3 / radialSegments;
+        for (let x2 = 0; x2 <= radialSegments; x2++) {
+          const u2 = x2 / radialSegments;
           const theta = u2 * thetaLength + thetaStart;
           const cosTheta = Math.cos(theta);
           const sinTheta = Math.sin(theta);
@@ -17497,9 +17497,9 @@ var HajunGeoTiles = (() => {
           uvs.push(uv.x, uv.y);
           index++;
         }
-        for (let x3 = 0; x3 < radialSegments; x3++) {
-          const c3 = centerIndexStart + x3;
-          const i3 = centerIndexEnd + x3;
+        for (let x2 = 0; x2 < radialSegments; x2++) {
+          const c3 = centerIndexStart + x2;
+          const i3 = centerIndexEnd + x2;
           if (top === true) {
             indices.push(i3, i3 + 1, c3);
           } else {
@@ -17597,22 +17597,22 @@ var HajunGeoTiles = (() => {
       }
       function subdivide(detail2) {
         const a3 = new Vector3();
-        const b3 = new Vector3();
+        const b2 = new Vector3();
         const c3 = new Vector3();
         for (let i3 = 0; i3 < indices.length; i3 += 3) {
           getVertexByIndex(indices[i3 + 0], a3);
-          getVertexByIndex(indices[i3 + 1], b3);
+          getVertexByIndex(indices[i3 + 1], b2);
           getVertexByIndex(indices[i3 + 2], c3);
-          subdivideFace(a3, b3, c3, detail2);
+          subdivideFace(a3, b2, c3, detail2);
         }
       }
-      function subdivideFace(a3, b3, c3, detail2) {
+      function subdivideFace(a3, b2, c3, detail2) {
         const cols = detail2 + 1;
         const v2 = [];
         for (let i3 = 0; i3 <= cols; i3++) {
           v2[i3] = [];
           const aj = a3.clone().lerp(c3, i3 / cols);
-          const bj = b3.clone().lerp(c3, i3 / cols);
+          const bj = b2.clone().lerp(c3, i3 / cols);
           const rows = cols - i3;
           for (let j3 = 0; j3 <= rows; j3++) {
             if (j3 === 0 && i3 === cols) {
@@ -17666,13 +17666,13 @@ var HajunGeoTiles = (() => {
         for (let i3 = 0; i3 < uvBuffer.length; i3 += 6) {
           const x0 = uvBuffer[i3 + 0];
           const x1 = uvBuffer[i3 + 2];
-          const x22 = uvBuffer[i3 + 4];
-          const max = Math.max(x0, x1, x22);
-          const min = Math.min(x0, x1, x22);
+          const x2 = uvBuffer[i3 + 4];
+          const max = Math.max(x0, x1, x2);
+          const min = Math.min(x0, x1, x2);
           if (max > 0.9 && min < 0.1) {
             if (x0 < 0.2) uvBuffer[i3 + 0] += 1;
             if (x1 < 0.2) uvBuffer[i3 + 2] += 1;
-            if (x22 < 0.2) uvBuffer[i3 + 4] += 1;
+            if (x2 < 0.2) uvBuffer[i3 + 4] += 1;
           }
         }
       }
@@ -17687,7 +17687,7 @@ var HajunGeoTiles = (() => {
       }
       function correctUVs() {
         const a3 = new Vector3();
-        const b3 = new Vector3();
+        const b2 = new Vector3();
         const c3 = new Vector3();
         const centroid = new Vector3();
         const uvA = new Vector2();
@@ -17695,15 +17695,15 @@ var HajunGeoTiles = (() => {
         const uvC = new Vector2();
         for (let i3 = 0, j3 = 0; i3 < vertexBuffer.length; i3 += 9, j3 += 6) {
           a3.set(vertexBuffer[i3 + 0], vertexBuffer[i3 + 1], vertexBuffer[i3 + 2]);
-          b3.set(vertexBuffer[i3 + 3], vertexBuffer[i3 + 4], vertexBuffer[i3 + 5]);
+          b2.set(vertexBuffer[i3 + 3], vertexBuffer[i3 + 4], vertexBuffer[i3 + 5]);
           c3.set(vertexBuffer[i3 + 6], vertexBuffer[i3 + 7], vertexBuffer[i3 + 8]);
           uvA.set(uvBuffer[j3 + 0], uvBuffer[j3 + 1]);
           uvB.set(uvBuffer[j3 + 2], uvBuffer[j3 + 3]);
           uvC.set(uvBuffer[j3 + 4], uvBuffer[j3 + 5]);
-          centroid.copy(a3).add(b3).add(c3).divideScalar(3);
+          centroid.copy(a3).add(b2).add(c3).divideScalar(3);
           const azi = azimuth(centroid);
           correctUV(uvA, j3 + 0, a3, azi);
-          correctUV(uvB, j3 + 2, b3, azi);
+          correctUV(uvB, j3 + 2, b2, azi);
           correctUV(uvC, j3 + 4, c3, azi);
         }
       }
@@ -17983,13 +17983,13 @@ var HajunGeoTiles = (() => {
             indexArr[1] = i3 + 1;
             indexArr[2] = i3 + 2;
           }
-          const { a: a3, b: b3, c: c3 } = _triangle;
+          const { a: a3, b: b2, c: c3 } = _triangle;
           a3.fromBufferAttribute(positionAttr, indexArr[0]);
-          b3.fromBufferAttribute(positionAttr, indexArr[1]);
+          b2.fromBufferAttribute(positionAttr, indexArr[1]);
           c3.fromBufferAttribute(positionAttr, indexArr[2]);
           _triangle.getNormal(_normal);
           hashes[0] = `${Math.round(a3.x * precision)},${Math.round(a3.y * precision)},${Math.round(a3.z * precision)}`;
-          hashes[1] = `${Math.round(b3.x * precision)},${Math.round(b3.y * precision)},${Math.round(b3.z * precision)}`;
+          hashes[1] = `${Math.round(b2.x * precision)},${Math.round(b2.y * precision)},${Math.round(b2.z * precision)}`;
           hashes[2] = `${Math.round(c3.x * precision)},${Math.round(c3.y * precision)},${Math.round(c3.z * precision)}`;
           if (hashes[0] === hashes[1] || hashes[1] === hashes[2] || hashes[2] === hashes[0]) {
             continue;
@@ -18389,17 +18389,17 @@ var HajunGeoTiles = (() => {
         }
       }
       const angle = this.aStartAngle + t2 * deltaAngle;
-      let x3 = this.aX + this.xRadius * Math.cos(angle);
+      let x2 = this.aX + this.xRadius * Math.cos(angle);
       let y2 = this.aY + this.yRadius * Math.sin(angle);
       if (this.aRotation !== 0) {
         const cos = Math.cos(this.aRotation);
         const sin = Math.sin(this.aRotation);
-        const tx = x3 - this.aX;
+        const tx = x2 - this.aX;
         const ty = y2 - this.aY;
-        x3 = tx * cos - ty * sin + this.aX;
+        x2 = tx * cos - ty * sin + this.aX;
         y2 = tx * sin + ty * cos + this.aY;
       }
-      return point.set(x3, y2);
+      return point.set(x2, y2);
     }
     copy(source) {
       super.copy(source);
@@ -18464,15 +18464,15 @@ var HajunGeoTiles = (() => {
       c3 = 2 * x0 - 2 * x1 + t0 + t1;
     }
     return {
-      initCatmullRom: function(x0, x1, x22, x3, tension) {
-        init(x1, x22, tension * (x22 - x0), tension * (x3 - x1));
+      initCatmullRom: function(x0, x1, x2, x3, tension) {
+        init(x1, x2, tension * (x2 - x0), tension * (x3 - x1));
       },
-      initNonuniformCatmullRom: function(x0, x1, x22, x3, dt0, dt1, dt22) {
-        let t1 = (x1 - x0) / dt0 - (x22 - x0) / (dt0 + dt1) + (x22 - x1) / dt1;
-        let t2 = (x22 - x1) / dt1 - (x3 - x1) / (dt1 + dt22) + (x3 - x22) / dt22;
+      initNonuniformCatmullRom: function(x0, x1, x2, x3, dt0, dt1, dt22) {
+        let t1 = (x1 - x0) / dt0 - (x2 - x0) / (dt0 + dt1) + (x2 - x1) / dt1;
+        let t2 = (x2 - x1) / dt1 - (x3 - x1) / (dt1 + dt22) + (x3 - x2) / dt22;
         t1 *= dt1;
         t2 *= dt1;
-        init(x1, x22, t1, t2);
+        init(x1, x2, t1, t2);
       },
       calc: function(t2) {
         const t22 = t2 * t2;
@@ -19238,8 +19238,8 @@ var HajunGeoTiles = (() => {
      * @param {number} y - The y coordinate.
      * @return {Path} A reference to this path.
      */
-    moveTo(x3, y2) {
-      this.currentPoint.set(x3, y2);
+    moveTo(x2, y2) {
+      this.currentPoint.set(x2, y2);
       return this;
     }
     /**
@@ -19250,10 +19250,10 @@ var HajunGeoTiles = (() => {
      * @param {number} y - The y coordinate of the end point.
      * @return {Path} A reference to this path.
      */
-    lineTo(x3, y2) {
-      const curve = new LineCurve(this.currentPoint.clone(), new Vector2(x3, y2));
+    lineTo(x2, y2) {
+      const curve = new LineCurve(this.currentPoint.clone(), new Vector2(x2, y2));
       this.curves.push(curve);
-      this.currentPoint.set(x3, y2);
+      this.currentPoint.set(x2, y2);
       return this;
     }
     /**
@@ -19499,11 +19499,11 @@ var HajunGeoTiles = (() => {
       let maxX = minX;
       let maxY = minY;
       for (let i3 = dim; i3 < outerLen; i3 += dim) {
-        const x3 = data[i3];
+        const x2 = data[i3];
         const y2 = data[i3 + 1];
-        if (x3 < minX) minX = x3;
+        if (x2 < minX) minX = x2;
         if (y2 < minY) minY = y2;
-        if (x3 > maxX) maxX = x3;
+        if (x2 > maxX) maxX = x2;
         if (y2 > maxY) maxY = y2;
       }
       invSize = Math.max(maxX - minX, maxY - minY);
@@ -19571,9 +19571,9 @@ var HajunGeoTiles = (() => {
     }
   }
   function isEar(ear) {
-    const a3 = ear.prev, b3 = ear, c3 = ear.next;
-    if (area(a3, b3, c3) >= 0) return false;
-    const ax = a3.x, bx = b3.x, cx = c3.x, ay = a3.y, by = b3.y, cy = c3.y;
+    const a3 = ear.prev, b2 = ear, c3 = ear.next;
+    if (area(a3, b2, c3) >= 0) return false;
+    const ax = a3.x, bx = b2.x, cx = c3.x, ay = a3.y, by = b2.y, cy = c3.y;
     const x0 = Math.min(ax, bx, cx), y0 = Math.min(ay, by, cy), x1 = Math.max(ax, bx, cx), y1 = Math.max(ay, by, cy);
     let p = c3.next;
     while (p !== a3) {
@@ -19583,9 +19583,9 @@ var HajunGeoTiles = (() => {
     return true;
   }
   function isEarHashed(ear, minX, minY, invSize) {
-    const a3 = ear.prev, b3 = ear, c3 = ear.next;
-    if (area(a3, b3, c3) >= 0) return false;
-    const ax = a3.x, bx = b3.x, cx = c3.x, ay = a3.y, by = b3.y, cy = c3.y;
+    const a3 = ear.prev, b2 = ear, c3 = ear.next;
+    if (area(a3, b2, c3) >= 0) return false;
+    const ax = a3.x, bx = b2.x, cx = c3.x, ay = a3.y, by = b2.y, cy = c3.y;
     const x0 = Math.min(ax, bx, cx), y0 = Math.min(ay, by, cy), x1 = Math.max(ax, bx, cx), y1 = Math.max(ay, by, cy);
     const minZ = zOrder(x0, y0, minX, minY, invSize), maxZ = zOrder(x1, y1, minX, minY, invSize);
     let p = ear.prevZ, n2 = ear.nextZ;
@@ -19608,12 +19608,12 @@ var HajunGeoTiles = (() => {
   function cureLocalIntersections(start, triangles) {
     let p = start;
     do {
-      const a3 = p.prev, b3 = p.next.next;
-      if (!equals(a3, b3) && intersects(a3, p, p.next, b3) && locallyInside(a3, b3) && locallyInside(b3, a3)) {
-        triangles.push(a3.i, p.i, b3.i);
+      const a3 = p.prev, b2 = p.next.next;
+      if (!equals(a3, b2) && intersects(a3, p, p.next, b2) && locallyInside(a3, b2) && locallyInside(b2, a3)) {
+        triangles.push(a3.i, p.i, b2.i);
         removeNode(p);
         removeNode(p.next);
-        p = start = b3;
+        p = start = b2;
       }
       p = p.next;
     } while (p !== start);
@@ -19622,17 +19622,17 @@ var HajunGeoTiles = (() => {
   function splitEarcut(start, triangles, dim, minX, minY, invSize) {
     let a3 = start;
     do {
-      let b3 = a3.next.next;
-      while (b3 !== a3.prev) {
-        if (a3.i !== b3.i && isValidDiagonal(a3, b3)) {
-          let c3 = splitPolygon(a3, b3);
+      let b2 = a3.next.next;
+      while (b2 !== a3.prev) {
+        if (a3.i !== b2.i && isValidDiagonal(a3, b2)) {
+          let c3 = splitPolygon(a3, b2);
           a3 = filterPoints(a3, a3.next);
           c3 = filterPoints(c3, c3.next);
           earcutLinked(a3, triangles, dim, minX, minY, invSize, 0);
           earcutLinked(c3, triangles, dim, minX, minY, invSize, 0);
           return;
         }
-        b3 = b3.next;
+        b2 = b2.next;
       }
       a3 = a3.next;
     } while (a3 !== start);
@@ -19652,13 +19652,13 @@ var HajunGeoTiles = (() => {
     }
     return outerNode;
   }
-  function compareXYSlope(a3, b3) {
-    let result = a3.x - b3.x;
+  function compareXYSlope(a3, b2) {
+    let result = a3.x - b2.x;
     if (result === 0) {
-      result = a3.y - b3.y;
+      result = a3.y - b2.y;
       if (result === 0) {
         const aSlope = (a3.next.y - a3.y) / (a3.next.x - a3.x);
-        const bSlope = (b3.next.y - b3.y) / (b3.next.x - b3.x);
+        const bSlope = (b2.next.y - b2.y) / (b2.next.x - b2.x);
         result = aSlope - bSlope;
       }
     }
@@ -19683,11 +19683,11 @@ var HajunGeoTiles = (() => {
     do {
       if (equals(hole, p.next)) return p.next;
       else if (hy <= p.y && hy >= p.next.y && p.next.y !== p.y) {
-        const x3 = p.x + (hy - p.y) * (p.next.x - p.x) / (p.next.y - p.y);
-        if (x3 <= hx && x3 > qx) {
-          qx = x3;
+        const x2 = p.x + (hy - p.y) * (p.next.x - p.x) / (p.next.y - p.y);
+        if (x2 <= hx && x2 > qx) {
+          qx = x2;
           m = p.x < p.next.x ? p : p.next;
-          if (x3 === hx) return m;
+          if (x2 === hx) return m;
         }
       }
       p = p.next;
@@ -19766,18 +19766,18 @@ var HajunGeoTiles = (() => {
     } while (numMerges > 1);
     return list;
   }
-  function zOrder(x3, y2, minX, minY, invSize) {
-    x3 = (x3 - minX) * invSize | 0;
+  function zOrder(x2, y2, minX, minY, invSize) {
+    x2 = (x2 - minX) * invSize | 0;
     y2 = (y2 - minY) * invSize | 0;
-    x3 = (x3 | x3 << 8) & 16711935;
-    x3 = (x3 | x3 << 4) & 252645135;
-    x3 = (x3 | x3 << 2) & 858993459;
-    x3 = (x3 | x3 << 1) & 1431655765;
+    x2 = (x2 | x2 << 8) & 16711935;
+    x2 = (x2 | x2 << 4) & 252645135;
+    x2 = (x2 | x2 << 2) & 858993459;
+    x2 = (x2 | x2 << 1) & 1431655765;
     y2 = (y2 | y2 << 8) & 16711935;
     y2 = (y2 | y2 << 4) & 252645135;
     y2 = (y2 | y2 << 2) & 858993459;
     y2 = (y2 | y2 << 1) & 1431655765;
-    return x3 | y2 << 1;
+    return x2 | y2 << 1;
   }
   function getLeftmost(start) {
     let p = start, leftmost = start;
@@ -19793,11 +19793,11 @@ var HajunGeoTiles = (() => {
   function pointInTriangleExceptFirst(ax, ay, bx, by, cx, cy, px2, py2) {
     return !(ax === px2 && ay === py2) && pointInTriangle(ax, ay, bx, by, cx, cy, px2, py2);
   }
-  function isValidDiagonal(a3, b3) {
-    return a3.next.i !== b3.i && a3.prev.i !== b3.i && !intersectsPolygon(a3, b3) && // doesn't intersect other edges
-    (locallyInside(a3, b3) && locallyInside(b3, a3) && middleInside(a3, b3) && // locally visible
-    (area(a3.prev, a3, b3.prev) || area(a3, b3.prev, b3)) || // does not create opposite-facing sectors
-    equals(a3, b3) && area(a3.prev, a3, a3.next) > 0 && area(b3.prev, b3, b3.next) > 0);
+  function isValidDiagonal(a3, b2) {
+    return a3.next.i !== b2.i && a3.prev.i !== b2.i && !intersectsPolygon(a3, b2) && // doesn't intersect other edges
+    (locallyInside(a3, b2) && locallyInside(b2, a3) && middleInside(a3, b2) && // locally visible
+    (area(a3.prev, a3, b2.prev) || area(a3, b2.prev, b2)) || // does not create opposite-facing sectors
+    equals(a3, b2) && area(a3.prev, a3, a3.next) > 0 && area(b2.prev, b2, b2.next) > 0);
   }
   function area(p, q2, r2) {
     return (q2.y - p.y) * (r2.x - q2.x) - (q2.x - p.x) * (r2.y - q2.y);
@@ -19823,22 +19823,22 @@ var HajunGeoTiles = (() => {
   function sign(num) {
     return num > 0 ? 1 : num < 0 ? -1 : 0;
   }
-  function intersectsPolygon(a3, b3) {
+  function intersectsPolygon(a3, b2) {
     let p = a3;
     do {
-      if (p.i !== a3.i && p.next.i !== a3.i && p.i !== b3.i && p.next.i !== b3.i && intersects(p, p.next, a3, b3)) return true;
+      if (p.i !== a3.i && p.next.i !== a3.i && p.i !== b2.i && p.next.i !== b2.i && intersects(p, p.next, a3, b2)) return true;
       p = p.next;
     } while (p !== a3);
     return false;
   }
-  function locallyInside(a3, b3) {
-    return area(a3.prev, a3, a3.next) < 0 ? area(a3, b3, a3.next) >= 0 && area(a3, a3.prev, b3) >= 0 : area(a3, b3, a3.prev) < 0 || area(a3, a3.next, b3) < 0;
+  function locallyInside(a3, b2) {
+    return area(a3.prev, a3, a3.next) < 0 ? area(a3, b2, a3.next) >= 0 && area(a3, a3.prev, b2) >= 0 : area(a3, b2, a3.prev) < 0 || area(a3, a3.next, b2) < 0;
   }
-  function middleInside(a3, b3) {
+  function middleInside(a3, b2) {
     let p = a3;
     let inside = false;
-    const px2 = (a3.x + b3.x) / 2;
-    const py2 = (a3.y + b3.y) / 2;
+    const px2 = (a3.x + b2.x) / 2;
+    const py2 = (a3.y + b2.y) / 2;
     do {
       if (p.y > py2 !== p.next.y > py2 && p.next.y !== p.y && px2 < (p.next.x - p.x) * (py2 - p.y) / (p.next.y - p.y) + p.x)
         inside = !inside;
@@ -19846,10 +19846,10 @@ var HajunGeoTiles = (() => {
     } while (p !== a3);
     return inside;
   }
-  function splitPolygon(a3, b3) {
-    const a22 = createNode(a3.i, a3.x, a3.y), b22 = createNode(b3.i, b3.x, b3.y), an = a3.next, bp = b3.prev;
-    a3.next = b3;
-    b3.prev = a3;
+  function splitPolygon(a3, b2) {
+    const a22 = createNode(a3.i, a3.x, a3.y), b22 = createNode(b2.i, b2.x, b2.y), an = a3.next, bp = b2.prev;
+    a3.next = b2;
+    b2.prev = a3;
     a22.next = an;
     an.prev = a22;
     b22.next = a22;
@@ -19858,8 +19858,8 @@ var HajunGeoTiles = (() => {
     b22.prev = bp;
     return b22;
   }
-  function insertNode(i3, x3, y2, last) {
-    const p = createNode(i3, x3, y2);
+  function insertNode(i3, x2, y2, last) {
+    const p = createNode(i3, x2, y2);
     if (!last) {
       p.prev = p;
       p.next = p;
@@ -19877,11 +19877,11 @@ var HajunGeoTiles = (() => {
     if (p.prevZ) p.prevZ.nextZ = p.nextZ;
     if (p.nextZ) p.nextZ.prevZ = p.prevZ;
   }
-  function createNode(i3, x3, y2) {
+  function createNode(i3, x2, y2) {
     return {
       i: i3,
       // vertex index in coordinates array
-      x: x3,
+      x: x2,
       y: y2,
       // vertex coordinates
       prev: null,
@@ -20163,8 +20163,8 @@ var HajunGeoTiles = (() => {
         } else {
           const contractedContourVertices = [];
           const expandedHoleVertices = [];
-          for (let b3 = 0; b3 < bevelSegments; b3++) {
-            const t2 = b3 / bevelSegments;
+          for (let b2 = 0; b2 < bevelSegments; b2++) {
+            const t2 = b2 / bevelSegments;
             const z3 = bevelThickness * Math.cos(t2 * Math.PI / 2);
             const bs2 = bevelSize * Math.sin(t2 * Math.PI / 2) + bevelOffset;
             for (let i3 = 0, il = contour.length; i3 < il; i3++) {
@@ -20212,8 +20212,8 @@ var HajunGeoTiles = (() => {
             }
           }
         }
-        for (let b3 = bevelSegments - 1; b3 >= 0; b3--) {
-          const t2 = b3 / bevelSegments;
+        for (let b2 = bevelSegments - 1; b2 >= 0; b2--) {
+          const t2 = b2 / bevelSegments;
           const z3 = bevelThickness * Math.cos(t2 * Math.PI / 2);
           const bs2 = bevelSize * Math.sin(t2 * Math.PI / 2) + bevelOffset;
           for (let i3 = 0, il = contour.length; i3 < il; i3++) {
@@ -20283,19 +20283,19 @@ var HajunGeoTiles = (() => {
             for (let s3 = 0, sl = steps + bevelSegments * 2; s3 < sl; s3++) {
               const slen1 = vlen * s3;
               const slen2 = vlen * (s3 + 1);
-              const a3 = layeroffset + j3 + slen1, b3 = layeroffset + k3 + slen1, c3 = layeroffset + k3 + slen2, d2 = layeroffset + j3 + slen2;
-              f4(a3, b3, c3, d2);
+              const a3 = layeroffset + j3 + slen1, b2 = layeroffset + k3 + slen1, c3 = layeroffset + k3 + slen2, d2 = layeroffset + j3 + slen2;
+              f4(a3, b2, c3, d2);
             }
           }
         }
-        function v2(x3, y2, z3) {
-          placeholder.push(x3);
+        function v2(x2, y2, z3) {
+          placeholder.push(x2);
           placeholder.push(y2);
           placeholder.push(z3);
         }
-        function f3(a3, b3, c3) {
+        function f3(a3, b2, c3) {
           addVertex(a3);
-          addVertex(b3);
+          addVertex(b2);
           addVertex(c3);
           const nextIndex = verticesArray.length / 3;
           const uvs = uvgen.generateTopUV(scope, verticesArray, nextIndex - 3, nextIndex - 2, nextIndex - 1);
@@ -20303,11 +20303,11 @@ var HajunGeoTiles = (() => {
           addUV(uvs[1]);
           addUV(uvs[2]);
         }
-        function f4(a3, b3, c3, d2) {
+        function f4(a3, b2, c3, d2) {
           addVertex(a3);
-          addVertex(b3);
+          addVertex(b2);
           addVertex(d2);
-          addVertex(b3);
+          addVertex(b2);
           addVertex(c3);
           addVertex(d2);
           const nextIndex = verticesArray.length / 3;
@@ -20624,21 +20624,21 @@ var HajunGeoTiles = (() => {
           uv.x = i3 / segments;
           uv.y = j3 / (points.length - 1);
           uvs.push(uv.x, uv.y);
-          const x3 = initNormals[3 * j3 + 0] * sin;
+          const x2 = initNormals[3 * j3 + 0] * sin;
           const y2 = initNormals[3 * j3 + 1];
           const z3 = initNormals[3 * j3 + 0] * cos;
-          normals.push(x3, y2, z3);
+          normals.push(x2, y2, z3);
         }
       }
       for (let i3 = 0; i3 < segments; i3++) {
         for (let j3 = 0; j3 < points.length - 1; j3++) {
           const base = j3 + i3 * points.length;
           const a3 = base;
-          const b3 = base + points.length;
+          const b2 = base + points.length;
           const c3 = base + points.length + 1;
           const d2 = base + 1;
-          indices.push(a3, b3, d2);
-          indices.push(c3, d2, b3);
+          indices.push(a3, b2, d2);
+          indices.push(c3, d2, b2);
         }
       }
       this.setIndex(indices);
@@ -20767,8 +20767,8 @@ var HajunGeoTiles = (() => {
       for (let iy = 0; iy < gridY1; iy++) {
         const y2 = iy * segment_height - height_half;
         for (let ix = 0; ix < gridX1; ix++) {
-          const x3 = ix * segment_width - width_half;
-          vertices.push(x3, -y2, 0);
+          const x2 = ix * segment_width - width_half;
+          vertices.push(x2, -y2, 0);
           normals.push(0, 0, 1);
           uvs.push(ix / gridX);
           uvs.push(1 - iy / gridY);
@@ -20777,11 +20777,11 @@ var HajunGeoTiles = (() => {
       for (let iy = 0; iy < gridY; iy++) {
         for (let ix = 0; ix < gridX; ix++) {
           const a3 = ix + gridX1 * iy;
-          const b3 = ix + gridX1 * (iy + 1);
+          const b2 = ix + gridX1 * (iy + 1);
           const c3 = ix + 1 + gridX1 * (iy + 1);
           const d2 = ix + 1 + gridX1 * iy;
-          indices.push(a3, b3, d2);
-          indices.push(b3, c3, d2);
+          indices.push(a3, b2, d2);
+          indices.push(b2, c3, d2);
         }
       }
       this.setIndex(indices);
@@ -20855,11 +20855,11 @@ var HajunGeoTiles = (() => {
         for (let i3 = 0; i3 < thetaSegments; i3++) {
           const segment = i3 + thetaSegmentLevel;
           const a3 = segment;
-          const b3 = segment + thetaSegments + 1;
+          const b2 = segment + thetaSegments + 1;
           const c3 = segment + thetaSegments + 2;
           const d2 = segment + 1;
-          indices.push(a3, b3, d2);
-          indices.push(b3, c3, d2);
+          indices.push(a3, b2, d2);
+          indices.push(b2, c3, d2);
         }
       }
       this.setIndex(indices);
@@ -20945,9 +20945,9 @@ var HajunGeoTiles = (() => {
         for (let i3 = 0, l3 = faces.length; i3 < l3; i3++) {
           const face = faces[i3];
           const a3 = face[0] + indexOffset;
-          const b3 = face[1] + indexOffset;
+          const b2 = face[1] + indexOffset;
           const c3 = face[2] + indexOffset;
-          indices.push(a3, b3, c3);
+          indices.push(a3, b2, c3);
           groupCount += 3;
         }
       }
@@ -21055,11 +21055,11 @@ var HajunGeoTiles = (() => {
       for (let iy = 0; iy < heightSegments; iy++) {
         for (let ix = 0; ix < widthSegments; ix++) {
           const a3 = grid[iy][ix + 1];
-          const b3 = grid[iy][ix];
+          const b2 = grid[iy][ix];
           const c3 = grid[iy + 1][ix];
           const d2 = grid[iy + 1][ix + 1];
-          if (iy !== 0 || thetaStart > 0) indices.push(a3, b3, d2);
-          if (iy !== heightSegments - 1 || thetaEnd < Math.PI) indices.push(b3, c3, d2);
+          if (iy !== 0 || thetaStart > 0) indices.push(a3, b2, d2);
+          if (iy !== heightSegments - 1 || thetaEnd < Math.PI) indices.push(b2, c3, d2);
         }
       }
       this.setIndex(indices);
@@ -21189,11 +21189,11 @@ var HajunGeoTiles = (() => {
       for (let j3 = 1; j3 <= radialSegments; j3++) {
         for (let i3 = 1; i3 <= tubularSegments; i3++) {
           const a3 = (tubularSegments + 1) * j3 + i3 - 1;
-          const b3 = (tubularSegments + 1) * (j3 - 1) + i3 - 1;
+          const b2 = (tubularSegments + 1) * (j3 - 1) + i3 - 1;
           const c3 = (tubularSegments + 1) * (j3 - 1) + i3;
           const d2 = (tubularSegments + 1) * j3 + i3;
-          indices.push(a3, b3, d2);
-          indices.push(b3, c3, d2);
+          indices.push(a3, b2, d2);
+          indices.push(b2, c3, d2);
         }
       }
       this.setIndex(indices);
@@ -21279,11 +21279,11 @@ var HajunGeoTiles = (() => {
       for (let j3 = 1; j3 <= tubularSegments; j3++) {
         for (let i3 = 1; i3 <= radialSegments; i3++) {
           const a3 = (radialSegments + 1) * (j3 - 1) + (i3 - 1);
-          const b3 = (radialSegments + 1) * j3 + (i3 - 1);
+          const b2 = (radialSegments + 1) * j3 + (i3 - 1);
           const c3 = (radialSegments + 1) * j3 + i3;
           const d2 = (radialSegments + 1) * (j3 - 1) + i3;
-          indices.push(a3, b3, d2);
-          indices.push(b3, c3, d2);
+          indices.push(a3, b2, d2);
+          indices.push(b2, c3, d2);
         }
       }
       this.setIndex(indices);
@@ -21384,11 +21384,11 @@ var HajunGeoTiles = (() => {
         for (let j3 = 1; j3 <= tubularSegments; j3++) {
           for (let i3 = 1; i3 <= radialSegments; i3++) {
             const a3 = (radialSegments + 1) * (j3 - 1) + (i3 - 1);
-            const b3 = (radialSegments + 1) * j3 + (i3 - 1);
+            const b2 = (radialSegments + 1) * j3 + (i3 - 1);
             const c3 = (radialSegments + 1) * j3 + i3;
             const d2 = (radialSegments + 1) * (j3 - 1) + i3;
-            indices.push(a3, b3, d2);
-            indices.push(b3, c3, d2);
+            indices.push(a3, b2, d2);
+            indices.push(b2, c3, d2);
           }
         }
       }
@@ -23103,12 +23103,12 @@ var HajunGeoTiles = (() => {
     const k3 = 1 - s3;
     return 3 * k3 * k3 * (p1 - p0) + 6 * k3 * s3 * (p2 - p1) + 3 * s3 * s3 * (p3 - p2);
   }
-  function solveBezierParameter(x3, x0, x1, x22, x32) {
-    let s3 = (x3 - x0) / (x32 - x0);
+  function solveBezierParameter(x2, x0, x1, x22, x3) {
+    let s3 = (x2 - x0) / (x3 - x0);
     for (let i3 = 0; i3 < 8; i3++) {
-      const error2 = cubicBezier(s3, x0, x1, x22, x32) - x3;
+      const error2 = cubicBezier(s3, x0, x1, x22, x3) - x2;
       if (Math.abs(error2) < 1e-10) break;
-      const slope = cubicBezierSlope(s3, x0, x1, x22, x32);
+      const slope = cubicBezierSlope(s3, x0, x1, x22, x3);
       if (Math.abs(slope) < 1e-10) break;
       s3 = Math.max(0, Math.min(1, s3 - error2 / slope));
     }
@@ -25247,7 +25247,7 @@ var HajunGeoTiles = (() => {
      * @param {number} width - The width of subcamera.
      * @param {number} height - The height of subcamera.
      */
-    setViewOffset(fullWidth, fullHeight, x3, y2, width, height) {
+    setViewOffset(fullWidth, fullHeight, x2, y2, width, height) {
       this.aspect = fullWidth / fullHeight;
       if (this.view === null) {
         this.view = {
@@ -25263,7 +25263,7 @@ var HajunGeoTiles = (() => {
       this.view.enabled = true;
       this.view.fullWidth = fullWidth;
       this.view.fullHeight = fullHeight;
-      this.view.offsetX = x3;
+      this.view.offsetX = x2;
       this.view.offsetY = y2;
       this.view.width = width;
       this.view.height = height;
@@ -25527,7 +25527,7 @@ var HajunGeoTiles = (() => {
      * @param {number} height - The height of subcamera.
      * @see {@link PerspectiveCamera#setViewOffset}
      */
-    setViewOffset(fullWidth, fullHeight, x3, y2, width, height) {
+    setViewOffset(fullWidth, fullHeight, x2, y2, width, height) {
       if (this.view === null) {
         this.view = {
           enabled: true,
@@ -25542,7 +25542,7 @@ var HajunGeoTiles = (() => {
       this.view.enabled = true;
       this.view.fullWidth = fullWidth;
       this.view.fullHeight = fullHeight;
-      this.view.offsetX = x3;
+      this.view.offsetX = x2;
       this.view.offsetY = y2;
       this.view.width = width;
       this.view.height = height;
@@ -25733,17 +25733,17 @@ var HajunGeoTiles = (() => {
      * @return {Vector3} The radiance.
      */
     getAt(normal, target) {
-      const x3 = normal.x, y2 = normal.y, z3 = normal.z;
+      const x2 = normal.x, y2 = normal.y, z3 = normal.z;
       const coeff = this.coefficients;
       target.copy(coeff[0]).multiplyScalar(0.282095);
       target.addScaledVector(coeff[1], 0.488603 * y2);
       target.addScaledVector(coeff[2], 0.488603 * z3);
-      target.addScaledVector(coeff[3], 0.488603 * x3);
-      target.addScaledVector(coeff[4], 1.092548 * (x3 * y2));
+      target.addScaledVector(coeff[3], 0.488603 * x2);
+      target.addScaledVector(coeff[4], 1.092548 * (x2 * y2));
       target.addScaledVector(coeff[5], 1.092548 * (y2 * z3));
       target.addScaledVector(coeff[6], 0.315392 * (3 * z3 * z3 - 1));
-      target.addScaledVector(coeff[7], 1.092548 * (x3 * z3));
-      target.addScaledVector(coeff[8], 0.546274 * (x3 * x3 - y2 * y2));
+      target.addScaledVector(coeff[7], 1.092548 * (x2 * z3));
+      target.addScaledVector(coeff[8], 0.546274 * (x2 * x2 - y2 * y2));
       return target;
     }
     /**
@@ -25755,17 +25755,17 @@ var HajunGeoTiles = (() => {
      * @return {Vector3} The irradiance.
      */
     getIrradianceAt(normal, target) {
-      const x3 = normal.x, y2 = normal.y, z3 = normal.z;
+      const x2 = normal.x, y2 = normal.y, z3 = normal.z;
       const coeff = this.coefficients;
       target.copy(coeff[0]).multiplyScalar(0.886227);
       target.addScaledVector(coeff[1], 2 * 0.511664 * y2);
       target.addScaledVector(coeff[2], 2 * 0.511664 * z3);
-      target.addScaledVector(coeff[3], 2 * 0.511664 * x3);
-      target.addScaledVector(coeff[4], 2 * 0.429043 * x3 * y2);
+      target.addScaledVector(coeff[3], 2 * 0.511664 * x2);
+      target.addScaledVector(coeff[4], 2 * 0.429043 * x2 * y2);
       target.addScaledVector(coeff[5], 2 * 0.429043 * y2 * z3);
       target.addScaledVector(coeff[6], 0.743125 * z3 * z3 - 0.247708);
-      target.addScaledVector(coeff[7], 2 * 0.429043 * x3 * z3);
-      target.addScaledVector(coeff[8], 0.429043 * (x3 * x3 - y2 * y2));
+      target.addScaledVector(coeff[7], 2 * 0.429043 * x2 * z3);
+      target.addScaledVector(coeff[8], 0.429043 * (x2 * x2 - y2 * y2));
       return target;
     }
     /**
@@ -25887,16 +25887,16 @@ var HajunGeoTiles = (() => {
      * @param {Array<number>} shBasis - The target array holding the SH basis.
      */
     static getBasisAt(normal, shBasis) {
-      const x3 = normal.x, y2 = normal.y, z3 = normal.z;
+      const x2 = normal.x, y2 = normal.y, z3 = normal.z;
       shBasis[0] = 0.282095;
       shBasis[1] = 0.488603 * y2;
       shBasis[2] = 0.488603 * z3;
-      shBasis[3] = 0.488603 * x3;
-      shBasis[4] = 1.092548 * x3 * y2;
+      shBasis[3] = 0.488603 * x2;
+      shBasis[4] = 1.092548 * x2 * y2;
       shBasis[5] = 1.092548 * y2 * z3;
       shBasis[6] = 0.315392 * (3 * z3 * z3 - 1);
-      shBasis[7] = 1.092548 * x3 * z3;
-      shBasis[8] = 0.546274 * (x3 * x3 - y2 * y2);
+      shBasis[7] = 1.092548 * x2 * z3;
+      shBasis[8] = 0.546274 * (x2 * x2 - y2 * y2);
     }
   };
   var LightProbe = class extends Light {
@@ -30210,8 +30210,8 @@ var HajunGeoTiles = (() => {
       return intersects2;
     }
   };
-  function ascSort(a3, b3) {
-    return a3.distance - b3.distance;
+  function ascSort(a3, b2) {
+    return a3.distance - b2.distance;
   }
   function intersect(object, raycaster, intersects2, recursive) {
     let propagate = true;
@@ -30357,13 +30357,13 @@ var HajunGeoTiles = (() => {
      * @param {number} z - The z value.
      * @return {Spherical} A reference to this spherical.
      */
-    setFromCartesianCoords(x3, y2, z3) {
-      this.radius = Math.sqrt(x3 * x3 + y2 * y2 + z3 * z3);
+    setFromCartesianCoords(x2, y2, z3) {
+      this.radius = Math.sqrt(x2 * x2 + y2 * y2 + z3 * z3);
       if (this.radius === 0) {
         this.theta = 0;
         this.phi = 0;
       } else {
-        this.theta = Math.atan2(x3, z3);
+        this.theta = Math.atan2(x2, z3);
         this.phi = Math.acos(clamp(y2 / this.radius, -1, 1));
       }
       return this;
@@ -30434,9 +30434,9 @@ var HajunGeoTiles = (() => {
      * @param {number} z - The x value.
      * @return {Cylindrical} A reference to this cylindrical.
      */
-    setFromCartesianCoords(x3, y2, z3) {
-      this.radius = Math.sqrt(x3 * x3 + z3 * z3);
-      this.theta = Math.atan2(x3, z3);
+    setFromCartesianCoords(x2, y2, z3) {
+      this.radius = Math.sqrt(x2 * x2 + z3 * z3);
+      this.theta = Math.atan2(x2, z3);
       this.y = y2;
       return this;
     }
@@ -30931,20 +30931,20 @@ var HajunGeoTiles = (() => {
           t2 = 0;
           s3 = clamp(-c3 / a3, 0, 1);
         } else {
-          const b3 = _d1.dot(_d2);
-          const denom = a3 * e - b3 * b3;
+          const b2 = _d1.dot(_d2);
+          const denom = a3 * e - b2 * b2;
           if (denom !== 0) {
-            s3 = clamp((b3 * f - c3 * e) / denom, 0, 1);
+            s3 = clamp((b2 * f - c3 * e) / denom, 0, 1);
           } else {
             s3 = 0;
           }
-          t2 = (b3 * s3 + f) / e;
+          t2 = (b2 * s3 + f) / e;
           if (t2 < 0) {
             t2 = 0;
             s3 = clamp(-c3 / a3, 0, 1);
           } else if (t2 > 1) {
             t2 = 1;
-            s3 = clamp((b3 - c3) / a3, 0, 1);
+            s3 = clamp((b2 - c3) / a3, 0, 1);
           }
         }
       }
@@ -31346,10 +31346,10 @@ var HajunGeoTiles = (() => {
       if (sectors > 1) {
         for (let i3 = 0; i3 < sectors; i3++) {
           const v2 = i3 / sectors * (Math.PI * 2);
-          const x3 = Math.sin(v2) * radius;
+          const x2 = Math.sin(v2) * radius;
           const z3 = Math.cos(v2) * radius;
           vertices.push(0, 0, 0);
-          vertices.push(x3, 0, z3);
+          vertices.push(x2, 0, z3);
           const color = i3 & 1 ? color1 : color2;
           colors.push(color.r, color.g, color.b);
           colors.push(color.r, color.g, color.b);
@@ -31360,14 +31360,14 @@ var HajunGeoTiles = (() => {
         const r2 = radius - radius / rings * i3;
         for (let j3 = 0; j3 < divisions; j3++) {
           let v2 = j3 / divisions * (Math.PI * 2);
-          let x3 = Math.sin(v2) * r2;
+          let x2 = Math.sin(v2) * r2;
           let z3 = Math.cos(v2) * r2;
-          vertices.push(x3, 0, z3);
+          vertices.push(x2, 0, z3);
           colors.push(color.r, color.g, color.b);
           v2 = (j3 + 1) / divisions * (Math.PI * 2);
-          x3 = Math.sin(v2) * r2;
+          x2 = Math.sin(v2) * r2;
           z3 = Math.cos(v2) * r2;
-          vertices.push(x3, 0, z3);
+          vertices.push(x2, 0, z3);
           colors.push(color.r, color.g, color.b);
         }
       }
@@ -31508,9 +31508,9 @@ var HajunGeoTiles = (() => {
       addLine("cn3", "cn4");
       addLine("cf1", "cf2");
       addLine("cf3", "cf4");
-      function addLine(a3, b3) {
+      function addLine(a3, b2) {
         addPoint(a3);
-        addPoint(b3);
+        addPoint(b2);
       }
       function addPoint(id) {
         vertices.push(0, 0, 0);
@@ -31659,8 +31659,8 @@ var HajunGeoTiles = (() => {
       this.material.dispose();
     }
   };
-  function setPoint(point, pointMap, geometry, camera, x3, y2, z3) {
-    _vector.set(x3, y2, z3).unproject(camera);
+  function setPoint(point, pointMap, geometry, camera, x2, y2, z3) {
+    _vector.set(x2, y2, z3).unproject(camera);
     const points = pointMap[point];
     if (points !== void 0) {
       const position = geometry.getAttribute("position");
@@ -32029,10 +32029,10 @@ var HajunGeoTiles = (() => {
      * @param {number} y - The y coordinate.
      * @return {ShapePath} A reference to this shape path.
      */
-    moveTo(x3, y2) {
+    moveTo(x2, y2) {
       this.currentPath = new Path();
       this.subPaths.push(this.currentPath);
-      this.currentPath.moveTo(x3, y2);
+      this.currentPath.moveTo(x2, y2);
       return this;
     }
     /**
@@ -32043,8 +32043,8 @@ var HajunGeoTiles = (() => {
      * @param {number} y - The y coordinate of the end point.
      * @return {ShapePath} A reference to this shape path.
      */
-    lineTo(x3, y2) {
-      this.currentPath.lineTo(x3, y2);
+    lineTo(x2, y2) {
+      this.currentPath.lineTo(x2, y2);
       return this;
     }
     /**
@@ -32099,8 +32099,8 @@ var HajunGeoTiles = (() => {
         const n2 = polygon.length;
         for (let i3 = 0, j3 = n2 - 1; i3 < n2; j3 = i3++) {
           const a3 = polygon[i3];
-          const b3 = polygon[j3];
-          if (a3.y > p.y !== b3.y > p.y && p.x < (b3.x - a3.x) * (p.y - a3.y) / (b3.y - a3.y) + a3.x) {
+          const b2 = polygon[j3];
+          if (a3.y > p.y !== b2.y > p.y && p.x < (b2.x - a3.x) * (p.y - a3.y) / (b2.y - a3.y) + a3.x) {
             inside = !inside;
           }
         }
@@ -32114,14 +32114,14 @@ var HajunGeoTiles = (() => {
         const n2 = polygon.length;
         for (let i3 = 0; i3 < n2; i3++) {
           const a3 = polygon[i3];
-          const b3 = polygon[(i3 + 1) % n2];
-          if (a3.y > y2 !== b3.y > y2) {
-            const x3 = a3.x + (y2 - a3.y) * (b3.x - a3.x) / (b3.y - a3.y);
-            intercepts.push(x3);
+          const b2 = polygon[(i3 + 1) % n2];
+          if (a3.y > y2 !== b2.y > y2) {
+            const x2 = a3.x + (y2 - a3.y) * (b2.x - a3.x) / (b2.y - a3.y);
+            intercepts.push(x2);
           }
         }
         if (intercepts.length > 1) {
-          intercepts.sort((a3, b3) => a3 - b3);
+          intercepts.sort((a3, b2) => a3 - b2);
           point.x = (intercepts[0] + intercepts[1]) / 2;
         }
         return point;
@@ -32152,7 +32152,7 @@ var HajunGeoTiles = (() => {
           role: null
         });
       }
-      entries.sort((a3, b3) => b3.absArea - a3.absArea);
+      entries.sort((a3, b2) => b2.absArea - a3.absArea);
       for (let i3 = 0; i3 < entries.length; i3++) {
         const entry = entries[i3];
         let containerWinding = 0;
@@ -32449,7 +32449,7 @@ var HajunGeoTiles = (() => {
     }
   }
 
-  // node_modules/three/build/three.module.js
+  // ../../hajun3d/node_modules/three/build/three.module.js
   function WebGLAnimation() {
     let context = null;
     let isAnimating = false;
@@ -32530,7 +32530,7 @@ var HajunGeoTiles = (() => {
       if (updateRanges.length === 0) {
         gl.bufferSubData(bufferType, 0, array);
       } else {
-        updateRanges.sort((a3, b3) => a3.start - b3.start);
+        updateRanges.sort((a3, b2) => a3.start - b2.start);
         let mergeIndex = 0;
         for (let i3 = 1; i3 < updateRanges.length; i3++) {
           const previousRange = updateRanges[mergeIndex];
@@ -34386,18 +34386,18 @@ var HajunGeoTiles = (() => {
       const adjustedRoughness = incrementalRoughness * blurStrength;
       const { _lodMax } = this;
       const outputSize = this._sizeLods[lodOut];
-      const x3 = 3 * outputSize * (lodOut > _lodMax - LOD_MIN ? lodOut - _lodMax + LOD_MIN : 0);
+      const x2 = 3 * outputSize * (lodOut > _lodMax - LOD_MIN ? lodOut - _lodMax + LOD_MIN : 0);
       const y2 = 4 * (this._cubeSize - outputSize);
       ggxUniforms["envMap"].value = cubeUVRenderTarget.texture;
       ggxUniforms["roughness"].value = adjustedRoughness;
       ggxUniforms["mipInt"].value = _lodMax - lodIn;
-      _setViewport(pingPongRenderTarget, x3, y2, 3 * outputSize, 2 * outputSize);
+      _setViewport(pingPongRenderTarget, x2, y2, 3 * outputSize, 2 * outputSize);
       renderer.setRenderTarget(pingPongRenderTarget);
       renderer.render(ggxMesh, _flatCamera);
       ggxUniforms["envMap"].value = pingPongRenderTarget.texture;
       ggxUniforms["roughness"].value = 0;
       ggxUniforms["mipInt"].value = _lodMax - lodOut;
-      _setViewport(cubeUVRenderTarget, x3, y2, 3 * outputSize, 2 * outputSize);
+      _setViewport(cubeUVRenderTarget, x2, y2, 3 * outputSize, 2 * outputSize);
       renderer.setRenderTarget(cubeUVRenderTarget);
       renderer.render(ggxMesh, _flatCamera);
     }
@@ -34430,9 +34430,9 @@ var HajunGeoTiles = (() => {
       blurUniforms["sigma"].value = sigmaRadians;
       blurUniforms["mipInt"].value = this._lodMax - lodIn;
       const outputSize = this._sizeLods[lodOut];
-      const x3 = 3 * outputSize * (lodOut > this._lodMax - LOD_MIN ? lodOut - this._lodMax + LOD_MIN : 0);
+      const x2 = 3 * outputSize * (lodOut > this._lodMax - LOD_MIN ? lodOut - this._lodMax + LOD_MIN : 0);
       const y2 = 4 * (this._cubeSize - outputSize);
-      _setViewport(targetOut, x3, y2, 3 * outputSize, 2 * outputSize);
+      _setViewport(targetOut, x2, y2, 3 * outputSize, 2 * outputSize);
       renderer.setRenderTarget(targetOut);
       renderer.render(blurMesh, _flatCamera);
     }
@@ -34455,25 +34455,25 @@ var HajunGeoTiles = (() => {
       const position = new Float32Array(positionSize * vertices * cubeFaces);
       const outputDirection = new Float32Array(positionSize * vertices * cubeFaces);
       for (let face = 0; face < cubeFaces; face++) {
-        const x3 = face % 3 * 2 / 3 - 1;
+        const x2 = face % 3 * 2 / 3 - 1;
         const y2 = face > 2 ? 0 : -1;
         const coordinates = [
-          x3,
+          x2,
           y2,
           0,
-          x3 + 2 / 3,
+          x2 + 2 / 3,
           y2,
           0,
-          x3 + 2 / 3,
+          x2 + 2 / 3,
           y2 + 1,
           0,
-          x3,
+          x2,
           y2,
           0,
-          x3 + 2 / 3,
+          x2 + 2 / 3,
           y2 + 1,
           0,
-          x3,
+          x2,
           y2 + 1,
           0
         ];
@@ -34514,9 +34514,9 @@ var HajunGeoTiles = (() => {
     cubeUVRenderTarget.scissorTest = true;
     return cubeUVRenderTarget;
   }
-  function _setViewport(target, x3, y2, width, height) {
-    target.viewport.set(x3, y2, width, height);
-    target.scissor.set(x3, y2, width, height);
+  function _setViewport(target, x2, y2, width, height) {
+    target.viewport.set(x2, y2, width, height);
+    target.scissor.set(x2, y2, width, height);
   }
   function _getGGXShader(lodMax, width, height) {
     const shaderMaterial = new ShaderMaterial({
@@ -35132,18 +35132,18 @@ var HajunGeoTiles = (() => {
         version = geometryIndex.version;
         for (let i3 = 0, l3 = array.length; i3 < l3; i3 += 3) {
           const a3 = array[i3 + 0];
-          const b3 = array[i3 + 1];
+          const b2 = array[i3 + 1];
           const c3 = array[i3 + 2];
-          indices.push(a3, b3, b3, c3, c3, a3);
+          indices.push(a3, b2, b2, c3, c3, a3);
         }
       } else {
         const array = geometryPosition.array;
         version = geometryPosition.version;
         for (let i3 = 0, l3 = array.length / 3 - 1; i3 < l3; i3 += 3) {
           const a3 = i3 + 0;
-          const b3 = i3 + 1;
+          const b2 = i3 + 1;
           const c3 = i3 + 2;
-          indices.push(a3, b3, b3, c3, c3, a3);
+          indices.push(a3, b2, b2, c3, c3, a3);
         }
       }
       const attribute = new (geometryPosition.count >= 65535 ? Uint32BufferAttribute : Uint16BufferAttribute)(indices, 1);
@@ -35602,16 +35602,16 @@ var HajunGeoTiles = (() => {
     }
     return r2;
   }
-  function arraysEqual(a3, b3) {
-    if (a3.length !== b3.length) return false;
+  function arraysEqual(a3, b2) {
+    if (a3.length !== b2.length) return false;
     for (let i3 = 0, l3 = a3.length; i3 < l3; i3++) {
-      if (a3[i3] !== b3[i3]) return false;
+      if (a3[i3] !== b2[i3]) return false;
     }
     return true;
   }
-  function copyArray(a3, b3) {
-    for (let i3 = 0, l3 = b3.length; i3 < l3; i3++) {
-      a3[i3] = b3[i3];
+  function copyArray(a3, b2) {
+    for (let i3 = 0, l3 = b2.length; i3 < l3; i3++) {
+      a3[i3] = b2[i3];
     }
   }
   function allocTexUnits(textures, n2) {
@@ -36328,10 +36328,10 @@ var HajunGeoTiles = (() => {
     ColorManagement.getLuminanceCoefficients(_v02);
     const r2 = _v02.x.toFixed(4);
     const g2 = _v02.y.toFixed(4);
-    const b3 = _v02.z.toFixed(4);
+    const b2 = _v02.z.toFixed(4);
     return [
       "float luminance( const in vec3 rgb ) {",
-      `	const vec3 weights = vec3( ${r2}, ${g2}, ${b3} );`,
+      `	const vec3 weights = vec3( ${r2}, ${g2}, ${b2} );`,
       "	return dot( weights, rgb );",
       "}"
     ].join("\n");
@@ -37434,30 +37434,30 @@ var HajunGeoTiles = (() => {
       dispose
     };
   }
-  function painterSortStable(a3, b3) {
-    if (a3.groupOrder !== b3.groupOrder) {
-      return a3.groupOrder - b3.groupOrder;
-    } else if (a3.renderOrder !== b3.renderOrder) {
-      return a3.renderOrder - b3.renderOrder;
-    } else if (a3.material.id !== b3.material.id) {
-      return a3.material.id - b3.material.id;
-    } else if (a3.materialVariant !== b3.materialVariant) {
-      return a3.materialVariant - b3.materialVariant;
-    } else if (a3.z !== b3.z) {
-      return a3.z - b3.z;
+  function painterSortStable(a3, b2) {
+    if (a3.groupOrder !== b2.groupOrder) {
+      return a3.groupOrder - b2.groupOrder;
+    } else if (a3.renderOrder !== b2.renderOrder) {
+      return a3.renderOrder - b2.renderOrder;
+    } else if (a3.material.id !== b2.material.id) {
+      return a3.material.id - b2.material.id;
+    } else if (a3.materialVariant !== b2.materialVariant) {
+      return a3.materialVariant - b2.materialVariant;
+    } else if (a3.z !== b2.z) {
+      return a3.z - b2.z;
     } else {
-      return a3.id - b3.id;
+      return a3.id - b2.id;
     }
   }
-  function reversePainterSortStable(a3, b3) {
-    if (a3.groupOrder !== b3.groupOrder) {
-      return a3.groupOrder - b3.groupOrder;
-    } else if (a3.renderOrder !== b3.renderOrder) {
-      return a3.renderOrder - b3.renderOrder;
-    } else if (a3.z !== b3.z) {
-      return b3.z - a3.z;
+  function reversePainterSortStable(a3, b2) {
+    if (a3.groupOrder !== b2.groupOrder) {
+      return a3.groupOrder - b2.groupOrder;
+    } else if (a3.renderOrder !== b2.renderOrder) {
+      return a3.renderOrder - b2.renderOrder;
+    } else if (a3.z !== b2.z) {
+      return b2.z - a3.z;
     } else {
-      return a3.id - b3.id;
+      return a3.id - b2.id;
     }
   }
   function WebGLRenderList() {
@@ -37737,7 +37737,7 @@ var HajunGeoTiles = (() => {
     const matrix4 = new Matrix4();
     const matrix42 = new Matrix4();
     function setup(lights) {
-      let r2 = 0, g2 = 0, b3 = 0;
+      let r2 = 0, g2 = 0, b2 = 0;
       for (let i3 = 0; i3 < 9; i3++) state.probe[i3].set(0, 0, 0);
       let sunLength = 0;
       let numSunShadows = 0;
@@ -37770,7 +37770,7 @@ var HajunGeoTiles = (() => {
         if (light.isAmbientLight) {
           r2 += color.r * intensity;
           g2 += color.g * intensity;
-          b3 += color.b * intensity;
+          b2 += color.b * intensity;
         } else if (light.isLightProbe) {
           for (let j3 = 0; j3 < 9; j3++) {
             state.probe[j3].addScaledVector(light.sh.coefficients[j3], intensity);
@@ -37894,7 +37894,7 @@ var HajunGeoTiles = (() => {
       }
       state.ambient[0] = r2;
       state.ambient[1] = g2;
-      state.ambient[2] = b3;
+      state.ambient[2] = b2;
       const hash = state.hash;
       if (hash.sunLength !== sunLength || hash.directionalLength !== directionalLength || hash.pointLength !== pointLength || hash.spotLength !== spotLength || hash.rectAreaLength !== rectAreaLength || hash.hemiLength !== hemiLength || hash.numSunShadows !== numSunShadows || hash.numDirectionalShadows !== numDirectionalShadows || hash.numPointShadows !== numPointShadows || hash.numSpotShadows !== numSpotShadows || hash.numSpotMaps !== numSpotMaps || hash.numLightProbes !== numLightProbes) {
         state.sun.length = sunLength;
@@ -38423,15 +38423,15 @@ var HajunGeoTiles = (() => {
         setLocked: function(lock) {
           locked = lock;
         },
-        setClear: function(r2, g2, b3, a3, premultipliedAlpha) {
+        setClear: function(r2, g2, b2, a3, premultipliedAlpha) {
           if (premultipliedAlpha === true) {
             r2 *= a3;
             g2 *= a3;
-            b3 *= a3;
+            b2 *= a3;
           }
-          color.set(r2, g2, b3, a3);
+          color.set(r2, g2, b2, a3);
           if (currentColorClear.equals(color) === false) {
-            gl.clearColor(r2, g2, b3, a3);
+            gl.clearColor(r2, g2, b2, a3);
             currentColorClear.copy(color);
           }
         },
@@ -39613,7 +39613,7 @@ var HajunGeoTiles = (() => {
       if (updateRanges.length === 0) {
         state.texSubImage2D(_gl.TEXTURE_2D, 0, 0, 0, image.width, image.height, glFormat, glType, image.data);
       } else {
-        updateRanges.sort((a3, b3) => a3.start - b3.start);
+        updateRanges.sort((a3, b2) => a3.start - b2.start);
         let mergeIndex = 0;
         for (let i3 = 1; i3 < updateRanges.length; i3++) {
           const previousRange = updateRanges[mergeIndex];
@@ -39640,13 +39640,13 @@ var HajunGeoTiles = (() => {
           const range = updateRanges[i3];
           const pixelStart = Math.floor(range.start / componentStride);
           const pixelCount = Math.ceil(range.count / componentStride);
-          const x3 = pixelStart % image.width;
+          const x2 = pixelStart % image.width;
           const y2 = Math.floor(pixelStart / image.width);
           const width = pixelCount;
           const height = 1;
-          state.pixelStorei(_gl.UNPACK_SKIP_PIXELS, x3);
+          state.pixelStorei(_gl.UNPACK_SKIP_PIXELS, x2);
           state.pixelStorei(_gl.UNPACK_SKIP_ROWS, y2);
-          state.texSubImage2D(_gl.TEXTURE_2D, 0, x3, y2, width, height, glFormat, glType, image.data);
+          state.texSubImage2D(_gl.TEXTURE_2D, 0, x2, y2, width, height, glFormat, glType, image.data);
         }
         texture.clearUpdateRanges();
         state.pixelStorei(_gl.UNPACK_ROW_LENGTH, currentUnpackRowLen);
@@ -42563,22 +42563,22 @@ void main() {
       this.getViewport = function(target) {
         return target.copy(_viewport);
       };
-      this.setViewport = function(x3, y2, width, height) {
-        if (x3.isVector4) {
-          _viewport.set(x3.x, x3.y, x3.z, x3.w);
+      this.setViewport = function(x2, y2, width, height) {
+        if (x2.isVector4) {
+          _viewport.set(x2.x, x2.y, x2.z, x2.w);
         } else {
-          _viewport.set(x3, y2, width, height);
+          _viewport.set(x2, y2, width, height);
         }
         state.viewport(_currentViewport.copy(_viewport).multiplyScalar(_pixelRatio).round());
       };
       this.getScissor = function(target) {
         return target.copy(_scissor);
       };
-      this.setScissor = function(x3, y2, width, height) {
-        if (x3.isVector4) {
-          _scissor.set(x3.x, x3.y, x3.z, x3.w);
+      this.setScissor = function(x2, y2, width, height) {
+        if (x2.isVector4) {
+          _scissor.set(x2.x, x2.y, x2.z, x2.w);
         } else {
-          _scissor.set(x3, y2, width, height);
+          _scissor.set(x2, y2, width, height);
         }
         state.scissor(_currentScissor.copy(_scissor).multiplyScalar(_pixelRatio).round());
       };
@@ -42621,17 +42621,17 @@ void main() {
             const a3 = background.getClearAlpha();
             const r2 = clearColor.r;
             const g2 = clearColor.g;
-            const b3 = clearColor.b;
+            const b2 = clearColor.b;
             if (isUnsignedType) {
               uintClearColor[0] = r2;
               uintClearColor[1] = g2;
-              uintClearColor[2] = b3;
+              uintClearColor[2] = b2;
               uintClearColor[3] = a3;
               _gl.clearBufferuiv(_gl.COLOR, 0, uintClearColor);
             } else {
               intClearColor[0] = r2;
               intClearColor[1] = g2;
-              intClearColor[2] = b3;
+              intClearColor[2] = b2;
               intClearColor[3] = a3;
               _gl.clearBufferiv(_gl.COLOR, 0, intClearColor);
             }
@@ -43668,7 +43668,7 @@ void main() {
         }
         return textureProperties;
       }
-      this.readRenderTargetPixels = function(renderTarget, x3, y2, width, height, buffer, activeCubeFaceIndex, textureIndex = 0) {
+      this.readRenderTargetPixels = function(renderTarget, x2, y2, width, height, buffer, activeCubeFaceIndex, textureIndex = 0) {
         if (!(renderTarget && renderTarget.isWebGLRenderTarget)) {
           error("WebGLRenderer.readRenderTargetPixels: renderTarget is not THREE.WebGLRenderTarget.");
           return;
@@ -43693,8 +43693,8 @@ void main() {
               error("WebGLRenderer.readRenderTargetPixels: renderTarget is not in UnsignedByteType or implementation defined type.");
               return;
             }
-            if (x3 >= 0 && x3 <= renderTarget.width - width && (y2 >= 0 && y2 <= renderTarget.height - height)) {
-              _gl.readPixels(x3, y2, width, height, utils.convert(textureFormat), utils.convert(textureType), buffer);
+            if (x2 >= 0 && x2 <= renderTarget.width - width && (y2 >= 0 && y2 <= renderTarget.height - height)) {
+              _gl.readPixels(x2, y2, width, height, utils.convert(textureFormat), utils.convert(textureType), buffer);
             }
           } finally {
             const framebuffer2 = _currentRenderTarget !== null ? properties.get(_currentRenderTarget).__webglFramebuffer : null;
@@ -43702,7 +43702,7 @@ void main() {
           }
         }
       };
-      this.readRenderTargetPixelsAsync = async function(renderTarget, x3, y2, width, height, buffer, activeCubeFaceIndex, textureIndex = 0) {
+      this.readRenderTargetPixelsAsync = async function(renderTarget, x2, y2, width, height, buffer, activeCubeFaceIndex, textureIndex = 0) {
         if (!(renderTarget && renderTarget.isWebGLRenderTarget)) {
           throw new Error("THREE.WebGLRenderer.readRenderTargetPixels: renderTarget is not THREE.WebGLRenderTarget.");
         }
@@ -43711,7 +43711,7 @@ void main() {
           framebuffer = framebuffer[activeCubeFaceIndex];
         }
         if (framebuffer) {
-          if (x3 >= 0 && x3 <= renderTarget.width - width && (y2 >= 0 && y2 <= renderTarget.height - height)) {
+          if (x2 >= 0 && x2 <= renderTarget.width - width && (y2 >= 0 && y2 <= renderTarget.height - height)) {
             state.bindFramebuffer(_gl.FRAMEBUFFER, framebuffer);
             const texture = renderTarget.textures[textureIndex];
             const textureFormat = texture.format;
@@ -43727,7 +43727,7 @@ void main() {
             const glBuffer = _gl.createBuffer();
             _gl.bindBuffer(_gl.PIXEL_PACK_BUFFER, glBuffer);
             _gl.bufferData(_gl.PIXEL_PACK_BUFFER, buffer.byteLength, _gl.STREAM_READ);
-            _gl.readPixels(x3, y2, width, height, utils.convert(textureFormat), utils.convert(textureType), 0);
+            _gl.readPixels(x2, y2, width, height, utils.convert(textureFormat), utils.convert(textureType), 0);
             _gl.bindBuffer(_gl.PIXEL_PACK_BUFFER, null);
             const currFramebuffer = _currentRenderTarget !== null ? properties.get(_currentRenderTarget).__webglFramebuffer : null;
             state.bindFramebuffer(_gl.FRAMEBUFFER, currFramebuffer);
@@ -43749,10 +43749,10 @@ void main() {
         const levelScale = Math.pow(2, -level);
         const width = Math.floor(texture.image.width * levelScale);
         const height = Math.floor(texture.image.height * levelScale);
-        const x3 = position !== null ? position.x : 0;
+        const x2 = position !== null ? position.x : 0;
         const y2 = position !== null ? position.y : 0;
         textures.setTexture2D(texture, 0);
-        _gl.copyTexSubImage2D(_gl.TEXTURE_2D, level, 0, 0, x3, y2, width, height);
+        _gl.copyTexSubImage2D(_gl.TEXTURE_2D, level, 0, 0, x2, y2, width, height);
         state.unbindTexture();
       };
       this.copyTextureToTexture = function(srcTexture, dstTexture, srcRegion = null, dstPosition = null, srcLevel = 0, dstLevel = 0) {
@@ -43947,7 +43947,7 @@ void main() {
     }
   };
 
-  // node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
+  // ../../hajun3d/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
   function estimateBytesUsed(geometry) {
     let mem = 0;
     for (const name in geometry.attributes) {
@@ -44012,7 +44012,7 @@ void main() {
     }
   }
 
-  // node_modules/three/examples/jsm/utils/SkeletonUtils.js
+  // ../../hajun3d/node_modules/three/examples/jsm/utils/SkeletonUtils.js
   function clone(source) {
     const sourceLookup = /* @__PURE__ */ new Map();
     const cloneLookup = /* @__PURE__ */ new Map();
@@ -44035,14 +44035,14 @@ void main() {
     });
     return clone2;
   }
-  function parallelTraverse(a3, b3, callback) {
-    callback(a3, b3);
+  function parallelTraverse(a3, b2, callback) {
+    callback(a3, b2);
     for (let i3 = 0; i3 < a3.children.length; i3++) {
-      parallelTraverse(a3.children[i3], b3.children[i3], callback);
+      parallelTraverse(a3.children[i3], b2.children[i3], callback);
     }
   }
 
-  // node_modules/three/examples/jsm/loaders/GLTFLoader.js
+  // ../../hajun3d/node_modules/three/examples/jsm/loaders/GLTFLoader.js
   var GLTFLoader = class extends Loader {
     /**
      * Constructs a new glTF loader.
@@ -46615,7 +46615,7 @@ void main() {
     });
   }
 
-  // node_modules/three/examples/jsm/exporters/GLTFExporter.js
+  // ../../hajun3d/node_modules/three/examples/jsm/exporters/GLTFExporter.js
   var KHR_mesh_quantization_ExtraAttrTypes = {
     POSITION: [
       "byte",
@@ -48692,7 +48692,7 @@ void main() {
     }
   };
 
-  // node_modules/3d-tiles-renderer/build/renderer-k6QvS8mu.js
+  // ../../hajun3d/node_modules/3d-tiles-renderer/build/renderer-k6QvS8mu.js
   function n(e) {
     try {
       let t2 = typeof location < "u" ? location.href : void 0;
@@ -48801,20 +48801,20 @@ void main() {
           }
           return n3 ? 1 : -1;
         });
-        let i3 = Math.max(t2 * e, m * e), p2 = Math.ceil(Math.min(i3, f, m)), v3 = Math.max(e * h, e * u2), y2 = Math.min(v3, h), b3 = 0, x3 = 0;
-        for (; b3 < r2.length && (this.cachedBytes - x3 > d2 || r2.length - b3 > n2); ) {
-          let e2 = r2[b3], t3 = l3.get(e2) || 0;
-          if (o3.has(e2) && s3.has(e2) || this.cachedBytes - x3 - t3 < d2 && r2.length - b3 <= n2) break;
-          x3 += t3, b3++;
+        let i3 = Math.max(t2 * e, m * e), p2 = Math.ceil(Math.min(i3, f, m)), v3 = Math.max(e * h, e * u2), y2 = Math.min(v3, h), b2 = 0, x2 = 0;
+        for (; b2 < r2.length && (this.cachedBytes - x2 > d2 || r2.length - b2 > n2); ) {
+          let e2 = r2[b2], t3 = l3.get(e2) || 0;
+          if (o3.has(e2) && s3.has(e2) || this.cachedBytes - x2 - t3 < d2 && r2.length - b2 <= n2) break;
+          x2 += t3, b2++;
         }
-        for (; b3 < r2.length && (x3 < y2 || b3 < p2); ) {
-          let e2 = r2[b3], t3 = l3.get(e2) || 0;
-          if (o3.has(e2) || this.cachedBytes - x3 - t3 < u2 && b3 >= p2) break;
-          x3 += t3, b3++;
+        for (; b2 < r2.length && (x2 < y2 || b2 < p2); ) {
+          let e2 = r2[b2], t3 = l3.get(e2) || 0;
+          if (o3.has(e2) || this.cachedBytes - x2 - t3 < u2 && b2 >= p2) break;
+          x2 += t3, b2++;
         }
-        r2.splice(0, b3).forEach((e2) => {
+        r2.splice(0, b2).forEach((e2) => {
           this.cachedBytes -= l3.get(e2) || 0, c3.get(e2)(e2), l3.delete(e2), a3.delete(e2), c3.delete(e2), s3.delete(e2), o3.delete(e2);
-        }), _2 = b3 < m || x3 < h && b3 < f, _2 && (_2 = b3 > 0);
+        }), _2 = b2 < m || x2 < h && b2 < f, _2 && (_2 = b2 > 0);
       }
       _2 && (this.unloadingHandle = i.requestAnimationFrame(() => this.scheduleUnload()));
     }
@@ -49751,7 +49751,7 @@ void main() {
     }
   };
 
-  // node_modules/3d-tiles-renderer/build/renderer-SRMU5zhW.js
+  // ../../hajun3d/node_modules/3d-tiles-renderer/build/renderer-SRMU5zhW.js
   var _e = class extends ce {
     constructor(e = DefaultLoadingManager) {
       super(), this.manager = e, this.adjustmentTransform = new Matrix4();
@@ -49923,9 +49923,9 @@ void main() {
     getPositionToSurfacePoint(e, t2) {
       let n2 = this.radius, r2 = 1 / n2.x ** 2, i3 = 1 / n2.y ** 2, a3 = 1 / n2.z ** 2, o3 = e.x * e.x * r2, s3 = e.y * e.y * i3, c3 = e.z * e.z * a3, l3 = o3 + s3 + c3, u2 = Math.sqrt(1 / l3), d2 = E2.copy(e).multiplyScalar(u2);
       if (l3 < We) return isFinite(u2) ? t2.copy(d2) : null;
-      let f = Ie.set(d2.x * r2 * 2, d2.y * i3 * 2, d2.z * a3 * 2), p = (1 - u2) * e.length() / (0.5 * f.length()), m = 0, h, g2, _2, v2, y2, ee2, b3, x3, te2, S3, ne2;
+      let f = Ie.set(d2.x * r2 * 2, d2.y * i3 * 2, d2.z * a3 * 2), p = (1 - u2) * e.length() / (0.5 * f.length()), m = 0, h, g2, _2, v2, y2, ee2, b2, x2, te2, S2, ne2;
       do {
-        p -= m, _2 = 1 / (1 + p * r2), v2 = 1 / (1 + p * i3), y2 = 1 / (1 + p * a3), ee2 = _2 * _2, b3 = v2 * v2, x3 = y2 * y2, te2 = ee2 * _2, S3 = b3 * v2, ne2 = x3 * y2, h = o3 * ee2 + s3 * b3 + c3 * x3 - 1, g2 = o3 * te2 * r2 + s3 * S3 * i3 + c3 * ne2 * a3;
+        p -= m, _2 = 1 / (1 + p * r2), v2 = 1 / (1 + p * i3), y2 = 1 / (1 + p * a3), ee2 = _2 * _2, b2 = v2 * v2, x2 = y2 * y2, te2 = ee2 * _2, S2 = b2 * v2, ne2 = x2 * y2, h = o3 * ee2 + s3 * b2 + c3 * x2 - 1, g2 = o3 * te2 * r2 + s3 * S2 * i3 + c3 * ne2 * a3;
         let e2 = -2 * g2;
         m = h / e2;
       } while (Math.abs(h) > Ue);
@@ -49999,10 +49999,10 @@ void main() {
             }
             let v2 = new Vector3();
             for (let e4 = 0; e4 < r3; e4++) v2.x += a4[e4 * 3 + 0] / r3, v2.y += a4[e4 * 3 + 1] / r3, v2.z += a4[e4 * 3 + 2] / r3;
-            let y2 = [], b3 = [];
+            let y2 = [], b2 = [];
             e3.scene.updateMatrixWorld(), e3.scene.traverse((e4) => {
               if (e4.isMesh) {
-                b3.push(e4);
+                b2.push(e4);
                 let { geometry: t3, material: n3 } = e4, i4 = new InstancedMesh(t3, n3, r3);
                 i4.position.copy(v2), g2 && (i4.position.x += g2[0], i4.position.y += g2[1], i4.position.z += g2[2]), y2.push(i4);
               }
@@ -50012,7 +50012,7 @@ void main() {
               for (let t3 = 0, n3 = y2.length; t3 < n3; t3++) {
                 let n4 = y2[t3];
                 ot.copy(et), _2 && (n4.updateMatrixWorld(), it.copy($e).applyMatrix4(n4.matrixWorld), this.ellipsoid.getPositionToCartographic(it, st), this.ellipsoid.getEastNorthUpFrame(st.lat, st.lon, at), ot.setFromRotationMatrix(at)), nt.compose($e, ot, tt).multiply(u2);
-                let r4 = b3[t3];
+                let r4 = b2[t3];
                 rt.multiplyMatrices(nt, r4.matrixWorld), n4.setMatrixAt(e4, rt);
               }
             }
@@ -50590,21 +50590,21 @@ void main() {
       h.isObject3D ? (g2 = h, _2 = null) : (g2 = h.scene, _2 = h), g2.updateMatrix(), g2.matrix.premultiply(f), g2.matrix.decompose(g2.position, g2.quaternion, g2.scale), await this.invokeAllPlugins((e2) => e2.processTileModel && e2.processTileModel(g2, t2)), g2.traverse((e2) => {
         e2[Vt] = e2.frustumCulled, e2.userData.tile = t2;
       }), Jt(g2, !this.autoDisableRendererCulling);
-      let v2 = [], ee2 = [], b3 = [];
+      let v2 = [], ee2 = [], b2 = [];
       if (g2.traverse((e2) => {
         if (e2.geometry && ee2.push(e2.geometry), e2.material) {
           let t3 = e2.material;
           v2.push(e2.material);
           for (let e3 in t3) {
             let n3 = t3[e3];
-            n3 && n3.isTexture && b3.push(n3);
+            n3 && n3.isTexture && b2.push(n3);
           }
         }
-      }), o3.aborted) for (let e2 = 0, t3 = b3.length; e2 < t3; e2++) {
-        let t4 = b3[e2];
+      }), o3.aborted) for (let e2 = 0, t3 = b2.length; e2 < t3; e2++) {
+        let t4 = b2[e2];
         t4.image instanceof ImageBitmap && t4.image.close(), t4.dispose();
       }
-      else s3.materials = v2, s3.geometry = ee2, s3.textures = b3, s3.scene = g2, s3.metadata = _2;
+      else s3.materials = v2, s3.geometry = ee2, s3.textures = b2, s3.scene = g2, s3.metadata = _2;
     }
     disposeTile(e) {
       super.disposeTile(e);
@@ -50657,7 +50657,7 @@ void main() {
     }
   };
 
-  // node_modules/3d-tiles-renderer/build/plugins-CNRzAo_d.js
+  // ../../hajun3d/node_modules/3d-tiles-renderer/build/plugins-CNRzAo_d.js
   var i2 = class {
     constructor(e = {}) {
       let { apiToken: t2, autoRefreshToken: n2 = false } = e;
@@ -50851,152 +50851,6 @@ void main() {
       }
     }
   };
-  var b2 = (e, t2, n2) => Math.max(t2, Math.min(n2, e));
-  var x2 = class {
-    constructor() {
-      this.duration = 250, this.fadeCount = 0, this._lastTick = -1, this._fadeState = /* @__PURE__ */ new Map(), this.onFadeComplete = null, this.onFadeStart = null, this.onFadeSetComplete = null, this.onFadeSetStart = null;
-    }
-    deleteObject(e) {
-      e && this.completeFade(e);
-    }
-    guaranteeState(e) {
-      let t2 = this._fadeState;
-      return !t2.has(e) && (t2.set(e, {
-        fadeInTarget: 0,
-        fadeOutTarget: 0,
-        fadeIn: 0,
-        fadeOut: 0
-      }), true);
-    }
-    completeFade(e) {
-      let t2 = this._fadeState;
-      if (!t2.has(e)) return;
-      let n2 = t2.get(e).fadeOutTarget === 0;
-      t2.delete(e), this.fadeCount--, this.onFadeComplete && this.onFadeComplete(e, n2), this.fadeCount === 0 && this.onFadeSetComplete && this.onFadeSetComplete();
-    }
-    completeAllFades() {
-      this._fadeState.forEach((e, t2) => {
-        this.completeFade(t2);
-      });
-    }
-    forEachObject(e) {
-      this._fadeState.forEach((t2, n2) => {
-        e(n2, t2);
-      });
-    }
-    fadeIn(e) {
-      let t2 = this.guaranteeState(e), n2 = this._fadeState.get(e);
-      n2.fadeInTarget = 1, n2.fadeOutTarget = 0, n2.fadeOut = 0, t2 && (this.fadeCount++, this.fadeCount === 1 && this.onFadeSetStart && this.onFadeSetStart(), this.onFadeStart && this.onFadeStart(e));
-    }
-    fadeOut(e) {
-      let t2 = this.guaranteeState(e), n2 = this._fadeState.get(e);
-      n2.fadeOutTarget = 1, t2 && (n2.fadeInTarget = 1, n2.fadeIn = 1, this.fadeCount++, this.fadeCount === 1 && this.onFadeSetStart && this.onFadeSetStart(), this.onFadeStart && this.onFadeStart(e));
-    }
-    isFading(e) {
-      return this._fadeState.has(e);
-    }
-    isFadingOut(e) {
-      let t2 = this._fadeState.get(e);
-      return t2 && t2.fadeOutTarget === 1;
-    }
-    update() {
-      let e = globalThis.performance.now();
-      this._lastTick === -1 && (this._lastTick = e);
-      let t2 = this.duration === 0 ? 1 : b2((e - this._lastTick) / this.duration, 0, 1);
-      this._lastTick = e, this._fadeState.forEach((e2, n2) => {
-        let { fadeOutTarget: r2, fadeInTarget: i3 } = e2, { fadeOut: a3, fadeIn: o3 } = e2, s3 = Math.sign(i3 - o3);
-        o3 = b2(o3 + s3 * t2, 0, 1);
-        let c3 = Math.sign(r2 - a3);
-        a3 = b2(a3 + c3 * t2, 0, 1), e2.fadeIn = o3, e2.fadeOut = a3, (a3 === r2 && o3 === i3 || r2 === 1 && a3 >= o3) && this.completeFade(n2);
-      });
-    }
-  };
-  var S2 = /* @__PURE__ */ Symbol("HAS_POPPED_IN");
-  function C2(e) {
-    let t2 = e;
-    for (; t2; ) {
-      if (t2.traversal.wasSetActive) return t2.traversal.wasInFrustum;
-      t2 = t2.parent;
-    }
-    return false;
-  }
-  var w2 = class {
-    get fadeDuration() {
-      return this._fadeManager.duration;
-    }
-    set fadeDuration(e) {
-      this._fadeManager.duration = Number(e);
-    }
-    get fadingTiles() {
-      return this._fadeManager.fadeCount;
-    }
-    constructor(e) {
-      e = {
-        maximumFadeOutTiles: 50,
-        fadeRootTiles: false,
-        fadeDuration: 250,
-        ...e
-      }, this.name = "FADE_TILES_PLUGIN", this.priority = -2, this.tiles = null, this.maximumFadeOutTiles = e.maximumFadeOutTiles, this.fadeRootTiles = e.fadeRootTiles, this._quickFadeTiles = /* @__PURE__ */ new Set(), this._fadeManager = new x2(), this._fadingOutCount = 0, this._fadingBefore = 0, this.fadeDuration = e.fadeDuration;
-    }
-    init(e) {
-      this.tiles = e, this._onLoadModel = ({ scene: e2, tile: t3 }) => {
-        this.prepareTileScene(e2, t3);
-      }, this._onDisposeModel = ({ tile: t3, scene: n2 }) => {
-        e.visibleTiles.has(t3) && t3.parent && this._quickFadeTiles.add(t3.parent), this._fadeManager.deleteObject(t3), this.releaseTileScene(n2, t3);
-      }, this._onUpdateBefore = () => {
-        this._fadingBefore = this._fadeManager.fadeCount;
-      }, this._onUpdateAfter = () => this._updateAfter(), e.addEventListener("load-model", this._onLoadModel), e.addEventListener("dispose-model", this._onDisposeModel), e.addEventListener("update-before", this._onUpdateBefore), e.addEventListener("update-after", this._onUpdateAfter);
-      let t2 = this._fadeManager;
-      t2.onFadeSetStart = () => {
-        e.dispatchEvent({ type: "fade-start" }), e.dispatchEvent({ type: "needs-render" });
-      }, t2.onFadeSetComplete = () => {
-        e.dispatchEvent({ type: "fade-end" }), e.dispatchEvent({ type: "needs-render" });
-      }, t2.onFadeComplete = (t3, n2) => {
-        this.resetFadeState(t3, n2), n2 || (e.invokeOnePlugin((e2) => e2 !== this && e2.setTileVisible && e2.setTileVisible(t3, false)), this._fadingOutCount--);
-      }, this._forEachLoadedModel((e2, t3) => this.prepareTileScene(e2, t3));
-    }
-    _updateAfter() {
-      let e = this._fadeManager, t2 = this.tiles;
-      e.update();
-      let n2 = e.fadeCount;
-      this._fadingBefore !== 0 && n2 !== 0 && (t2.dispatchEvent({ type: "fade-change" }), t2.dispatchEvent({ type: "needs-render" }));
-      let r2 = this.maximumFadeOutTiles < this._fadingOutCount, i3 = this.updateCameraState(r2);
-      r2 && i3 && e.completeAllFades(), e.forEachObject((e2, { fadeIn: n3, fadeOut: r3 }) => {
-        t2.markTileUsed(e2), this.setFadeState(e2, n3, r3);
-      });
-    }
-    setTileVisible(e, t2) {
-      let n2 = this._fadeManager, r2 = n2.isFading(e);
-      return C2(e) ? (n2.isFadingOut(e) && this._fadingOutCount--, t2 ? e.internal.depthFromRenderedParent === 1 ? ((e[S2] || this.fadeRootTiles) && n2.fadeIn(e), e[S2] = true) : n2.fadeIn(e) : (this._fadingOutCount++, n2.fadeOut(e)), this._quickFadeTiles.has(e) && (n2.completeFade(e), this._quickFadeTiles.delete(e)), r2 ? true : !t2 && n2.isFading(e)) : (r2 && n2.completeFade(e), false);
-    }
-    dispose() {
-      let e = this.tiles;
-      this._fadeManager.completeAllFades(), e.removeEventListener("load-model", this._onLoadModel), e.removeEventListener("dispose-model", this._onDisposeModel), e.removeEventListener("update-before", this._onUpdateBefore), e.removeEventListener("update-after", this._onUpdateAfter), this._forEachLoadedModel((e2, t2) => {
-        this._fadeManager.deleteObject(t2), this.releaseTileScene(e2, t2);
-      }), this._fadeManager.onFadeSetStart = null, this._fadeManager.onFadeSetComplete = null, this._fadeManager.onFadeComplete = null, this._quickFadeTiles.clear(), this.tiles = null;
-    }
-    _forEachLoadedModel(e) {
-      this.tiles.traverse((t2) => {
-        let n2 = t2.engineData?.scene;
-        return n2 && e(n2, t2), false;
-      }, null, false);
-    }
-    prepareTileScene() {
-      throw Error("TilesFadePluginBase: prepareTileScene must be implemented.");
-    }
-    releaseTileScene() {
-      throw Error("TilesFadePluginBase: releaseTileScene must be implemented.");
-    }
-    setFadeState() {
-      throw Error("TilesFadePluginBase: setFadeState must be implemented.");
-    }
-    resetFadeState() {
-      throw Error("TilesFadePluginBase: resetFadeState must be implemented.");
-    }
-    updateCameraState() {
-      throw Error("TilesFadePluginBase: updateCameraState must be implemented.");
-    }
-  };
   function T2(e) {
     return e >> 1 ^ -(e & 1);
   }
@@ -51045,20 +50899,20 @@ void main() {
         ]
       }, l3 = a3(), u2 = s3(l3, Uint16Array), d2 = s3(l3, Uint16Array), f = s3(l3, Uint16Array), p = new Float32Array(l3), m = new Float32Array(l3), h = new Float32Array(l3), g2 = 0, _2 = 0, v2 = 0, y2 = 32767;
       for (let e2 = 0; e2 < l3; ++e2) g2 += T2(u2[e2]), _2 += T2(d2[e2]), v2 += T2(f[e2]), p[e2] = g2 / y2, m[e2] = _2 / y2, h[e2] = v2 / y2;
-      let b3 = l3 > 65536, x3 = b3 ? Uint32Array : Uint16Array;
-      t2 = b3 ? Math.ceil(t2 / 4) * 4 : Math.ceil(t2 / 2) * 2;
-      let S3 = s3(a3() * 3, x3), C3 = 0;
-      for (var w3 = 0; w3 < S3.length; ++w3) {
-        let e2 = S3[w3];
-        S3[w3] = C3 - e2, e2 === 0 && ++C3;
+      let b2 = l3 > 65536, x2 = b2 ? Uint32Array : Uint16Array;
+      t2 = b2 ? Math.ceil(t2 / 4) * 4 : Math.ceil(t2 / 2) * 2;
+      let S2 = s3(a3() * 3, x2), C2 = 0;
+      for (var w3 = 0; w3 < S2.length; ++w3) {
+        let e2 = S2[w3];
+        S2[w3] = C2 - e2, e2 === 0 && ++C2;
       }
-      let E4 = (e2, t3) => m[t3] - m[e2], O3 = (e2, t3) => -E4(e2, t3), k3 = (e2, t3) => p[e2] - p[t3], A3 = (e2, t3) => -k3(e2, t3), j3 = s3(a3(), x3);
+      let E4 = (e2, t3) => m[t3] - m[e2], O3 = (e2, t3) => -E4(e2, t3), k3 = (e2, t3) => p[e2] - p[t3], A3 = (e2, t3) => -k3(e2, t3), j3 = s3(a3(), x2);
       j3.sort(E4);
-      let M3 = s3(a3(), x3);
+      let M3 = s3(a3(), x2);
       M3.sort(k3);
-      let N3 = s3(a3(), x3);
+      let N3 = s3(a3(), x2);
       N3.sort(O3);
-      let P3 = s3(a3(), x3);
+      let P3 = s3(a3(), x2);
       P3.sort(A3);
       let F3 = {
         westIndices: j3,
@@ -51100,7 +50954,7 @@ void main() {
       }
       return {
         header: c3,
-        indices: S3,
+        indices: S2,
         vertexData: {
           u: p,
           v: m,
@@ -51115,7 +50969,7 @@ void main() {
     return e < 0 ? -1 : 1;
   }
 
-  // node_modules/three/examples/jsm/postprocessing/Pass.js
+  // ../../hajun3d/node_modules/three/examples/jsm/postprocessing/Pass.js
   var _camera2 = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   var FullscreenTriangleGeometry = class extends BufferGeometry {
     constructor() {
@@ -51162,7 +51016,7 @@ void main() {
     }
   };
 
-  // node_modules/3d-tiles-renderer/build/plugins-CxolAqBM.js
+  // ../../hajun3d/node_modules/3d-tiles-renderer/build/plugins-CxolAqBM.js
   var Be2 = /* @__PURE__ */ new Vector3();
   var Ve2 = /* @__PURE__ */ new Vector3();
   function He2(e, t2, n2) {
@@ -51404,8 +51258,8 @@ void main() {
       ];
       let [l3, u2, d2, f] = this.clampToContentBounds(o3, a3), p = this.getTileAtPoint(l3, u2, i3, a3), m = this.getTileAtPoint(d2, f, i3, a3);
       this.flipY && ([p[1], m[1]] = [m[1], p[1]]);
-      let { tileCountX: h, tileCountY: g2 } = this.getLevel(i3), [_2, v2] = p, [y2, b3] = m;
-      return y2 < 0 || b3 < 0 || _2 >= h || v2 >= g2 ? [
+      let { tileCountX: h, tileCountY: g2 } = this.getLevel(i3), [_2, v2] = p, [y2, b2] = m;
+      return y2 < 0 || b2 < 0 || _2 >= h || v2 >= g2 ? [
         0,
         0,
         -1,
@@ -51414,7 +51268,7 @@ void main() {
         MathUtils.clamp(_2, 0, h - 1),
         MathUtils.clamp(v2, 0, g2 - 1),
         MathUtils.clamp(y2, 0, h - 1),
-        MathUtils.clamp(b3, 0, g2 - 1)
+        MathUtils.clamp(b2, 0, g2 - 1)
       ];
     }
     getTileExists(e, t2, n2) {
@@ -51578,20 +51432,20 @@ void main() {
       return console.warn('GeneratedSurfacePlugin: "getPositionFromCartographic" is deprecated. Use "TilesRenderer.surface" instead.'), this.tiles.surface.getCartographicToPosition(e, t2, 0, n2);
     }
     _createSurfaceMesh(e) {
-      let { tiles: t2, endCaps: n2, _tiling: r2 } = this, { surface: i3 } = t2, { projection: a3 } = r2, o3 = e[ut2], s3 = e[ct2], c3 = e[lt2], [l3, u2, d2, f] = r2.getTileBounds(s3, c3, o3), p = Math.max(ft2, Math.ceil((f - u2) * MathUtils.RAD2DEG * 0.25)), m = Math.max(dt2, Math.ceil((d2 - l3) * MathUtils.RAD2DEG * 0.25)), h = m + 3, g2 = p + 3, _2 = new PlaneGeometry(1, 1, m + 2, p + 2), [v2, y2, b3, x3] = r2.getTileBounds(s3, c3, o3, true, true), S3 = r2.getTileContentUVBounds(s3, c3, o3), C3 = n2 && !(i3.projection && i3.projection.isMercator), { position: w3, normal: T3, uv: E4 } = _2.attributes, D4 = w3.count;
+      let { tiles: t2, endCaps: n2, _tiling: r2 } = this, { surface: i3 } = t2, { projection: a3 } = r2, o3 = e[ut2], s3 = e[ct2], c3 = e[lt2], [l3, u2, d2, f] = r2.getTileBounds(s3, c3, o3), p = Math.max(ft2, Math.ceil((f - u2) * MathUtils.RAD2DEG * 0.25)), m = Math.max(dt2, Math.ceil((d2 - l3) * MathUtils.RAD2DEG * 0.25)), h = m + 3, g2 = p + 3, _2 = new PlaneGeometry(1, 1, m + 2, p + 2), [v2, y2, b2, x2] = r2.getTileBounds(s3, c3, o3, true, true), S2 = r2.getTileContentUVBounds(s3, c3, o3), C2 = n2 && !(i3.projection && i3.projection.isMercator), { position: w3, normal: T3, uv: E4 } = _2.attributes, D4 = w3.count;
       e.engineData.boundingVolume.getSphere(_t2);
       for (let t3 = 0; t3 < D4; t3++) {
-        let n3 = t3 % h, r3 = Math.floor(t3 / h), o4 = n3 === 0 || n3 === h - 1 || r3 === 0 || r3 === g2 - 1, s4 = Math.max(1, Math.min(h - 2, n3)), c4 = Math.max(1, Math.min(g2 - 2, r3)), l4 = (s4 - 1) / m, d3 = 1 - (c4 - 1) / p, _3 = MathUtils.mapLinear(l4, 0, 1, v2, b3), D5 = MathUtils.mapLinear(d3, 0, 1, y2, x3), O4 = _3, k3 = D5;
+        let n3 = t3 % h, r3 = Math.floor(t3 / h), o4 = n3 === 0 || n3 === h - 1 || r3 === 0 || r3 === g2 - 1, s4 = Math.max(1, Math.min(h - 2, n3)), c4 = Math.max(1, Math.min(g2 - 2, r3)), l4 = (s4 - 1) / m, d3 = 1 - (c4 - 1) / p, _3 = MathUtils.mapLinear(l4, 0, 1, v2, b2), D5 = MathUtils.mapLinear(d3, 0, 1, y2, x2), O4 = _3, k3 = D5;
         if (a3.isCartographic) {
           let e2 = a3.fromNormalizedToCartographic(_3, D5, vt2), t4 = e2[0], n4 = e2[1];
-          if (a3.isMercator && C3 && (x3 === 1 && d3 === 1 && (n4 = Math.PI / 2), y2 === 0 && d3 === 0 && (n4 = -Math.PI / 2)), a3.isMercator && d3 !== 0 && d3 !== 1) {
+          if (a3.isMercator && C2 && (x2 === 1 && d3 === 1 && (n4 = Math.PI / 2), y2 === 0 && d3 === 0 && (n4 = -Math.PI / 2)), a3.isMercator && d3 !== 0 && d3 !== 1) {
             let e3 = a3.fromNormalizedToCartographic(0.5, 1, vt2)[1], t5 = 1 / p, r4 = MathUtils.mapLinear(d3 - t5, 0, 1, u2, f), i4 = MathUtils.mapLinear(d3 + t5, 0, 1, u2, f);
             n4 > e3 && r4 < e3 && (n4 = e3), n4 < -e3 && i4 > -e3 && (n4 = -e3);
           }
           i3.getCartographicToPosition(n4, t4, 0, z2).sub(_t2.center), i3.getCartographicToNormal(n4, t4, gt2), a3.fromCartographicToNormalized(t4, n4, vt2), O4 = vt2[0], k3 = vt2[1];
         } else i3.getNormalizedToPosition(_3, D5, 0, z2).sub(_t2.center), i3.getCartographicToNormal(0, 0, gt2);
         o4 && z2.addScaledVector(gt2, -e.geometricError);
-        let A3 = MathUtils.mapLinear(O4, v2, b3, S3[0], S3[2]), ee2 = MathUtils.mapLinear(k3, y2, x3, S3[1], S3[3]);
+        let A3 = MathUtils.mapLinear(O4, v2, b2, S2[0], S2[2]), ee2 = MathUtils.mapLinear(k3, y2, x2, S2[1], S2[3]);
         w3.setXYZ(t3, z2.x, z2.y, z2.z), T3.setXYZ(t3, gt2.x, gt2.y, gt2.z), E4.setXY(t3, A3, ee2);
       }
       let O3 = new Mesh(_2, new MeshBasicMaterial());
@@ -51671,8 +51525,8 @@ void main() {
       if (!r2.getTileExists(e, t2, n2)) return null;
       let a3, { surface: o3 } = this.tiles, s3 = o3.isEllipsoid;
       if (s3) {
-        let [o4, s4, c3, l3] = r2.getTileBounds(e, t2, n2, true), { tilePixelWidth: u2, tilePixelHeight: d2 } = r2.getLevel(n2), f = (c3 - o4) / u2, p = (l3 - s4) / d2, [, m, h, g2] = r2.getTileBounds(e, t2, n2), _2 = m > 0 == g2 > 0 ? Math.min(Math.abs(m), Math.abs(g2)) : 0, v2 = i3.fromCartographicToNormalized(0, _2, vt2)[1], [y2, b3] = i3.getDerivativeAtNormalizedPoint(o4, v2, vt2), [x3, S3] = He2(this.tiles.ellipsoid, _2, h);
-        a3 = Math.max(f * y2 * x3, p * b3 * S3);
+        let [o4, s4, c3, l3] = r2.getTileBounds(e, t2, n2, true), { tilePixelWidth: u2, tilePixelHeight: d2 } = r2.getLevel(n2), f = (c3 - o4) / u2, p = (l3 - s4) / d2, [, m, h, g2] = r2.getTileBounds(e, t2, n2), _2 = m > 0 == g2 > 0 ? Math.min(Math.abs(m), Math.abs(g2)) : 0, v2 = i3.fromCartographicToNormalized(0, _2, vt2)[1], [y2, b2] = i3.getDerivativeAtNormalizedPoint(o4, v2, vt2), [x2, S2] = He2(this.tiles.ellipsoid, _2, h);
+        a3 = Math.max(f * y2 * x2, p * b2 * S2);
       } else {
         let { pixelWidth: e2, pixelHeight: t3 } = r2.getLevel(n2);
         a3 = Math.max(o3.scale.x / e2, o3.scale.y / t3);
@@ -52322,8 +52176,8 @@ void main() {
     parse(e) {
       let { ellipsoid: t2, solid: n2, skirtLength: r2, smoothSkirtNormals: i3, generateNormals: a3, minLat: o3, maxLat: s3, minLon: c3, maxLon: l3 } = this, { header: u2, indices: d2, vertexData: f, edgeIndices: p, extensions: m } = super.parse(e), h = new BufferGeometry(), g2 = new MeshStandardMaterial(), _2 = new Mesh(h, g2);
       _2.position.set(...u2.center);
-      let v2 = "octvertexnormals" in m, y2 = v2 || a3, b3 = f.u.length, x3 = [], w3 = [], T3 = [], E4 = [], O3 = 0, k3 = 0;
-      for (let e2 = 0; e2 < b3; e2++) ee2(e2, U2), j3(U2.x, U2.y, U2.z, On), w3.push(U2.x, U2.y), x3.push(...On);
+      let v2 = "octvertexnormals" in m, y2 = v2 || a3, b2 = f.u.length, x2 = [], w3 = [], T3 = [], E4 = [], O3 = 0, k3 = 0;
+      for (let e2 = 0; e2 < b2; e2++) ee2(e2, U2), j3(U2.x, U2.y, U2.z, On), w3.push(U2.x, U2.y), x2.push(...On);
       for (let e2 = 0, t3 = d2.length; e2 < t3; e2++) T3.push(d2[e2]);
       if (y2) {
         if (v2) {
@@ -52331,15 +52185,15 @@ void main() {
           for (let t3 = 0, n3 = e2.length; t3 < n3; t3++) E4.push(e2[t3]);
         } else {
           let e2 = new BufferGeometry(), t3 = d2.length > 21845 ? new Uint32Array(d2) : new Uint16Array(d2);
-          e2.setIndex(new BufferAttribute(t3, 1, false)), e2.setAttribute("position", new BufferAttribute(new Float32Array(x3), 3, false)), e2.computeVertexNormals();
+          e2.setIndex(new BufferAttribute(t3, 1, false)), e2.setAttribute("position", new BufferAttribute(new Float32Array(x2), 3, false)), e2.computeVertexNormals();
           let n3 = e2.getAttribute("normal").array;
           m.octvertexnormals = { normals: n3 };
           for (let e3 = 0, t4 = n3.length; e3 < t4; e3++) E4.push(n3[e3]);
         }
       }
       if (h.addGroup(O3, d2.length, k3), O3 += d2.length, k3++, n2) {
-        let e2 = x3.length / 3;
-        for (let e3 = 0; e3 < b3; e3++) ee2(e3, U2), j3(U2.x, U2.y, U2.z, On, -r2), w3.push(U2.x, U2.y), x3.push(...On);
+        let e2 = x2.length / 3;
+        for (let e3 = 0; e3 < b2; e3++) ee2(e3, U2), j3(U2.x, U2.y, U2.z, On, -r2), w3.push(U2.x, U2.y), x2.push(...On);
         for (let t3 = d2.length - 1; t3 >= 0; t3--) T3.push(d2[t3] + e2);
         if (y2) {
           let e3 = m.octvertexnormals.normals;
@@ -52349,22 +52203,22 @@ void main() {
       }
       if (r2 > 0) {
         let { westIndices: e2, eastIndices: t3, southIndices: n3, northIndices: r3 } = p, i4, a4 = M3(e2);
-        i4 = x3.length / 3, w3.push(...a4.uv), x3.push(...a4.positions);
+        i4 = x2.length / 3, w3.push(...a4.uv), x2.push(...a4.positions);
         for (let e3 = 0, t4 = a4.indices.length; e3 < t4; e3++) T3.push(a4.indices[e3] + i4);
         let o4 = M3(t3);
-        i4 = x3.length / 3, w3.push(...o4.uv), x3.push(...o4.positions);
+        i4 = x2.length / 3, w3.push(...o4.uv), x2.push(...o4.positions);
         for (let e3 = 0, t4 = o4.indices.length; e3 < t4; e3++) T3.push(o4.indices[e3] + i4);
         let s4 = M3(n3);
-        i4 = x3.length / 3, w3.push(...s4.uv), x3.push(...s4.positions);
+        i4 = x2.length / 3, w3.push(...s4.uv), x2.push(...s4.positions);
         for (let e3 = 0, t4 = s4.indices.length; e3 < t4; e3++) T3.push(s4.indices[e3] + i4);
         let c4 = M3(r3);
-        i4 = x3.length / 3, w3.push(...c4.uv), x3.push(...c4.positions);
+        i4 = x2.length / 3, w3.push(...c4.uv), x2.push(...c4.positions);
         for (let e3 = 0, t4 = c4.indices.length; e3 < t4; e3++) T3.push(c4.indices[e3] + i4);
         y2 && (E4.push(...a4.normals), E4.push(...o4.normals), E4.push(...s4.normals), E4.push(...c4.normals)), h.addGroup(O3, d2.length, k3), O3 += d2.length, k3++;
       }
-      for (let e2 = 0, t3 = x3.length; e2 < t3; e2 += 3) x3[e2 + 0] -= u2.center[0], x3[e2 + 1] -= u2.center[1], x3[e2 + 2] -= u2.center[2];
-      let A3 = x3.length / 3 > 65535 ? new Uint32Array(T3) : new Uint16Array(T3);
-      if (h.setIndex(new BufferAttribute(A3, 1, false)), h.setAttribute("position", new BufferAttribute(new Float32Array(x3), 3, false)), h.setAttribute("uv", new BufferAttribute(new Float32Array(w3), 2, false)), y2 && h.setAttribute("normal", new BufferAttribute(new Float32Array(E4), 3, false)), "watermask" in m) {
+      for (let e2 = 0, t3 = x2.length; e2 < t3; e2 += 3) x2[e2 + 0] -= u2.center[0], x2[e2 + 1] -= u2.center[1], x2[e2 + 2] -= u2.center[2];
+      let A3 = x2.length / 3 > 65535 ? new Uint32Array(T3) : new Uint16Array(T3);
+      if (h.setIndex(new BufferAttribute(A3, 1, false)), h.setAttribute("position", new BufferAttribute(new Float32Array(x2), 3, false)), h.setAttribute("uv", new BufferAttribute(new Float32Array(w3), 2, false)), y2 && h.setAttribute("normal", new BufferAttribute(new Float32Array(E4), 3, false)), "watermask" in m) {
         let { mask: e2, size: t3 } = m.watermask, n3 = new Uint8Array(2 * t3 * t3);
         for (let t4 = 0, r4 = e2.length; t4 < r4; t4++) {
           let r5 = e2[t4] === 255 ? 0 : 255;
@@ -52789,300 +52643,6 @@ void main() {
       e.position.setScalar(0), e.quaternion.identity(), e.scale.set(1, 1, 1), this.tiles.removeEventListener("load-root-tileset", this._callback);
     }
   };
-  var li = /* @__PURE__ */ Symbol("FADE_PARAMS");
-  function ui(e, t2) {
-    if (e[li]) return e[li];
-    let n2 = {
-      fadeIn: { value: 0 },
-      fadeOut: { value: 0 },
-      fadeTexture: { value: null }
-    };
-    return e[li] = n2, e.defines = {
-      ...e.defines || {},
-      FEATURE_FADE: 0
-    }, e.onBeforeCompile = (e2) => {
-      t2 && t2(e2), e2.uniforms = {
-        ...e2.uniforms,
-        ...n2
-      }, e2.vertexShader = e2.vertexShader.replace(/void\s+main\(\)\s+{/, (e3) => `
-					#ifdef USE_BATCHING_FRAG
-
-					varying float vBatchId;
-
-					#endif
-
-					${e3}
-
-						#ifdef USE_BATCHING_FRAG
-
-						// add 0.5 to the value to avoid floating error that may cause flickering
-						vBatchId = getIndirectIndex( gl_DrawID ) + 0.5;
-
-						#endif
-				`), e2.fragmentShader = e2.fragmentShader.replace(/void main\(/, (e3) => `
-				#if FEATURE_FADE
-
-				// adapted from https://www.shadertoy.com/view/Mlt3z8
-				float bayerDither2x2( vec2 v ) {
-
-					return mod( 3.0 * v.y + 2.0 * v.x, 4.0 );
-
-				}
-
-				float bayerDither4x4( vec2 v ) {
-
-					vec2 P1 = mod( v, 2.0 );
-					vec2 P2 = floor( 0.5 * mod( v, 4.0 ) );
-					return 4.0 * bayerDither2x2( P1 ) + bayerDither2x2( P2 );
-
-				}
-
-				// the USE_BATCHING define is not available in fragment shaders
-				#ifdef USE_BATCHING_FRAG
-
-				// functions for reading the fade state of a given batch id
-				uniform sampler2D fadeTexture;
-				varying float vBatchId;
-				vec2 getFadeValues( const in float i ) {
-
-					int size = textureSize( fadeTexture, 0 ).x;
-					int j = int( i );
-					int x = j % size;
-					int y = j / size;
-					return texelFetch( fadeTexture, ivec2( x, y ), 0 ).rg;
-
-				}
-
-				#else
-
-				uniform float fadeIn;
-				uniform float fadeOut;
-
-				#endif
-
-				#endif
-
-				${e3}
-			`).replace(/#include <dithering_fragment>/, (e3) => `
-
-				${e3}
-
-				#if FEATURE_FADE
-
-				#ifdef USE_BATCHING_FRAG
-
-				vec2 fadeValues = getFadeValues( vBatchId );
-				float fadeIn = fadeValues.r;
-				float fadeOut = fadeValues.g;
-
-				#endif
-
-				float bayerValue = bayerDither4x4( floor( mod( gl_FragCoord.xy, 4.0 ) ) );
-				float bayerBins = 16.0;
-				float dither = ( 0.5 + bayerValue ) / bayerBins;
-				if ( dither >= fadeIn ) {
-
-					discard;
-
-				}
-
-				if ( dither < fadeOut ) {
-
-					discard;
-
-				}
-
-				#endif
-
-			`);
-    }, n2;
-  }
-  var di = class {
-    constructor() {
-      this._fadeParams = /* @__PURE__ */ new WeakMap(), this.fading = 0;
-    }
-    setFade(e, t2, n2) {
-      if (!e) return;
-      let r2 = this._fadeParams;
-      e.traverse((e2) => {
-        let i3 = e2.material;
-        if (i3 && r2.has(i3)) {
-          let e3 = r2.get(i3);
-          e3.fadeIn.value = t2, e3.fadeOut.value = n2;
-          let a3 = Number(t2 !== 0 && t2 !== 1 || n2 !== 0 && n2 !== 1);
-          i3.defines.FEATURE_FADE !== a3 && (this.fading += a3 === 1 ? 1 : -1, i3.defines.FEATURE_FADE = a3, i3.needsUpdate = true);
-        }
-      });
-    }
-    prepareScene(e) {
-      e.traverse((e2) => {
-        e2.material && this.prepareMaterial(e2.material);
-      });
-    }
-    deleteScene(e) {
-      if (!e) return;
-      this.setFade(e, 1, 0);
-      let t2 = this._fadeParams;
-      e.traverse((e2) => {
-        let n2 = e2.material;
-        n2 && t2.delete(n2);
-      });
-    }
-    prepareMaterial(e) {
-      let t2 = this._fadeParams;
-      t2.has(e) || t2.set(e, ui(e, e.onBeforeCompile));
-    }
-  };
-  var fi = class {
-    constructor(e, t2 = new MeshBasicMaterial()) {
-      this.other = e, this.material = t2, this.visible = true, this.parent = null, this._instanceInfo = [], this._visibilityChanged = true;
-      let n2 = new Proxy(this, {
-        get(t3, r2) {
-          if (r2 in t3) return t3[r2];
-          {
-            let i3 = e[r2];
-            return i3 instanceof Function ? (...e2) => (t3.syncInstances(), i3.call(n2, ...e2)) : e[r2];
-          }
-        },
-        set(t3, n3, r2) {
-          return n3 in t3 ? t3[n3] = r2 : e[n3] = r2, true;
-        },
-        deleteProperty(t3, n3) {
-          return n3 in t3 ? delete t3[n3] : delete e[n3];
-        }
-      });
-      return n2;
-    }
-    syncInstances() {
-      let e = this._instanceInfo, t2 = this.other._instanceInfo;
-      for (; t2.length > e.length; ) {
-        let n2 = e.length;
-        e.push(new Proxy({ visible: false }, {
-          get(e2, r2) {
-            return r2 in e2 ? e2[r2] : t2[n2][r2];
-          },
-          set(e2, r2, i3) {
-            return r2 in e2 ? e2[r2] = i3 : t2[n2][r2] = i3, true;
-          }
-        }));
-      }
-    }
-  };
-  var pi = class extends fi {
-    constructor(...e) {
-      super(...e);
-      let t2 = this.material, n2 = ui(t2, t2.onBeforeCompile);
-      t2.defines.FEATURE_FADE = 1, t2.defines.USE_BATCHING_FRAG = 1, t2.needsUpdate = true, this.fadeTexture = null, this._fadeParams = n2;
-    }
-    setFadeAt(e, t2, n2) {
-      this._initFadeTexture(), this.fadeTexture.setValueAt(e, t2 * 255, n2 * 255);
-    }
-    _initFadeTexture() {
-      let e = Math.sqrt(this._maxInstanceCount);
-      e = Math.ceil(e);
-      let t2 = e * e * 2, n2 = this.fadeTexture;
-      if (!n2 || n2.image.data.length !== t2) {
-        let r2 = new mi(new Uint8Array(t2), e, e, RGFormat, UnsignedByteType);
-        if (n2) {
-          n2.dispose();
-          let e2 = n2.image.data, t3 = this.fadeTexture.image.data, r3 = Math.min(e2.length, t3.length);
-          t3.set(new e2.constructor(e2.buffer, 0, r3));
-        }
-        this.fadeTexture = r2, this._fadeParams.fadeTexture.value = r2, r2.needsUpdate = true;
-      }
-    }
-    dispose() {
-      this.fadeTexture && this.fadeTexture.dispose();
-    }
-  };
-  var mi = class extends DataTexture {
-    setValueAt(e, ...t2) {
-      let { data: n2, width: r2, height: i3 } = this.image, a3 = Math.floor(n2.length / (r2 * i3)), o3 = false;
-      for (let r3 = 0; r3 < a3; r3++) {
-        let i4 = e * a3 + r3, s3 = n2[i4], c3 = t2[r3] || 0;
-        s3 !== c3 && (n2[i4] = c3, o3 = true);
-      }
-      o3 && (this.needsUpdate = true);
-    }
-  };
-  var hi = /* @__PURE__ */ new Vector3();
-  var gi = /* @__PURE__ */ new Vector3();
-  var _i = /* @__PURE__ */ new Quaternion();
-  var vi = /* @__PURE__ */ new Quaternion();
-  var yi = /* @__PURE__ */ new Vector3();
-  var bi = class extends w2 {
-    constructor(e) {
-      super(e), this.batchedMesh = null, this._fadeMaterialManager = new di(), this._prevCameraTransforms = null;
-    }
-    init(e) {
-      this._prevCameraTransforms = /* @__PURE__ */ new Map(), e.cameras.forEach((e2) => {
-        this._prevCameraTransforms.set(e2, new Matrix4());
-      }), super.init(e), this._onAddCamera = ({ camera: e2 }) => {
-        this._prevCameraTransforms.set(e2, new Matrix4());
-      }, this._onDeleteCamera = ({ camera: e2 }) => {
-        this._prevCameraTransforms.delete(e2);
-      }, this._onTileVisibilityChange = ({ tile: e2 }) => {
-        this.forEachBatchIds(e2, (e3, t2, n2) => {
-          t2.setFadeAt(e3, 0, 0), t2.setVisibleAt(e3, false), n2.batchedMesh.setVisibleAt(e3, false);
-        });
-      }, e.addEventListener("add-camera", this._onAddCamera), e.addEventListener("delete-camera", this._onDeleteCamera), e.addEventListener("tile-visibility-change", this._onTileVisibilityChange);
-    }
-    prepareTileScene(e) {
-      this._fadeMaterialManager.prepareScene(e);
-    }
-    releaseTileScene(e) {
-      this._fadeMaterialManager.deleteScene(e);
-    }
-    setFadeState(e, t2, n2) {
-      let r2 = e.engineData?.scene;
-      r2 && this._fadeMaterialManager.setFade(r2, t2, n2), this.forEachBatchIds(e, (e2, r3, i3) => {
-        r3.setFadeAt(e2, t2, n2), r3.setVisibleAt(e2, true), i3.batchedMesh.setVisibleAt(e2, false);
-      });
-    }
-    resetFadeState(e, t2) {
-      this._fadeMaterialManager.setFade(e.engineData?.scene, 0, 0), this.forEachBatchIds(e, (e2, n2, r2) => {
-        n2.setFadeAt(e2, 0, 0), n2.setVisibleAt(e2, false), r2.batchedMesh.setVisibleAt(e2, t2);
-      });
-    }
-    updateCameraState(e) {
-      let { cameras: t2 } = this.tiles, n2 = this._prevCameraTransforms, r2 = true;
-      return e && t2.forEach((e2) => {
-        if (!n2.has(e2)) return;
-        let t3 = e2.matrixWorld, i3 = n2.get(e2);
-        t3.decompose(gi, vi, yi), i3.decompose(hi, _i, yi), r2 && (r2 = vi.angleTo(_i) > 0.25 || gi.distanceTo(hi) > 0.1);
-      }), t2.forEach((e2) => {
-        n2.get(e2).copy(e2.matrixWorld);
-      }), r2;
-    }
-    _updateAfter() {
-      if (super._updateAfter(), this.batchedMesh) {
-        let e = this.tiles.getPluginByName("BATCHED_TILES_PLUGIN").batchedMesh.material;
-        this.batchedMesh.material.map = e.map;
-      }
-    }
-    initBatchedMesh() {
-      let e = this.tiles.getPluginByName("BATCHED_TILES_PLUGIN")?.batchedMesh;
-      if (e) {
-        if (this.batchedMesh === null) {
-          this._onBatchedMeshDispose = () => {
-            this.batchedMesh.dispose(), this.batchedMesh.removeFromParent(), this.batchedMesh = null, e.removeEventListener("dispose", this._onBatchedMeshDispose);
-          };
-          let t2 = e.material.clone();
-          t2.onBeforeCompile = e.material.onBeforeCompile, this.batchedMesh = new pi(e, t2), this.tiles.group.add(this.batchedMesh);
-        }
-      } else this.batchedMesh !== null && (this._onBatchedMeshDispose(), this._onBatchedMeshDispose = null);
-    }
-    dispose() {
-      let e = this.tiles;
-      super.dispose(), this.batchedMesh !== null && this._onBatchedMeshDispose(), e.removeEventListener("add-camera", this._onAddCamera), e.removeEventListener("delete-camera", this._onDeleteCamera), e.removeEventListener("tile-visibility-change", this._onTileVisibilityChange), this._prevCameraTransforms = null;
-    }
-    forEachBatchIds(e, t2) {
-      if (this.initBatchedMesh(), this.batchedMesh) {
-        let n2 = this.tiles.getPluginByName("BATCHED_TILES_PLUGIN"), r2 = n2.getTileBatchIds(e);
-        r2 && r2.forEach((e2) => t2(e2, this.batchedMesh, n2));
-      }
-    }
-  };
   var ki = new FullScreenQuad(new MeshBasicMaterial());
   var Ai = new DataTexture(new Uint8Array([
     255,
@@ -53170,6 +52730,7 @@ void main() {
       focusAnchors = [],
       focusAnchorsRender = options.focusAnchorsRender || focusAnchors,
       errorTarget: configuredErrorTarget,
+      onLoadModel,
       scene,
       camera,
       renderer,
@@ -53183,7 +52744,6 @@ void main() {
     const reorientation = new oi({ lat: lat * D2R, lon: lon * D2R, height, azimuth: azimuth * D2R });
     tiles.registerPlugin(reorientation);
     tiles.registerPlugin(new or());
-    tiles.registerPlugin(new bi());
     tiles.errorTarget = activeErrorTarget;
     let rootLoaded = false;
     let currentGeo = { lat, lon, height, azimuth };
@@ -53246,6 +52806,9 @@ void main() {
             });
           }
         });
+      }
+      if (typeof onLoadModel === "function" && modelScene) {
+        onLoadModel(modelScene);
       }
     });
     function pruneMissingChildSubtree(failedTile) {

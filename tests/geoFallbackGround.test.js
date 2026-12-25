@@ -254,3 +254,43 @@ test('HajunGeoTiles prunes 404 child subtrees so loaded parent tiles stay visibl
 
   layer.dispose();
 });
+
+test('HajunGeoTiles omits TilesFadePlugin and forwards load-model scenes to onLoadModel before first draw', () => {
+  const { HajunGeoTiles, THREE } = loadTiles();
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 16 / 9, 1.2, 70000);
+  const renderer = {
+    capabilities: { getMaxAnisotropy: () => 8 },
+    getSize: (target) => target.set(1280, 720),
+    getPixelRatio: () => 1,
+  };
+  const seen = [];
+
+  const layer = HajunGeoTiles.create({
+    ionToken: 'test-token',
+    lat: 34.1642,
+    lon: 77.58481,
+    height: 3475.2,
+    simAnchor: { x: 160, y: 0, z: 1600 },
+    onLoadModel: (modelScene) => seen.push(modelScene),
+    scene,
+    camera,
+    renderer,
+  });
+
+  const tilesGroup = scene.children.find((c) => c && c.isTilesGroup);
+  const tiles = tilesGroup && tilesGroup.tilesRenderer;
+  assert.ok(tiles, 'TilesRenderer should be accessible via TilesGroup');
+  assert.equal(
+    tiles.getPluginByName('FADE_TILES_PLUGIN'),
+    null,
+    'TilesFadePlugin causes Bayer dither Z-fighting and FEATURE_FADE shader recompiles during flight'
+  );
+
+  const mockTileScene = { traverse() {} };
+  tiles.dispatchEvent({ type: 'load-model', scene: mockTileScene, tile: {} });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0], mockTileScene);
+
+  layer.dispose();
+});

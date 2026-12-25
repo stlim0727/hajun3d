@@ -6,7 +6,6 @@ import {
   CesiumIonAuthPlugin,
   ReorientationPlugin,
   TileCompressionPlugin,
-  TilesFadePlugin,
 } from '3d-tiles-renderer/plugins';
 
 const D2R = Math.PI / 180;
@@ -33,6 +32,7 @@ export function create(options = {}) {
     focusAnchors = [],
     focusAnchorsRender = options.focusAnchorsRender || focusAnchors,
     errorTarget: configuredErrorTarget,
+    onLoadModel,
     scene,
     camera,
     renderer,
@@ -49,7 +49,8 @@ export function create(options = {}) {
   const reorientation = new ReorientationPlugin({ lat: lat * D2R, lon: lon * D2R, height, azimuth: azimuth * D2R });
   tiles.registerPlugin(reorientation);
   tiles.registerPlugin(new TileCompressionPlugin());
-  tiles.registerPlugin(new TilesFadePlugin());
+  // Avoid TilesFadePlugin Bayer 4x4 screen-door crossfades: overlapping parent/child
+  // tiles Z-fight and toggle FEATURE_FADE (needsUpdate) during fast flight over terrain.
   // Standard errorTarget for balanced texture crispness and mobile bandwidth.
   tiles.errorTarget = activeErrorTarget;
 
@@ -125,6 +126,9 @@ export function create(options = {}) {
           });
         }
       });
+    }
+    if (typeof onLoadModel === 'function' && modelScene) {
+      onLoadModel(modelScene);
     }
   });
   // Keep valid loaded parent tiles visible whenever a deeper child tile returns HTTP 404.

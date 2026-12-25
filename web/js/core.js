@@ -592,6 +592,7 @@ class AirplaneGame {
       // Deeper tiles around Gimhae leave holes and intersect the runway; overseas 3D cities need depth 19+.
       nearAnchorMaxDepth,
       errorTarget: this.getGeoTilesErrorTarget(),
+      onLoadModel: (modelScene) => this.patchGeoTileObject(modelScene),
       focusAnchors: focusBase,
       focusAnchorsRender: renderFocusAnchors,
       scene: this.scene,
@@ -720,46 +721,24 @@ class AirplaneGame {
       && Math.abs(this.geoAnchor.lon - this.defaultGeoAnchor.lon) < 1e-4;
   }
 
-  // GPU vertex-shader flatten + day/night tint for streamed 3D Tiles over Gimhae & Incheon Airport
-  // (or an active global procedural runway zone) so real-world terrain never pokes through runways
-  // and unlit photogrammetry darkens at night.
-  applyGeoTilesFlattenZones() {
-    if (!this._geoTilesGroup || typeof THREE === 'undefined') return;
-    if (!this._geoFlattenUniforms) {
-      this._geoFlattenUniforms = {
-        uSceneOffset: { value: new THREE.Vector3() },
-        uGeoDaylightTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
-        uGeoKoreaFlattenEnabled: { value: 1.0 },
-        uGeoCustomFlattenEnabled: { value: 0.0 },
-        uGeoCustomFlattenCenter: { value: new THREE.Vector2(0, 0) },
-        uGeoCustomFlattenHalfSize: { value: new THREE.Vector2(300, 1800) },
-        uGeoCustomFlattenY: { value: -1.2 }
-      };
-    }
-    if (this.scene && this.scene.position) {
-      this._geoFlattenUniforms.uSceneOffset.value.copy(this.scene.position);
-    }
-    if (this.timeOfDay === 'night') {
-      this._geoFlattenUniforms.uGeoDaylightTint.value.set(0.16, 0.20, 0.30);
-    } else {
-      this._geoFlattenUniforms.uGeoDaylightTint.value.set(1.0, 1.0, 1.0);
-    }
-    const useKoreaFlatten = this.isGimhaeGlbAligned();
-    this._geoFlattenUniforms.uGeoKoreaFlattenEnabled.value = useKoreaFlatten ? 1.0 : 0.0;
-    const rz = this.activeRunwayZone;
-    if (rz && Number.isFinite(rz.halfW) && Number.isFinite(rz.halfL)) {
-      this._geoFlattenUniforms.uGeoCustomFlattenEnabled.value = 1.0;
-      this._geoFlattenUniforms.uGeoCustomFlattenCenter.value.set(rz.cx || 0, rz.cz || 0);
-      this._geoFlattenUniforms.uGeoCustomFlattenHalfSize.value.set(rz.halfW, rz.halfL);
-      this._geoFlattenUniforms.uGeoCustomFlattenY.value = Number.isFinite(rz.targetY) ? rz.targetY : -1.2;
-    } else {
-      this._geoFlattenUniforms.uGeoCustomFlattenEnabled.value = 0.0;
-    }
+  _ensureGeoFlattenUniforms() {
+    if (this._geoFlattenUniforms || typeof THREE === 'undefined') return this._geoFlattenUniforms;
+    this._geoFlattenUniforms = {
+      uSceneOffset: { value: new THREE.Vector3() },
+      uGeoDaylightTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
+      uGeoKoreaFlattenEnabled: { value: 1.0 },
+      uGeoCustomFlattenEnabled: { value: 0.0 },
+      uGeoCustomFlattenCenter: { value: new THREE.Vector2(0, 0) },
+      uGeoCustomFlattenHalfSize: { value: new THREE.Vector2(300, 1800) },
+      uGeoCustomFlattenY: { value: -1.2 }
+    };
+    return this._geoFlattenUniforms;
+  }
 
-    this._geoFlattenFrame = (this._geoFlattenFrame || 0) + 1;
-    if (this._geoFlattenFrame % 10 !== 1) return;
-
-    const uniformsRef = this._geoFlattenUniforms;
+  patchGeoTileObject(rootObj) {
+    if (!rootObj || typeof THREE === 'undefined') return;
+    const uniformsRef = this._ensureGeoFlattenUniforms();
+    if (!uniformsRef) return;
     const patchMaterial = (mat) => {
       if (!mat || !mat.userData || mat.userData._geoFlattenPatched) return;
       const prevCompile = mat.onBeforeCompile;
@@ -830,13 +809,45 @@ class AirplaneGame {
       mat.needsUpdate = true;
     };
 
-    if (typeof this._geoTilesGroup.traverse === 'function') {
-      this._geoTilesGroup.traverse((obj) => {
+    if (typeof rootObj.traverse === 'function') {
+      rootObj.traverse((obj) => {
         if (!obj || !obj.isMesh || !obj.material) return;
         if (Array.isArray(obj.material)) obj.material.forEach(patchMaterial);
         else patchMaterial(obj.material);
       });
     }
+  }
+
+  // GPU vertex-shader flatten + day/night tint for streamed 3D Tiles over Gimhae & Incheon Airport
+  // (or an active global procedural runway zone) so real-world terrain never pokes through runways
+  // and unlit photogrammetry darkens at night.
+  applyGeoTilesFlattenZones() {
+    if (!this._geoTilesGroup || typeof THREE === 'undefined') return;
+    this._ensureGeoFlattenUniforms();
+    if (this.scene && this.scene.position) {
+      this._geoFlattenUniforms.uSceneOffset.value.copy(this.scene.position);
+    }
+    if (this.timeOfDay === 'night') {
+      this._geoFlattenUniforms.uGeoDaylightTint.value.set(0.16, 0.20, 0.30);
+    } else {
+      this._geoFlattenUniforms.uGeoDaylightTint.value.set(1.0, 1.0, 1.0);
+    }
+    const useKoreaFlatten = this.isGimhaeGlbAligned();
+    this._geoFlattenUniforms.uGeoKoreaFlattenEnabled.value = useKoreaFlatten ? 1.0 : 0.0;
+    const rz = this.activeRunwayZone;
+    if (rz && Number.isFinite(rz.halfW) && Number.isFinite(rz.halfL)) {
+      this._geoFlattenUniforms.uGeoCustomFlattenEnabled.value = 1.0;
+      this._geoFlattenUniforms.uGeoCustomFlattenCenter.value.set(rz.cx || 0, rz.cz || 0);
+      this._geoFlattenUniforms.uGeoCustomFlattenHalfSize.value.set(rz.halfW, rz.halfL);
+      this._geoFlattenUniforms.uGeoCustomFlattenY.value = Number.isFinite(rz.targetY) ? rz.targetY : -1.2;
+    } else {
+      this._geoFlattenUniforms.uGeoCustomFlattenEnabled.value = 0.0;
+    }
+
+    this._geoFlattenFrame = (this._geoFlattenFrame || 0) + 1;
+    if (this._geoFlattenFrame % 10 !== 1) return;
+
+    this.patchGeoTileObject(this._geoTilesGroup);
   }
 
   // Re-anchor streamed tiles and terrain physics to an arbitrary place spawn.
@@ -921,6 +932,7 @@ class AirplaneGame {
       simAnchorRender: renderSimAnchor,
       nearAnchorMaxDepth,
       errorTarget: options.errorTarget !== undefined ? options.errorTarget : this.getGeoTilesErrorTarget(),
+      onLoadModel: (modelScene) => this.patchGeoTileObject(modelScene),
       focusAnchors: focusBase,
       focusAnchorsRender: renderFocusAnchors,
       scene: this.scene,
