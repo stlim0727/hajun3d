@@ -6,7 +6,183 @@
 (function() {
   'use strict';
 
+  // 공용 실물 항공기 타이어·림 빌더 (Lathe 둥근 타이어 단면 + 홈 텍스처 + 안으로 파인 브레이크 디시/합금 림 + 볼트 링)
+  let _wheelMatCache = null;
+  function getWheelMaterials() {
+    if (_wheelMatCache || typeof THREE === 'undefined') return _wheelMatCache;
+    let treadMap = null;
+    try {
+      if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#181b20';
+          ctx.fillRect(0, 0, 128, 128);
+          // 사이드월 은은한 고무 톤 변화
+          const grad = ctx.createLinearGradient(0, 0, 0, 128);
+          grad.addColorStop(0.0, '#1e2228');
+          grad.addColorStop(0.18, '#14171b');
+          grad.addColorStop(0.82, '#14171b');
+          grad.addColorStop(1.0, '#1e2228');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 128, 128);
+          // 실제 항공기 타이어 원주 홈 (Circumferential Grooves)
+          ctx.fillStyle = '#07080a';
+          [38, 52, 64, 76, 90].forEach((gy) => {
+            ctx.fillRect(0, gy - 2, 128, 4);
+          });
+          // 미세한 트레드 고무 결
+          ctx.fillStyle = 'rgba(255,255,255,0.03)';
+          for (let x = 0; x < 128; x += 16) {
+            ctx.fillRect(x, 28, 6, 72);
+          }
+          treadMap = new THREE.CanvasTexture(c);
+          treadMap.wrapS = THREE.RepeatWrapping;
+          treadMap.wrapT = THREE.ClampToEdgeWrapping;
+        }
+      }
+    } catch (_) {
+      treadMap = null;
+    }
+
+    _wheelMatCache = {
+      tire: new THREE.MeshStandardMaterial({
+        color: treadMap ? 0xffffff : 0x16191e,
+        map: treadMap || null,
+        roughness: 0.94,
+        metalness: 0.04
+      }),
+      rimOuter: new THREE.MeshStandardMaterial({
+        color: 0x9aa3ad,
+        roughness: 0.36,
+        metalness: 0.72
+      }),
+      rimInner: new THREE.MeshStandardMaterial({
+        color: 0x262c35,
+        roughness: 0.55,
+        metalness: 0.48
+      }),
+      hubCap: new THREE.MeshStandardMaterial({
+        color: 0x475569,
+        roughness: 0.42,
+        metalness: 0.65
+      }),
+      bolt: new THREE.MeshStandardMaterial({
+        color: 0xcbd5e1,
+        roughness: 0.32,
+        metalness: 0.80
+      })
+    };
+    return _wheelMatCache;
+  }
+
+  function createRealisticAircraftWheel(radius = 0.40, width = 0.26, opts = {}) {
+    if (typeof THREE === 'undefined') return null;
+    const mats = getWheelMaterials();
+    const r = Math.max(0.08, radius);
+    const w = Math.max(0.06, width);
+    const hw = w * 0.5;
+    const wheelGroup = new THREE.Group();
+    wheelGroup.name = opts.name || 'aircraftWheel';
+
+    const tireMat = mats.tire;
+    const rimOuterMat = mats.rimOuter;
+    const rimInnerMat = mats.rimInner;
+    const hubCapMat = mats.hubCap;
+    const boltMat = mats.bolt;
+
+    // 1. 둥근 볼록 단면 타이어 (LatheGeometry: 평평한 원통 장난감 느낌 제거)
+    let tireMesh = null;
+    if (typeof THREE.LatheGeometry === 'function' && typeof THREE.Vector2 === 'function') {
+      const beadR = r * 0.46;
+      const pts = [
+        new THREE.Vector2(beadR, -hw * 0.72),
+        new THREE.Vector2(r * 0.60, -hw * 0.88),
+        new THREE.Vector2(r * 0.78, -hw * 1.00),
+        new THREE.Vector2(r * 0.91, -hw * 0.96),
+        new THREE.Vector2(r * 0.98, -hw * 0.78),
+        new THREE.Vector2(r * 1.00, -hw * 0.52),
+        new THREE.Vector2(r * 1.00, 0),
+        new THREE.Vector2(r * 1.00, hw * 0.52),
+        new THREE.Vector2(r * 0.98, hw * 0.78),
+        new THREE.Vector2(r * 0.91, hw * 0.96),
+        new THREE.Vector2(r * 0.78, hw * 1.00),
+        new THREE.Vector2(r * 0.60, hw * 0.88),
+        new THREE.Vector2(beadR, hw * 0.72)
+      ];
+      const latheGeo = new THREE.LatheGeometry(pts, opts.segments || 24);
+      tireMesh = new THREE.Mesh(latheGeo, tireMat);
+    } else {
+      tireMesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, opts.segments || 20), tireMat);
+    }
+    tireMesh.rotation.z = Math.PI / 2;
+    tireMesh.castShadow = true;
+    tireMesh.receiveShadow = true;
+    wheelGroup.add(tireMesh);
+
+    // 2. 타이어 안쪽으로 깊게 파인 브레이크 디시(내부 어두운 허브)
+    const innerDish = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 0.46, r * 0.46, w * 0.66, 18),
+      rimInnerMat
+    );
+    innerDish.rotation.z = Math.PI / 2;
+    wheelGroup.add(innerDish);
+
+    // 3. 합금 림 플랜지 (타이어 바깥으로 튀어나오지 않게 안쪽으로 수납)
+    if (typeof THREE.TorusGeometry === 'function') {
+      [-hw * 0.70, hw * 0.70].forEach((sideX) => {
+        const flange = new THREE.Mesh(
+          new THREE.TorusGeometry(r * 0.45, Math.max(0.012, r * 0.055), 8, 20),
+          rimOuterMat
+        );
+        flange.rotation.y = Math.PI / 2;
+        flange.position.x = sideX;
+        wheelGroup.add(flange);
+      });
+    } else {
+      const flange = new THREE.Mesh(
+        new THREE.CylinderGeometry(r * 0.48, r * 0.48, w * 0.70, 16),
+        rimOuterMat
+      );
+      flange.rotation.z = Math.PI / 2;
+      wheelGroup.add(flange);
+    }
+
+    // 4. 중앙 그리스 캡 (어두운 건메탈)
+    const cap = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 0.17, r * 0.21, w * 0.76, 12),
+      hubCapMat
+    );
+    cap.rotation.z = Math.PI / 2;
+    wheelGroup.add(cap);
+
+    // 5. 허브 볼트 링 (8개 볼트 - 양쪽 휠 페이스에 배치)
+    const boltR = Math.max(0.009, r * 0.036);
+    const boltRingR = r * 0.31;
+    const boltGeo = new THREE.CylinderGeometry(boltR, boltR, 0.025, 6);
+    boltGeo.rotateZ(Math.PI / 2);
+    const boltCount = 8;
+    [-hw * 0.35, hw * 0.35].forEach((bx) => {
+      for (let i = 0; i < boltCount; i++) {
+        const a = (i / boltCount) * Math.PI * 2;
+        const bolt = new THREE.Mesh(boltGeo, boltMat);
+        bolt.position.set(bx, Math.sin(a) * boltRingR, Math.cos(a) * boltRingR);
+        wheelGroup.add(bolt);
+      }
+    });
+
+    wheelGroup.userData.tireMesh = tireMesh;
+    return wheelGroup;
+  }
+
+  if (typeof window !== 'undefined') {
+    window.createRealisticAircraftWheel = createRealisticAircraftWheel;
+  }
+
   Object.assign(AirplaneGame.prototype, {
+    createRealisticAircraftWheel,
   // ----------------------------------------------------------------
   // 5. 프로시저럴 항공사 그래픽 텍스처 & 실기형 공기역학 에어로다이내믹 3D 모델링
   // ----------------------------------------------------------------
@@ -987,24 +1163,10 @@
           bogieBeamGroup.add(axle);
 
           [-1.05, 1.05].forEach(wheelX => {
-            const wheelGroup = new THREE.Group();
+            const wheelGroup = createRealisticAircraftWheel(0.92, 0.62, { name: 'bogieWheel' });
             wheelGroup.position.set(wheelX, 0, axleZ);
-
-            const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.62, 20), tireMat);
-            tire.rotation.z = Math.PI / 2;
-            tire.castShadow = true;
-            wheelGroup.add(tire);
-
-            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.64, 16), chromeMat);
-            hub.rotation.z = Math.PI / 2;
-            wheelGroup.add(hub);
-
-            const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.68, 10), chromeMat);
-            hubCap.rotation.z = Math.PI / 2;
-            wheelGroup.add(hubCap);
-
             bogieBeamGroup.add(wheelGroup);
-            this.wheels.push(tire);
+            this.wheels.push(wheelGroup);
           });
         });
 
@@ -1023,24 +1185,10 @@
 
         const wheelOffset = isNose ? 0.65 : 0.85;
         [-wheelOffset, wheelOffset].forEach(wheelX => {
-          const wheel = new THREE.Mesh(
-            new THREE.CylinderGeometry(isNose ? 0.78 : 0.92, isNose ? 0.78 : 0.92, isNose ? 0.48 : 0.55, 18),
-            tireMat
-          );
-          wheel.rotation.z = Math.PI / 2;
-          wheel.position.set(wheelX, 0, 0);
-          wheel.castShadow = true;
-          axleGroup.add(wheel);
-
-          const hub = new THREE.Mesh(
-            new THREE.CylinderGeometry(isNose ? 0.42 : 0.48, isNose ? 0.42 : 0.48, isNose ? 0.5 : 0.58, 14),
-            chromeMat
-          );
-          hub.rotation.z = Math.PI / 2;
-          hub.position.set(wheelX, 0, 0);
-          axleGroup.add(hub);
-
-          this.wheels.push(wheel);
+          const wheelGroup = createRealisticAircraftWheel(isNose ? 0.78 : 0.92, isNose ? 0.48 : 0.56, { name: isNose ? 'noseWheel' : 'mainWheel' });
+          wheelGroup.position.set(wheelX, 0, 0);
+          axleGroup.add(wheelGroup);
+          this.wheels.push(wheelGroup);
         });
 
         strutPivot.add(axleGroup);
@@ -3160,20 +3308,10 @@
         bogieBeamGroup.add(axle);
 
         [-0.85, 0.85].forEach(wheelX => {
-          const wheelGroup = new THREE.Group();
+          const wheelGroup = createRealisticAircraftWheel(0.75, 0.48, { name: 'glbBogieWheel' });
           wheelGroup.position.set(wheelX, 0, axleZ);
-
-          const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.48, 16), tireMat);
-          tire.rotation.z = Math.PI / 2;
-          tire.castShadow = true;
-          wheelGroup.add(tire);
-
-          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.50, 12), chromeMat);
-          hub.rotation.z = Math.PI / 2;
-          wheelGroup.add(hub);
-
           bogieBeamGroup.add(wheelGroup);
-          this.wheels.push(tire);
+          this.wheels.push(wheelGroup);
         });
       });
 
@@ -3188,24 +3326,10 @@
 
       const wheelOffset = isNose ? 0.55 : 0.75;
       [-wheelOffset, wheelOffset].forEach(wheelX => {
-        const wheel = new THREE.Mesh(
-          new THREE.CylinderGeometry(isNose ? 0.65 : 0.78, isNose ? 0.65 : 0.78, isNose ? 0.40 : 0.48, 16),
-          tireMat
-        );
-        wheel.rotation.z = Math.PI / 2;
-        wheel.position.set(wheelX, 0, 0);
-        wheel.castShadow = true;
-        axleGroup.add(wheel);
-
-        const hub = new THREE.Mesh(
-          new THREE.CylinderGeometry(isNose ? 0.35 : 0.42, isNose ? 0.35 : 0.42, isNose ? 0.42 : 0.50, 12),
-          chromeMat
-        );
-        hub.rotation.z = Math.PI / 2;
-        hub.position.set(wheelX, 0, 0);
-        axleGroup.add(hub);
-
-        this.wheels.push(wheel);
+        const wheelGroup = createRealisticAircraftWheel(isNose ? 0.65 : 0.78, isNose ? 0.40 : 0.48, { name: isNose ? 'glbNoseWheel' : 'glbMainWheel' });
+        wheelGroup.position.set(wheelX, 0, 0);
+        axleGroup.add(wheelGroup);
+        this.wheels.push(wheelGroup);
       });
 
       strutPivot.add(axleGroup);

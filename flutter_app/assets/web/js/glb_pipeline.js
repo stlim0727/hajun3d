@@ -292,19 +292,22 @@
           bogieBeamGroup.add(axle);
 
           [-0.85, 0.85].forEach(wheelX => {
-            const wheelGroup = new THREE.Group();
-            wheelGroup.position.set(wheelX, 0, axleZ);
-
-            const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.48, 16), tireMat);
-            tire.rotation.z = Math.PI / 2;
-            tire.castShadow = true;
-            wheelGroup.add(tire);
-
-            const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.50, 12), chromeMat);
-            hub.rotation.z = Math.PI / 2;
-            wheelGroup.add(hub);
-
-            bogieBeamGroup.add(wheelGroup);
+            if (typeof window !== 'undefined' && typeof window.createRealisticAircraftWheel === 'function') {
+              const wheelGroup = window.createRealisticAircraftWheel(0.75, 0.48, { name: 'glbBogieWheel' });
+              wheelGroup.position.set(wheelX, 0, axleZ);
+              bogieBeamGroup.add(wheelGroup);
+            } else {
+              const wheelGroup = new THREE.Group();
+              wheelGroup.position.set(wheelX, 0, axleZ);
+              const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.48, 20), tireMat);
+              tire.rotation.z = Math.PI / 2;
+              tire.castShadow = true;
+              wheelGroup.add(tire);
+              const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.34, 14), chromeMat);
+              hub.rotation.z = Math.PI / 2;
+              wheelGroup.add(hub);
+              bogieBeamGroup.add(wheelGroup);
+            }
           });
         });
 
@@ -319,22 +322,27 @@
 
         const wheelOffset = isNose ? 0.55 : 0.75;
         [-wheelOffset, wheelOffset].forEach(wheelX => {
-          const wheel = new THREE.Mesh(
-            new THREE.CylinderGeometry(isNose ? 0.65 : 0.78, isNose ? 0.65 : 0.78, isNose ? 0.40 : 0.48, 16),
-            tireMat
-          );
-          wheel.rotation.z = Math.PI / 2;
-          wheel.position.set(wheelX, 0, 0);
-          wheel.castShadow = true;
-          axleGroup.add(wheel);
-
-          const hub = new THREE.Mesh(
-            new THREE.CylinderGeometry(isNose ? 0.35 : 0.42, isNose ? 0.35 : 0.42, isNose ? 0.42 : 0.50, 12),
-            chromeMat
-          );
-          hub.rotation.z = Math.PI / 2;
-          hub.position.set(wheelX, 0, 0);
-          axleGroup.add(hub);
+          if (typeof window !== 'undefined' && typeof window.createRealisticAircraftWheel === 'function') {
+            const wheelGroup = window.createRealisticAircraftWheel(isNose ? 0.65 : 0.78, isNose ? 0.40 : 0.48, { name: isNose ? 'glbNoseWheel' : 'glbMainWheel' });
+            wheelGroup.position.set(wheelX, 0, 0);
+            axleGroup.add(wheelGroup);
+          } else {
+            const wheel = new THREE.Mesh(
+              new THREE.CylinderGeometry(isNose ? 0.65 : 0.78, isNose ? 0.65 : 0.78, isNose ? 0.40 : 0.48, 20),
+              tireMat
+            );
+            wheel.rotation.z = Math.PI / 2;
+            wheel.position.set(wheelX, 0, 0);
+            wheel.castShadow = true;
+            axleGroup.add(wheel);
+            const hub = new THREE.Mesh(
+              new THREE.CylinderGeometry(isNose ? 0.31 : 0.38, isNose ? 0.31 : 0.38, isNose ? 0.28 : 0.34, 14),
+              chromeMat
+            );
+            hub.rotation.z = Math.PI / 2;
+            hub.position.set(wheelX, 0, 0);
+            axleGroup.add(hub);
+          }
         });
 
         strutPivot.add(axleGroup);
@@ -1910,39 +1918,44 @@
         strutPivot.add(taxiLamp);
       }
 
-      // 듀얼 휠 어셈블리
+      // 듀얼 휠 어셈블리 (둥근 항공기 타이어 + 안으로 파인 어두운 합금 림 + 볼트 링)
       const axleGroup = new THREE.Group();
       axleGroup.position.set(0, wheelY - bayY, 0);
-      const wheelRadius = isNose ? 0.28 : 0.40;
-      const wheelWidth = isNose ? 0.17 : 0.24;
-      const wheelOffset = isNose ? 0.18 : 0.29;
+      const wheelRadius = isNose ? 0.29 : 0.41;
+      const wheelWidth = isNose ? 0.20 : 0.28;
+      const wheelOffset = isNose ? 0.19 : 0.31;
 
       const axle = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.045, 0.045, wheelOffset * 2 + 0.06, 8),
+        new THREE.CylinderGeometry(0.045, 0.045, wheelOffset * 2 + 0.04, 10),
         rimMat
       );
       axle.rotation.z = Math.PI / 2;
       axleGroup.add(axle);
 
       [-wheelOffset, wheelOffset].forEach((wx) => {
-        const tire = new THREE.Mesh(
-          new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, 18),
-          tireMat
-        );
-        tire.rotation.z = Math.PI / 2;
-        tire.position.set(wx, 0, 0);
-        tire.castShadow = true;
-        axleGroup.add(tire);
-
-        const hubCap = new THREE.Mesh(
-          new THREE.CylinderGeometry(wheelRadius * 0.50, wheelRadius * 0.50, wheelWidth + 0.02, 12),
-          rimMat
-        );
-        hubCap.rotation.z = Math.PI / 2;
-        hubCap.position.set(wx, 0, 0);
-        axleGroup.add(hubCap);
-
-        if (this.wheels) this.wheels.push(tire);
+        if (typeof window !== 'undefined' && typeof window.createRealisticAircraftWheel === 'function') {
+          const wheelGroup = window.createRealisticAircraftWheel(wheelRadius, wheelWidth, { name: isNose ? 'atr72NoseWheel' : 'atr72MainWheel' });
+          wheelGroup.position.set(wx, 0, 0);
+          axleGroup.add(wheelGroup);
+          if (this.wheels) this.wheels.push(wheelGroup);
+        } else {
+          const tire = new THREE.Mesh(
+            new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelWidth, 20),
+            tireMat
+          );
+          tire.rotation.z = Math.PI / 2;
+          tire.position.set(wx, 0, 0);
+          tire.castShadow = true;
+          axleGroup.add(tire);
+          const hubCap = new THREE.Mesh(
+            new THREE.CylinderGeometry(wheelRadius * 0.44, wheelRadius * 0.44, wheelWidth * 0.72, 12),
+            rimMat
+          );
+          hubCap.rotation.z = Math.PI / 2;
+          hubCap.position.set(wx, 0, 0);
+          axleGroup.add(hubCap);
+          if (this.wheels) this.wheels.push(tire);
+        }
       });
       strutPivot.add(axleGroup);
       leg.add(strutPivot);
