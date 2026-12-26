@@ -1171,7 +1171,9 @@ class AirplaneGame {
     // 대륙 메트로폴리스 도시 자동차, 버스, 트럭 및 움직이는 사람 시뮬레이션
     if (this.movingVehicles && this.movingVehicles.length > 0) this.updateCityLife(dt);
     if (this.airportBuses && this.airportBuses.length > 0) this.updateAirportBuses(dt);
-    if (this.aiAircraftList && this.aiAircraftList.length > 0) this.updateAIAircraft(dt);
+    if ((this.aiAircraft && this.aiAircraft.length > 0) || (this.aiAircraftList && this.aiAircraftList.length > 0) || (this.isPlaying && typeof this.updateDynamicSkyTraffic === 'function')) {
+      if (typeof this.updateAIAircraft === 'function') this.updateAIAircraft(dt);
+    }
     if (this.movingGroundCrew && this.movingGroundCrew.length > 0) this.updateAirportGSE(dt);
     if (this.animatedJetways && this.animatedJetways.length > 0) this.updateAnimatedJetways(dt);
 

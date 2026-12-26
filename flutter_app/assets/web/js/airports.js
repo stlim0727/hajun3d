@@ -2308,12 +2308,174 @@
   },
 
   // AI 여객기 활주로 이착륙 활주, 고공 순항 및 공역 비행 실시간 업데이트 (진행 방향과 기수 100% 일치)
-  updateAIAircraft(dt) {
-    if (!this.aiAircraft || this.aiAircraft.length === 0) return;
+  ensureDynamicSkyTraffic() {
+    if (!this.scene || !this.planeGroup || typeof this.createParkedAircraft !== 'function') return;
+    const pPos = this.planeGroup.position;
+    if (!pPos) return;
 
+    const anchor = this._dynamicTrafficAnchor;
+    if (anchor) {
+      const dx = pPos.x - anchor.x;
+      const dz = pPos.z - anchor.z;
+      if (dx * dx + dz * dz < 14000 * 14000 && this.dynamicAITraffic && this.dynamicAITraffic.length > 0) {
+        return;
+      }
+      // 다른 공항으로 멀리 이동한 경우 기존 동적 AI 기체 정리 후 새 공항 주변에 재배치
+      if (this.dynamicAITraffic) {
+        this.dynamicAITraffic.forEach((ai) => {
+          if (ai && ai.mesh && ai.mesh.parent) ai.mesh.parent.remove(ai.mesh);
+        });
+      }
+    }
+
+    const groundBaseY = Number.isFinite(pPos.y) ? Math.min(pPos.y, this.groundY || 6.84) : (this.groundY || 2.12);
+    const localGroundY = this.isOnGround ? Math.max(0, pPos.y - 4.7) : Math.max(0, groundBaseY - 4.7);
+    const heading = this.planeGroup.rotation ? (this.planeGroup.rotation.y || 0) : 0;
+    this._dynamicTrafficAnchor = {
+      x: pPos.x,
+      y: localGroundY,
+      z: pPos.z,
+      heading
+    };
+    this.dynamicAITraffic = [];
+
+    const specs = [
+      // 활주로에서 바로 이륙해 하늘로 올라가는 여객기 2대
+      { kind: 'runway', type: 'a320', livery: 'korean', laneX: 115, startZ: 180, speed: 58, orbitR: 1500, alt: 240, phase: 0 },
+      { kind: 'runway', type: 'b737_max8', livery: 'asiana', laneX: -125, startZ: -260, speed: 72, orbitR: 1750, alt: 310, phase: Math.PI },
+      // 플레이어 주변 하늘을 선회·순항하는 여객기 4대
+      { kind: 'orbit', type: 'b747', livery: 'korean', radiusX: 1650, radiusZ: 1450, alt: 260, angularSpeed: 0.055, angle: 0.4, dir: 1 },
+      { kind: 'orbit', type: 'a350', livery: 'asiana', radiusX: 2250, radiusZ: 1950, alt: 380, angularSpeed: 0.044, angle: 2.1, dir: -1 },
+      { kind: 'orbit', type: 'dc10', livery: 'cargo', radiusX: 2800, radiusZ: 2400, alt: 510, angularSpeed: 0.036, angle: 3.8, dir: 1 },
+      { kind: 'orbit', type: 'md80', livery: 'sky', radiusX: 1300, radiusZ: 1200, alt: 175, angularSpeed: 0.068, angle: 5.0, dir: -1 }
+    ];
+
+    specs.forEach((s, idx) => {
+      const mesh = this.createParkedAircraft(s.type, s.livery);
+      if (!mesh) return;
+      mesh.rotation.order = 'YXZ';
+      if (s.kind === 'runway') {
+        const cosH = Math.cos(heading);
+        const sinH = Math.sin(heading);
+        const wx = pPos.x + s.laneX * cosH + s.startZ * sinH;
+        const wz = pPos.z - s.laneX * sinH + s.startZ * cosH;
+        mesh.position.set(wx, localGroundY, wz);
+        mesh.rotation.set(0, heading, 0);
+        this.scene.add(mesh);
+        this.dynamicAITraffic.push({
+          id: `dyn_rwy_${idx}`,
+          kind: 'runway',
+          mesh,
+          state: 'TAKEOFF_ROLL',
+          laneX: s.laneX,
+          localZ: s.startZ,
+          localY: 0,
+          speed: s.speed,
+          orbitR: s.orbitR,
+          targetAlt: s.alt,
+          orbitAngle: s.phase,
+          heading
+        });
+      } else {
+        const wx = pPos.x + Math.cos(s.angle) * s.radiusX;
+        const wz = pPos.z + Math.sin(s.angle) * s.radiusZ;
+        mesh.position.set(wx, localGroundY + s.alt, wz);
+        this.scene.add(mesh);
+        this.dynamicAITraffic.push({
+          id: `dyn_sky_${idx}`,
+          kind: 'orbit',
+          mesh,
+          radiusX: s.radiusX,
+          radiusZ: s.radiusZ,
+          alt: s.alt,
+          angularSpeed: s.angularSpeed,
+          angle: s.angle,
+          dir: s.dir
+        });
+      }
+    });
+  },
+
+  updateDynamicSkyTraffic(dt, shouldSpawnContrail) {
+    this.ensureDynamicSkyTraffic();
+    const list = this.dynamicAITraffic;
+    const anchor = this._dynamicTrafficAnchor;
+    if (!list || list.length === 0 || !anchor) return;
+
+    const cosH = Math.cos(anchor.heading);
+    const sinH = Math.sin(anchor.heading);
+
+    for (let i = 0; i < list.length; i++) {
+      const ai = list[i];
+      const mesh = ai.mesh;
+      if (!mesh) continue;
+
+      if (ai.kind === 'runway') {
+        if (ai.state === 'TAKEOFF_ROLL') {
+          ai.speed = Math.min(115, ai.speed + dt * 24);
+          ai.localZ -= ai.speed * dt;
+          ai.localY = 0;
+          const wx = anchor.x + ai.laneX * cosH + ai.localZ * sinH;
+          const wz = anchor.z - ai.laneX * sinH + ai.localZ * cosH;
+          mesh.position.set(wx, anchor.y, wz);
+          mesh.rotation.set(0, ai.heading, 0);
+          if (ai.localZ < -950) {
+            ai.state = 'LIFTOFF_CLIMB';
+          }
+        } else if (ai.state === 'LIFTOFF_CLIMB') {
+          ai.speed = Math.min(145, ai.speed + dt * 10);
+          ai.localZ -= ai.speed * dt;
+          ai.localY += ai.speed * 0.24 * dt;
+          const wx = anchor.x + ai.laneX * cosH + ai.localZ * sinH;
+          const wz = anchor.z - ai.laneX * sinH + ai.localZ * cosH;
+          mesh.position.set(wx, anchor.y + ai.localY, wz);
+          mesh.rotation.set(0.20, ai.heading, 0);
+          if (ai.localY >= ai.targetAlt) {
+            ai.state = 'CIRCUIT_ORBIT';
+            ai.orbitAngle = Math.atan2(mesh.position.z - anchor.z, mesh.position.x - anchor.x);
+          }
+        } else {
+          ai.orbitAngle += dt * 0.075;
+          const nx = anchor.x + Math.cos(ai.orbitAngle) * ai.orbitR;
+          const nz = anchor.z + Math.sin(ai.orbitAngle) * ai.orbitR;
+          const vx = -Math.sin(ai.orbitAngle) * ai.orbitR;
+          const vz = Math.cos(ai.orbitAngle) * ai.orbitR;
+          mesh.position.set(nx, anchor.y + ai.targetAlt, nz);
+          mesh.rotation.set(0, Math.atan2(-vx, -vz), 0.22);
+          if (ai.orbitAngle >= Math.PI * 2.5 && ai.orbitAngle - dt * 0.075 < Math.PI * 2.5) {
+            ai.state = 'TAKEOFF_ROLL';
+            ai.localZ = 520;
+            ai.localY = 0;
+            ai.speed = 38;
+          }
+        }
+      } else {
+        ai.angle += dt * ai.angularSpeed * ai.dir;
+        const nx = anchor.x + Math.cos(ai.angle) * ai.radiusX;
+        const nz = anchor.z + Math.sin(ai.angle) * ai.radiusZ;
+        const vx = -Math.sin(ai.angle) * ai.radiusX * ai.dir;
+        const vz = Math.cos(ai.angle) * ai.radiusZ * ai.dir;
+        mesh.position.set(nx, anchor.y + ai.alt, nz);
+        mesh.rotation.set(0, Math.atan2(-vx, -vz), ai.dir > 0 ? 0.20 : -0.20);
+      }
+
+      if (shouldSpawnContrail && mesh.position.y > anchor.y + 35 && typeof this.createContrailParticle === 'function') {
+        this.createContrailParticle(mesh.position, mesh.quaternion, -6.5);
+        this.createContrailParticle(mesh.position, mesh.quaternion, 6.5);
+      }
+    }
+  },
+
+  updateAIAircraft(dt) {
     this.aiContrailTimer = (this.aiContrailTimer || 0) + dt;
     const shouldSpawnContrail = (this.aiContrailTimer >= 0.05); // 0.05초마다 굵고 웅장한 비행운 분출
     if (shouldSpawnContrail) this.aiContrailTimer = 0;
+
+    if (this.isPlaying && typeof this.updateDynamicSkyTraffic === 'function') {
+      this.updateDynamicSkyTraffic(dt, shouldSpawnContrail);
+    }
+
+    if (!this.aiAircraft || this.aiAircraft.length === 0) return;
 
     const incheonZ = -45000;
     const playerPos = this.planeGroup ? this.planeGroup.position : new THREE.Vector3(0, 0, 0);
