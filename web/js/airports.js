@@ -2467,6 +2467,40 @@
   },
 
   updateAIAircraft(dt) {
+    const liveActive = Boolean(
+      typeof window !== 'undefined' &&
+      window.LiveTraffic &&
+      typeof window.LiveTraffic.hasLiveAircraft === 'function' &&
+      window.LiveTraffic.hasLiveAircraft()
+    );
+    if (liveActive) {
+      if (this.dynamicAITraffic) {
+        for (let i = 0; i < this.dynamicAITraffic.length; i++) {
+          const ai = this.dynamicAITraffic[i];
+          if (ai && ai.mesh) ai.mesh.visible = false;
+        }
+      }
+      if (this.aiAircraft) {
+        for (let i = 0; i < this.aiAircraft.length; i++) {
+          const ai = this.aiAircraft[i];
+          if (ai && ai.mesh) ai.mesh.visible = false;
+        }
+      }
+      return;
+    }
+    if (this.dynamicAITraffic) {
+      for (let i = 0; i < this.dynamicAITraffic.length; i++) {
+        const ai = this.dynamicAITraffic[i];
+        if (ai && ai.mesh && !ai.mesh.visible) ai.mesh.visible = true;
+      }
+    }
+    if (this.aiAircraft) {
+      for (let i = 0; i < this.aiAircraft.length; i++) {
+        const ai = this.aiAircraft[i];
+        if (ai && ai.mesh && !ai.mesh.visible) ai.mesh.visible = true;
+      }
+    }
+
     this.aiContrailTimer = (this.aiContrailTimer || 0) + dt;
     const shouldSpawnContrail = (this.aiContrailTimer >= 0.05); // 0.05초마다 굵고 웅장한 비행운 분출
     if (shouldSpawnContrail) this.aiContrailTimer = 0;

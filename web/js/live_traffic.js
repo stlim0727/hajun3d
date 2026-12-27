@@ -44,6 +44,114 @@
 
   /** @type {Map<string, object>} keyed by icao24 */
   const tracks = new Map();
+  let sharedGlowTexture = null;
+
+  function getGlowTexture() {
+    if (sharedGlowTexture || typeof document === 'undefined' || typeof THREE === 'undefined') {
+      return sharedGlowTexture;
+    }
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const half = size / 2;
+    const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    grad.addColorStop(0.22, 'rgba(255, 255, 255, 0.95)');
+    grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.42)');
+    grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    const tex = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    sharedGlowTexture = tex;
+    return tex;
+  }
+
+  function createNavLightSprite(colorHex, x, y, z) {
+    const tex = getGlowTexture();
+    if (!tex || typeof THREE === 'undefined') return null;
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      color: colorHex,
+      transparent: true,
+      opacity: 1,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(x, y, z);
+    sprite.renderOrder = 11;
+    return sprite;
+  }
+
+  function createNavLights(seed) {
+    if (typeof THREE === 'undefined') return null;
+    const tex = getGlowTexture();
+    if (!tex) return null;
+    const lightGroup = new THREE.Group();
+    lightGroup.name = 'live_nav_lights';
+
+    // Aircraft local frame: -Z forward, +X right, +Y up
+    const portRed = createNavLightSprite(0xff2b2b, -16, 1.5, 1);
+    const stbdGreen = createNavLightSprite(0x22ff66, 16, 1.5, 1);
+    const beaconRed = createNavLightSprite(0xff1e1e, 0, 5.5, -1);
+    const strobeWhite = createNavLightSprite(0xffffff, 0, 3.5, 15);
+    const wingStrobeL = createNavLightSprite(0xffffff, -16.8, 1.6, 1.5);
+    const wingStrobeR = createNavLightSprite(0xffffff, 16.8, 1.6, 1.5);
+
+    const list = [portRed, stbdGreen, beaconRed, strobeWhite, wingStrobeL, wingStrobeR].filter(Boolean);
+    for (const s of list) lightGroup.add(s);
+
+    return {
+      group: lightGroup,
+      portRed,
+      stbdGreen,
+      beaconRed,
+      strobeWhite,
+      wingStrobeL,
+      wingStrobeR,
+      phase: (Math.abs(seed || 0) % 1000) / 1000,
+    };
+  }
+
+  function updateNavLights(lights, nowSec, distToCam) {
+    if (!lights) return;
+    // Scale lights so they are crisp up close and unmistakably visible at 5–35km
+    const baseScale = Math.max(8, Math.min(950, (distToCam || 1000) * 0.028));
+    const navScale = baseScale * 0.9;
+    const flashCycle = (nowSec + lights.phase * 1.3) % 1.3;
+    const strobeOn =
+      (flashCycle >= 0.0 && flashCycle < 0.09) ||
+      (flashCycle >= 0.16 && flashCycle < 0.25);
+    const beaconCycle = (nowSec + lights.phase * 1.1) % 1.1;
+    const beaconOn = beaconCycle < 0.16;
+
+    if (lights.portRed) {
+      lights.portRed.scale.set(navScale, navScale, 1);
+      lights.portRed.material.opacity = 0.95;
+    }
+    if (lights.stbdGreen) {
+      lights.stbdGreen.scale.set(navScale, navScale, 1);
+      lights.stbdGreen.material.opacity = 0.95;
+    }
+    if (lights.beaconRed) {
+      const s = beaconOn ? baseScale * 1.55 : baseScale * 0.2;
+      lights.beaconRed.scale.set(s, s, 1);
+      lights.beaconRed.material.opacity = beaconOn ? 1.0 : 0.15;
+    }
+    const strobeScale = strobeOn ? baseScale * 1.95 : 0.01;
+    for (const s of [lights.strobeWhite, lights.wingStrobeL, lights.wingStrobeR]) {
+      if (!s) continue;
+      s.visible = strobeOn;
+      if (strobeOn) {
+        s.scale.set(strobeScale, strobeScale, 1);
+        s.material.opacity = 1.0;
+      }
+    }
+  }
 
   function getApiUrl() {
     try {
@@ -325,6 +433,11 @@
     if (track.label && track.label.sprite && track.label.sprite.material) {
       track.label.sprite.material.dispose();
     }
+    if (track.lights && track.lights.group) {
+      for (const child of track.lights.group.children) {
+        if (child && child.material) child.material.dispose();
+      }
+    }
   }
 
   function clearTracks() {
@@ -344,6 +457,11 @@
     const mesh = game.createParkedAircraft(modelType, livery);
     if (!mesh) return null;
     mesh.rotation.order = 'YXZ';
+
+    let lightsSeed = 0;
+    for (let i = 0; i < ac.icao24.length; i++) lightsSeed += ac.icao24.charCodeAt(i) * (i + 1);
+    const lights = createNavLights(lightsSeed);
+    if (lights) mesh.add(lights.group);
 
     const node = new THREE.Group();
     node.name = `live_${ac.icao24}`;
@@ -375,6 +493,7 @@
       mesh,
       label,
       trail,
+      lights,
       anchorPos: { ...worldPos },
       yaw,
       targetYaw: yaw,
@@ -535,6 +654,11 @@
         const scaleH = scaleW * (LABEL_CANVAS_H / LABEL_CANVAS_W);
         track.label.sprite.scale.set(scaleW, scaleH, 1);
         track.label.sprite.position.y = Math.max(LABEL_Y_OFFSET, dist * 0.018);
+        if (track.lights) {
+          updateNavLights(track.lights, nowMs / 1000, dist);
+        }
+      } else if (track.lights) {
+        updateNavLights(track.lights, nowMs / 1000, 1500);
       }
 
       if (
