@@ -531,13 +531,17 @@
       anchorPos: { ...worldPos },
       yaw,
       targetYaw: yaw,
+      packetTs: nowMs,
       fetchedAt: nowMs,
-      lastSeenAt: nowMs,
+      lastSeenAt: Date.now(),
     };
   }
 
-  function applySnapshot(list, fetchedAtMs) {
-    const nowMs = fetchedAtMs || Date.now();
+  function applySnapshot(list, packetTsMs) {
+    const nowWall = Date.now();
+    const packetTs = Number.isFinite(packetTsMs)
+      ? Math.min(nowWall, Math.max(nowWall - 120_000, packetTsMs))
+      : nowWall;
     const playerPos = game && game.planeGroup ? game.planeGroup.position : { x: 0, y: 0, z: 0 };
 
     const candidates = [];
@@ -559,20 +563,22 @@
       keepIds.add(ac.icao24);
       const existing = tracks.get(ac.icao24);
       if (existing) {
+        existing.lastSeenAt = nowWall;
+        // Skip resetting anchor/timestamp when Worker served the same cached snapshot.
+        if (existing.packetTs === packetTs) continue;
         existing.ac = ac;
         existing.anchorPos = worldPos;
         existing.targetYaw = headingToSimYaw(ac.headingDeg);
-        existing.fetchedAt = nowMs;
-        existing.lastSeenAt = nowMs;
-        drawLabel(existing.label, ac);
+        existing.packetTs = packetTs;
+        existing.fetchedAt = packetTs;
       } else {
-        const created = createTrack(ac, worldPos, nowMs);
+        const created = createTrack(ac, worldPos, packetTs);
         if (created) tracks.set(ac.icao24, created);
       }
     }
 
     for (const [id, track] of tracks.entries()) {
-      if (!keepIds.has(id) && nowMs - track.lastSeenAt > STALE_REMOVE_MS) {
+      if (!keepIds.has(id) && nowWall - track.lastSeenAt > STALE_REMOVE_MS) {
         disposeTrack(track);
         tracks.delete(id);
       }
@@ -612,7 +618,8 @@
       lastSource = data.source || 'proxy';
       lastError = '';
       lastUpdatedAt = Date.now();
-      applySnapshot(data.aircraft, lastUpdatedAt);
+      const packetTs = Number.isFinite(data.timestamp) ? data.timestamp : lastUpdatedAt;
+      applySnapshot(data.aircraft, packetTs);
       status = lastCount > 0 ? 'live' : 'empty';
       scheduleNextPoll(POLL_INTERVAL_MS);
     } catch (err) {
@@ -640,8 +647,11 @@
   function update(dt) {
     if (!enabled || !game || tracks.size === 0) return;
     const nowMs = Date.now();
-    const alpha = 1 - Math.exp(-Math.max(0.001, dt) * 2.5);
+    const alpha = 1 - Math.exp(-Math.max(0.001, dt) * 1.4);
     const camPos = game.camera && game.camera.position ? game.camera.position : null;
+    const aspectScale = game.camera && Number.isFinite(game.camera.aspect)
+      ? Math.max(0.45, Math.min(1.0, game.camera.aspect))
+      : 1.0;
 
     contrailTimer += dt;
     const spawnContrail = contrailTimer >= 0.08;
@@ -655,7 +665,7 @@
 
     for (const track of tracks.values()) {
       const ac = track.ac;
-      const elapsedSec = Math.max(0, Math.min(30, (nowMs - track.fetchedAt) / 1000));
+      const elapsedSec = Math.max(0, Math.min(60, (nowMs - track.fetchedAt) / 1000));
       const { vx, vz } = headingToWorldVelocity(ac.headingDeg, ac.onGround ? 0 : (ac.speedMs || 0));
       const targetX = track.anchorPos.x + vx * elapsedSec;
       const targetZ = track.anchorPos.z + vz * elapsedSec;
@@ -690,11 +700,11 @@
         const dy = p.y - camPos.y;
         const dz = p.z - camPos.z;
         const dist = Math.hypot(dx, dy, dz);
-        // Anchor the pointer tip tightly above the aircraft so labels stay aligned at all ranges.
-        const scaleW = Math.max(52, Math.min(2200, dist * 0.068));
+        // Compact aspect-aware label size (prevents huge billboards on portrait mobile)
+        const scaleW = Math.max(24, Math.min(900, dist * 0.028 * aspectScale));
         const scaleH = scaleW * (LABEL_CANVAS_H / LABEL_CANVAS_W);
         track.label.sprite.scale.set(scaleW, scaleH, 1);
-        track.label.sprite.position.y = Math.max(LABEL_Y_OFFSET, Math.min(90, dist * 0.0025));
+        track.label.sprite.position.y = Math.max(8, Math.min(55, dist * 0.002));
         if (track.lights) {
           updateNavLights(track.lights, nowMs / 1000, dist);
         }
