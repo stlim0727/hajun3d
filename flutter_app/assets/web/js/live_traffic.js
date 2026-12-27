@@ -79,14 +79,14 @@
       map: tex,
       color: colorHex,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.85,
       blending: THREE.NormalBlending,
       depthWrite: false,
-      depthTest: true,
+      depthTest: false,
     });
     const sprite = new THREE.Sprite(mat);
     sprite.position.set(x, y, z);
-    sprite.renderOrder = 11;
+    sprite.renderOrder = 10;
     return sprite;
   }
 
@@ -121,7 +121,8 @@
     // Balanced pinpoint aviation lights: NormalBlending avoids glare while keeping
     // wingtip nav lights, red beacon, and white strobe clearly visible across 0.2–35km.
     const d = Math.max(50, Number(distToCam) || 1000);
-    const baseScale = Math.max(2.6, Math.min(44, Math.sqrt(d) * 0.23));
+    const isNight = Boolean(game && game.timeOfDay === 'night');
+    const baseScale = Math.max(2.6, Math.min(48, Math.sqrt(d) * (isNight ? 0.28 : 0.23)));
     const navScale = baseScale * 0.92;
     const flashCycle = (nowSec + lights.phase * 1.3) % 1.3;
     const strobeOn =
@@ -130,7 +131,8 @@
     const beaconCycle = (nowSec + lights.phase * 1.1) % 1.1;
     const beaconOn = beaconCycle < 0.16;
 
-    const distFade = d < 800 ? 0.82 : Math.max(0.66, 0.84 - d / 260000);
+    const baseOp = isNight ? 0.95 : 0.78;
+    const distFade = d < 800 ? baseOp : Math.max(isNight ? 0.78 : 0.62, baseOp - d / 260000);
 
     if (lights.portRed) {
       lights.portRed.scale.set(navScale, navScale, 1);
@@ -346,24 +348,24 @@
     ctx.fillStyle = '#f8fafc';
     ctx.fillText(subtitle, cx, 78, canvas.width - 24);
 
-    // Crisp downward pointer tick pointing directly to the aircraft origin
-    const accent = ac.onGround ? '#fde68a' : '#7dd3fc';
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = 'rgba(7, 16, 30, 0.85)';
-    ctx.beginPath();
-    ctx.moveTo(cx, 100);
-    ctx.lineTo(cx, 136);
-    ctx.stroke();
+    // Subtle thin pointer tick pointing to the aircraft without overpowering lights
+    const accent = ac.onGround ? 'rgba(253, 230, 138, 0.78)' : 'rgba(125, 211, 252, 0.85)';
     ctx.shadowColor = 'transparent';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(7, 16, 30, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(cx, 102);
+    ctx.lineTo(cx, 132);
+    ctx.stroke();
+    ctx.lineWidth = 1.6;
     ctx.strokeStyle = accent;
     ctx.beginPath();
-    ctx.moveTo(cx, 100);
-    ctx.lineTo(cx, 136);
+    ctx.moveTo(cx, 102);
+    ctx.lineTo(cx, 132);
     ctx.stroke();
     ctx.fillStyle = accent;
     ctx.beginPath();
-    ctx.arc(cx, 136, 4.5, 0, Math.PI * 2);
+    ctx.arc(cx, 132, 2.8, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -701,11 +703,18 @@
         const dy = p.y - camPos.y;
         const dz = p.z - camPos.z;
         const dist = Math.hypot(dx, dy, dz);
-        // Compact aspect-aware label size (prevents huge billboards on portrait mobile)
-        const scaleW = Math.max(24, Math.min(900, dist * 0.028 * aspectScale));
-        const scaleH = scaleW * (LABEL_CANVAS_H / LABEL_CANVAS_W);
-        track.label.sprite.scale.set(scaleW, scaleH, 1);
-        track.label.sprite.position.y = Math.max(8, Math.min(55, dist * 0.002));
+        // Hide stationary ground vehicle/tower labels and overly distant tags to keep sky/lights clean.
+        const isStaticGround = ac.onGround && ((ac.speedKt || 0) < 5 || /^TWR$/i.test(String(ac.type || '')));
+        const showLabel = !isStaticGround && dist < 25000;
+        track.label.sprite.visible = showLabel;
+        if (showLabel) {
+          track.label.sprite.material.opacity = ac.onGround ? 0.55 : 0.78;
+          // Compact aspect-aware label size (prevents huge billboards on portrait mobile)
+          const scaleW = Math.max(22, Math.min(720, dist * 0.025 * aspectScale));
+          const scaleH = scaleW * (LABEL_CANVAS_H / LABEL_CANVAS_W);
+          track.label.sprite.scale.set(scaleW, scaleH, 1);
+          track.label.sprite.position.y = Math.max(8, Math.min(55, dist * 0.002));
+        }
         if (track.lights) {
           updateNavLights(track.lights, nowMs / 1000, dist);
         }
