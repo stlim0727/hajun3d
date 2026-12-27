@@ -750,17 +750,18 @@
         const dy = p.y - camPos.y;
         const dz = p.z - camPos.z;
         const dist = Math.hypot(dx, dy, dz);
-        // Hide stationary ground vehicle/tower labels and overly distant tags to keep sky/lights clean.
+        // Hide stationary ground vehicle/tower labels to keep the airport skyline clean,
+        // while keeping labels visible for all airborne live aircraft in range.
         const isStaticGround = ac.onGround && ((ac.speedKt || 0) < 5 || /^TWR$/i.test(String(ac.type || '')));
-        const showLabel = !isStaticGround && dist < 25000;
+        const showLabel = !isStaticGround && dist < MAX_RENDER_DIST_M;
         track.label.sprite.visible = showLabel;
         if (showLabel) {
-          track.label.sprite.material.opacity = ac.onGround ? 0.55 : 0.78;
+          track.label.sprite.material.opacity = ac.onGround ? 0.55 : 0.85;
           // Compact aspect-aware label size (prevents huge billboards on portrait mobile)
-          const scaleW = Math.max(22, Math.min(720, dist * 0.025 * aspectScale));
+          const scaleW = Math.max(22, Math.min(1100, dist * 0.028 * aspectScale));
           const scaleH = scaleW * (LABEL_CANVAS_H / LABEL_CANVAS_W);
           track.label.sprite.scale.set(scaleW, scaleH, 1);
-          track.label.sprite.position.y = Math.max(8, Math.min(55, dist * 0.002));
+          track.label.sprite.position.y = Math.max(8, Math.min(75, dist * 0.002));
         }
         if (track.lights) {
           updateNavLights(track.lights, nowMs / 1000, dist);
