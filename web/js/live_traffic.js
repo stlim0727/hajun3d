@@ -15,6 +15,7 @@
 
   const DEFAULT_API_URL = 'https://hajun3d-live-traffic.stlim0727.workers.dev/api/live-traffic';
   const MAX_AIRCRAFT = 20;
+  const MAX_RENDER_DIST_M = 68_000;
   const DEFAULT_DIST_NM = 45;
   const POLL_INTERVAL_MS = 12_000;
   const MAX_BACKOFF_MS = 60_000;
@@ -512,7 +513,9 @@
       if (!worldPos) continue;
       const dx = worldPos.x - (playerPos.x || 0);
       const dz = worldPos.z - (playerPos.z || 0);
-      candidates.push({ ac, worldPos, distSq: dx * dx + dz * dz });
+      const distSq = dx * dx + dz * dz;
+      if (distSq > MAX_RENDER_DIST_M * MAX_RENDER_DIST_M) continue;
+      candidates.push({ ac, worldPos, distSq });
     }
     candidates.sort((a, b) => a.distSq - b.distSq);
     const selected = candidates.slice(0, MAX_AIRCRAFT);
@@ -740,6 +743,7 @@
     getState,
     isEnabled: () => enabled,
     hasLiveAircraft: () => enabled && status === 'live' && tracks.size > 0,
+    shouldSuppressSyntheticAI: () => enabled && status !== 'offline' && status !== 'empty',
     _internal: {
       mapAircraftModel,
       mapLivery,

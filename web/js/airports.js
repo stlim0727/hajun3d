@@ -2470,8 +2470,10 @@
     const liveActive = Boolean(
       typeof window !== 'undefined' &&
       window.LiveTraffic &&
-      typeof window.LiveTraffic.hasLiveAircraft === 'function' &&
-      window.LiveTraffic.hasLiveAircraft()
+      (
+        (typeof window.LiveTraffic.shouldSuppressSyntheticAI === 'function' && window.LiveTraffic.shouldSuppressSyntheticAI()) ||
+        (typeof window.LiveTraffic.hasLiveAircraft === 'function' && window.LiveTraffic.hasLiveAircraft())
+      )
     );
     if (liveActive) {
       if (this.dynamicAITraffic) {
