@@ -118,42 +118,43 @@
 
   function updateNavLights(lights, nowSec, distToCam) {
     if (!lights) return;
-    // Balanced pinpoint aviation lights: NormalBlending avoids glare while keeping
-    // wingtip nav lights, red beacon, and white strobe clearly visible across 0.2–35km.
+    // Linear screen-fraction scaling (~0.95% of vertical FOV height) so pinpoint LED
+    // lights never collapse below 1px at 10–60km and never become giant blobs up close.
     const d = Math.max(50, Number(distToCam) || 1000);
     const isNight = Boolean(game && game.timeOfDay === 'night');
-    const baseScale = Math.max(2.6, Math.min(48, Math.sqrt(d) * (isNight ? 0.28 : 0.23)));
+    const baseScale = Math.max(1.8, Math.min(800, d * (isNight ? 0.012 : 0.0095)));
     const navScale = baseScale * 0.92;
     const flashCycle = (nowSec + lights.phase * 1.3) % 1.3;
     const strobeOn =
       (flashCycle >= 0.0 && flashCycle < 0.09) ||
-      (flashCycle >= 0.16 && flashCycle < 0.25);
+      (flashCycle >= 0.17 && flashCycle < 0.26);
     const beaconCycle = (nowSec + lights.phase * 1.1) % 1.1;
-    const beaconOn = beaconCycle < 0.16;
+    const beaconOn = beaconCycle < 0.2;
 
-    const baseOp = isNight ? 0.95 : 0.78;
-    const distFade = d < 800 ? baseOp : Math.max(isNight ? 0.78 : 0.62, baseOp - d / 260000);
+    const navOp = isNight ? 0.9 : 0.72;
 
     if (lights.portRed) {
       lights.portRed.scale.set(navScale, navScale, 1);
-      lights.portRed.material.opacity = distFade;
+      lights.portRed.material.opacity = navOp;
     }
     if (lights.stbdGreen) {
       lights.stbdGreen.scale.set(navScale, navScale, 1);
-      lights.stbdGreen.material.opacity = distFade;
+      lights.stbdGreen.material.opacity = navOp;
     }
     if (lights.beaconRed) {
-      lights.beaconRed.visible = true;
-      const s = beaconOn ? baseScale * 1.25 : baseScale * 0.55;
-      lights.beaconRed.scale.set(s, s, 1);
-      lights.beaconRed.material.opacity = beaconOn ? Math.min(0.95, distFade + 0.14) : 0.35;
+      lights.beaconRed.visible = beaconOn;
+      if (beaconOn) {
+        const s = baseScale * 1.25;
+        lights.beaconRed.scale.set(s, s, 1);
+        lights.beaconRed.material.opacity = isNight ? 0.95 : 0.85;
+      }
     }
     if (lights.strobeWhite) {
       lights.strobeWhite.visible = strobeOn;
       if (strobeOn) {
-        const strobeScale = baseScale * 1.3;
+        const strobeScale = baseScale * 1.35;
         lights.strobeWhite.scale.set(strobeScale, strobeScale, 1);
-        lights.strobeWhite.material.opacity = Math.min(0.9, distFade + 0.1);
+        lights.strobeWhite.material.opacity = isNight ? 0.95 : 0.85;
       }
     }
   }
