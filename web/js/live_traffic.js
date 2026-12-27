@@ -24,10 +24,10 @@
   const LABEL_CANVAS_H = 144;
   const LABEL_Y_OFFSET = 10;
   const LABEL_REFRESH_SEC = 0.5;
-  const MAX_TRAIL_POINTS = 48;
-  const TRAIL_SAMPLE_DIST_SQ = 200 * 200;
-  const TRAIL_SEED_POINTS = 6;
-  const TRAIL_SEED_STEP_SEC = 6;
+  const MAX_TRAIL_POINTS = 64;
+  const TRAIL_SAMPLE_DIST_SQ = 180 * 180;
+  const TRAIL_SEED_POINTS = 10;
+  const TRAIL_SEED_STEP_SEC = 4;
   const D2R = Math.PI / 180;
 
   let game = null;
@@ -373,11 +373,12 @@
   function createTrail(ac, worldPos) {
     if (typeof THREE === 'undefined') return null;
     const positions = new Float32Array(MAX_TRAIL_POINTS * 3);
+    const colors = new Float32Array(MAX_TRAIL_POINTS * 3);
     const history = [];
     const { vx, vz } = headingToWorldVelocity(ac.headingDeg, ac.onGround ? 0 : (ac.speedMs || 0));
     const vy = ac.onGround ? 0 : (ac.verticalRateMs || 0);
 
-    // Seed past points behind current position so the dashed path is visible immediately.
+    // Seed past points behind current position so the fading glow trail is visible immediately.
     if (!ac.onGround && (ac.speedMs || 0) > 10) {
       for (let i = TRAIL_SEED_POINTS; i >= 1; i--) {
         const dtBack = i * TRAIL_SEED_STEP_SEC;
@@ -392,12 +393,16 @@
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const material = new THREE.LineDashedMaterial({
-      color: ac.onGround ? 0xfde68a : 0x38bdf8,
-      dashSize: 180,
-      gapSize: 110,
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    // Soft glowing solid line using vertex-color fade to black + AdditiveBlending.
+    const baseColor = ac.onGround
+      ? { r: 0.99, g: 0.88, b: 0.54 }
+      : { r: 0.56, g: 0.85, b: 1.0 };
+    const material = new THREE.LineBasicMaterial({
+      vertexColors: true,
       transparent: true,
-      opacity: ac.onGround ? 0.5 : 0.72,
+      opacity: ac.onGround ? 0.34 : 0.52,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const line = new THREE.Line(geometry, material);
@@ -405,7 +410,7 @@
     line.frustumCulled = false;
     line.renderOrder = 4;
 
-    const trail = { line, geometry, material, positions, history };
+    const trail = { line, geometry, material, positions, colors, baseColor, history };
     syncTrailGeometry(trail, worldPos);
     return trail;
   }
@@ -414,24 +419,35 @@
     if (!trail || !trail.geometry) return;
     const hist = trail.history;
     const arr = trail.positions;
+    const col = trail.colors;
+    const bc = trail.baseColor || { r: 0.56, g: 0.85, b: 1.0 };
     const count = Math.min(hist.length, MAX_TRAIL_POINTS - 1);
+    const total = count + 1;
+    const denom = Math.max(1, total - 1);
     let idx = 0;
     const start = Math.max(0, hist.length - count);
     for (let i = start; i < hist.length; i++) {
       const pt = hist[i];
-      arr[idx++] = pt.x;
-      arr[idx++] = pt.y;
-      arr[idx++] = pt.z;
+      const t = (i - start) / denom;
+      // Smooth exponential fade: oldest segment -> 0 (invisible), tail -> full faint glow
+      const fade = t * t;
+      arr[idx] = pt.x;
+      arr[idx + 1] = pt.y;
+      arr[idx + 2] = pt.z;
+      col[idx] = bc.r * fade;
+      col[idx + 1] = bc.g * fade;
+      col[idx + 2] = bc.b * fade;
+      idx += 3;
     }
-    arr[idx++] = headPos.x;
-    arr[idx++] = headPos.y;
-    arr[idx++] = headPos.z;
-    const total = count + 1;
+    arr[idx] = headPos.x;
+    arr[idx + 1] = headPos.y;
+    arr[idx + 2] = headPos.z;
+    col[idx] = bc.r;
+    col[idx + 1] = bc.g;
+    col[idx + 2] = bc.b;
     trail.geometry.attributes.position.needsUpdate = true;
+    trail.geometry.attributes.color.needsUpdate = true;
     trail.geometry.setDrawRange(0, total);
-    if (typeof trail.line.computeLineDistances === 'function') {
-      trail.line.computeLineDistances();
-    }
   }
 
   function recordTrailPoint(trail, pos) {
