@@ -506,14 +506,14 @@
       this.updateJetSynth(now, isRunning);
     }
 
-    // 3. 고속 공기역학 풍절음 (IAS 비속도 및 스포일러 난류 연동)
+    // 3. 고속 공기역학 풍절음 (IAS 비속도 및 스포일러 난류 연동 — 엔진 정지/활공 중에도 유지)
     if (this.cockpitWindFilter && this.cockpitWindGain) {
       const currentKmh = (this.speed || 0) * 280;
       const iasKnots = currentKmh / 1.852;
-      const spoilerTurbulence = this.spoilerExtended ? 0.14 : 0.0;
+      const spoilerTurbulence = this.spoilerExtended ? 0.14 * Math.min(1.0, iasKnots / 40.0) : 0.0;
       const takeoffWindBoost = iasKnots > 35 ? Math.min(0.30, ((iasKnots - 35) / 135.0) * 0.28) : 0.0;
       const baseWind = Math.min(0.76, Math.pow(iasKnots / 300.0, 1.5) * 0.58 + takeoffWindBoost);
-      const targetWindVol = (this.soundEnabled && !this.isDestroyed && this.jetSoundActive)
+      const targetWindVol = (this.soundEnabled && !this.isDestroyed && (this.jetSoundActive || this.isEngineOff))
         ? Math.min(0.85, baseWind + spoilerTurbulence)
         : 0.0;
       const targetWindCutoff = 450 + Math.min(3200, iasKnots * 9.5) + (this.spoilerExtended ? 300 : 0);
@@ -726,7 +726,9 @@
       const now = this.audioCtx.currentTime;
       this.silenceJetEngines(now);
       this.silencePistonEngines(now);
-      if (this.cockpitWindGain) this.cockpitWindGain.gain.setTargetAtTime(0.0, now, 0.06);
+      if (this.cockpitWindGain && (this.isDestroyed || !this.isEngineOff)) {
+        this.cockpitWindGain.gain.setTargetAtTime(0.0, now, 0.06);
+      }
       if (this.groundRumbleGain) this.groundRumbleGain.gain.setTargetAtTime(0.0, now, 0.06);
     }
   },

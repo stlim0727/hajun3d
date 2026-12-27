@@ -461,6 +461,9 @@ class AirplaneGame {
     if (window.LandmarkPins && typeof window.LandmarkPins.init === 'function') {
       window.LandmarkPins.init(this);
     }
+    if (window.LiveTraffic && typeof window.LiveTraffic.init === 'function') {
+      window.LiveTraffic.init(this);
+    }
   }
 
   // True when the active 3D Tiles frame matches the calibrated Gimhae OSM GLB frame
@@ -1429,6 +1432,9 @@ class AirplaneGame {
     if (this.terrainProvider && this.planeGroup) this.terrainProvider.update(this.planeGroup.position);
     if (window.LandmarkPins && typeof window.LandmarkPins.update === 'function') {
       window.LandmarkPins.update();
+    }
+    if (window.LiveTraffic && typeof window.LiveTraffic.update === 'function') {
+      window.LiveTraffic.update(dt);
     }
     this.renderer.render(this.scene, this.camera);
   }
