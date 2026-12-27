@@ -37,6 +37,7 @@
   let lastSource = '';
   let lastCount = 0;
   let lastError = '';
+  let lastUpdatedAt = 0;
   let pollTimer = null;
   let pollInFlight = false;
   let consecutiveFailures = 0;
@@ -595,6 +596,7 @@
   async function pollOnce() {
     if (!enabled || pollInFlight) return;
     pollInFlight = true;
+    notifyUi();
     const center = getPlayerLatLon();
     const apiBase = getApiUrl();
     const url = `${apiBase}?lat=${center.lat.toFixed(4)}&lon=${center.lon.toFixed(4)}&distNm=${DEFAULT_DIST_NM}`;
@@ -609,19 +611,19 @@
       consecutiveFailures = 0;
       lastSource = data.source || 'proxy';
       lastError = '';
-      applySnapshot(data.aircraft, Date.now());
+      lastUpdatedAt = Date.now();
+      applySnapshot(data.aircraft, lastUpdatedAt);
       status = lastCount > 0 ? 'live' : 'empty';
-      notifyUi();
       scheduleNextPoll(POLL_INTERVAL_MS);
     } catch (err) {
       consecutiveFailures += 1;
       lastError = err && err.message ? err.message : String(err);
       status = 'offline';
-      notifyUi();
       const backoff = Math.min(MAX_BACKOFF_MS, POLL_INTERVAL_MS * Math.pow(1.6, consecutiveFailures));
       scheduleNextPoll(backoff);
     } finally {
       pollInFlight = false;
+      notifyUi();
     }
   }
 
@@ -761,11 +763,53 @@
     return {
       enabled,
       status,
+      fetching: pollInFlight,
       count: lastCount,
       source: lastSource,
       error: lastError,
+      lastUpdatedAt,
       apiUrl: getApiUrl(),
     };
+  }
+
+  function ensureStatusPill() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    let pill = document.getElementById('live-traffic-status-pill');
+    if (pill) return pill;
+    pill = document.createElement('button');
+    pill.id = 'live-traffic-status-pill';
+    pill.type = 'button';
+    pill.setAttribute('aria-live', 'polite');
+    pill.style.cssText = [
+      'position:fixed',
+      'bottom:12px',
+      'right:12px',
+      'z-index:1200',
+      'display:inline-flex',
+      'align-items:center',
+      'gap:6px',
+      'padding:5px 10px',
+      'border-radius:999px',
+      'border:1px solid rgba(148,163,184,0.35)',
+      'background:rgba(15,23,42,0.72)',
+      'backdrop-filter:blur(8px)',
+      '-webkit-backdrop-filter:blur(8px)',
+      'color:#f1f5f9',
+      'font:600 11px/1.2 system-ui,-apple-system,"Noto Sans KR",sans-serif',
+      'cursor:pointer',
+      'user-select:none',
+      'box-shadow:0 2px 10px rgba(0,0,0,0.3)',
+    ].join(';');
+    pill.innerHTML = '<span id="lt-status-dot" style="width:7px;height:7px;border-radius:50%;background:#94a3b8;flex:none;"></span><span id="lt-status-text">실시간 OFF</span>';
+    pill.addEventListener('click', () => {
+      if (enabled && status === 'offline' && !pollInFlight) {
+        pollOnce();
+      } else {
+        toggle();
+      }
+    });
+    document.body.appendChild(pill);
+    return pill;
   }
 
   const api = {
@@ -773,6 +817,7 @@
     update,
     toggle,
     setEnabled,
+    retry: () => { if (enabled) pollOnce(); },
     getState,
     isEnabled: () => enabled,
     hasLiveAircraft: () => enabled && status === 'live' && tracks.size > 0,
@@ -792,31 +837,60 @@
   if (typeof root.updateLiveTrafficButtonUI !== 'function') {
     root.updateLiveTrafficButtonUI = function (state) {
       if (typeof document === 'undefined') return;
+      const s = state || getState();
       const btn = document.getElementById('live-traffic-btn');
       const text = document.getElementById('live-traffic-btn-text');
-      if (!btn || !text) return;
-      const s = state || getState();
-      btn.setAttribute('aria-pressed', s.enabled ? 'true' : 'false');
-      if (!s.enabled) {
-        text.textContent = '실시간 항공';
-        btn.title = '실시간 주변 항공기 + 라벨 ON/OFF (ADS-B 실측)';
-        btn.style.borderColor = '';
-      } else if (s.status === 'live') {
-        text.textContent = `실시간 ${s.count}대`;
-        btn.title = `실시간 항공기 수신 중 (${s.source || 'adsb'} · ${s.count}대) — 클릭하여 끄기`;
-        btn.style.borderColor = 'rgba(56, 189, 248, 0.85)';
-      } else if (s.status === 'empty') {
-        text.textContent = '실시간 0대';
-        btn.title = `현재 반경 내 운항 항공기가 없습니다 (${s.source || 'adsb'})`;
-        btn.style.borderColor = 'rgba(251, 191, 36, 0.75)';
-      } else if (s.status === 'offline') {
-        text.textContent = '연결 재시도';
-        btn.title = `실시간 항공기 API 연결 실패 (${s.error || 'offline'}). 자동 재시도합니다.`;
-        btn.style.borderColor = 'rgba(248, 113, 113, 0.8)';
-      } else {
-        text.textContent = '연결 중…';
-        btn.title = '실시간 항공기 데이터 조회 중…';
-        btn.style.borderColor = 'rgba(125, 211, 252, 0.65)';
+
+      let dotColor = '#94a3b8';
+      let borderColor = 'rgba(148,163,184,0.35)';
+      let label = '실시간 OFF';
+      let tip = '실시간 주변 항공기 표시 OFF — 클릭하여 켜기';
+
+      if (s.enabled) {
+        if (s.status === 'offline') {
+          dotColor = '#f87171';
+          borderColor = 'rgba(248,113,113,0.75)';
+          label = s.fetching ? '재연결 중…' : '실시간 오류 · 재시도';
+          tip = `실시간 항공기 수신 실패 (${s.error || 'offline'}). 클릭하여 즉시 재시도합니다.`;
+        } else if (s.fetching && s.status === 'connecting') {
+          dotColor = '#fbbf24';
+          borderColor = 'rgba(251,191,36,0.7)';
+          label = '실시간 가져오는 중…';
+          tip = '실시간 항공기 데이터를 불러오는 중입니다…';
+        } else if (s.status === 'live') {
+          dotColor = s.fetching ? '#38bdf8' : '#22c55e';
+          borderColor = s.fetching ? 'rgba(56,189,248,0.8)' : 'rgba(34,197,94,0.65)';
+          const ageSec = s.lastUpdatedAt ? Math.max(0, Math.round((Date.now() - s.lastUpdatedAt) / 1000)) : 0;
+          label = s.fetching ? `실시간 ${s.count}대 · 갱신 중…` : `실시간 ${s.count}대`;
+          tip = `정상 수신 (${s.source || 'adsb'} · ${s.count}대 · ${ageSec}초 전 갱신) — 클릭하여 끄기`;
+        } else if (s.status === 'empty') {
+          dotColor = s.fetching ? '#38bdf8' : '#fbbf24';
+          borderColor = 'rgba(251,191,36,0.7)';
+          label = s.fetching ? '실시간 0대 · 갱신 중…' : '실시간 0대';
+          tip = `현재 반경 내 운항 항공기가 없습니다 (${s.source || 'adsb'}).`;
+        } else {
+          dotColor = '#fbbf24';
+          borderColor = 'rgba(251,191,36,0.65)';
+          label = '실시간 연결 중…';
+          tip = '실시간 항공기 데이터 조회 중…';
+        }
+      }
+
+      if (btn && text) {
+        btn.setAttribute('aria-pressed', s.enabled ? 'true' : 'false');
+        text.textContent = label;
+        btn.title = tip;
+        btn.style.borderColor = s.enabled ? borderColor : '';
+      }
+
+      const pill = ensureStatusPill();
+      if (pill) {
+        const dot = document.getElementById('lt-status-dot');
+        const pText = document.getElementById('lt-status-text');
+        if (dot) dot.style.background = dotColor;
+        if (pText) pText.textContent = label;
+        pill.style.borderColor = borderColor;
+        pill.title = tip;
       }
     };
   }
