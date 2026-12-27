@@ -169,7 +169,8 @@ export default {
     for (const provider of providers) {
       try {
         const res = await fetch(provider.url, {
-          headers: { Accept: 'application/json', 'User-Agent': 'hajun3d-live-traffic-worker/1.1' },
+          headers: { Accept: 'application/json', 'User-Agent': 'hajun3d-live-traffic-worker/1.2' },
+          cf: { cacheTtl: CACHE_TTL_SEC, cacheEverything: true },
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const raw = await res.json();

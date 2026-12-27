@@ -143,19 +143,17 @@
       lights.stbdGreen.material.opacity = distFade;
     }
     if (lights.beaconRed) {
-      lights.beaconRed.visible = beaconOn;
-      if (beaconOn) {
-        const s = baseScale * 1.25;
-        lights.beaconRed.scale.set(s, s, 1);
-        lights.beaconRed.material.opacity = Math.min(0.92, distFade + 0.12);
-      }
+      lights.beaconRed.visible = true;
+      const s = beaconOn ? baseScale * 1.25 : baseScale * 0.55;
+      lights.beaconRed.scale.set(s, s, 1);
+      lights.beaconRed.material.opacity = beaconOn ? Math.min(0.95, distFade + 0.14) : 0.35;
     }
     if (lights.strobeWhite) {
       lights.strobeWhite.visible = strobeOn;
       if (strobeOn) {
         const strobeScale = baseScale * 1.3;
         lights.strobeWhite.scale.set(strobeScale, strobeScale, 1);
-        lights.strobeWhite.material.opacity = Math.min(0.88, distFade + 0.08);
+        lights.strobeWhite.material.opacity = Math.min(0.9, distFade + 0.1);
       }
     }
   }
@@ -699,9 +697,6 @@
     const nowMs = Date.now();
     const alpha = 1 - Math.exp(-Math.max(0.001, dt) * 1.4);
     const camPos = game.camera && game.camera.position ? game.camera.position : null;
-    const aspectScale = game.camera && Number.isFinite(game.camera.aspect)
-      ? Math.max(0.45, Math.min(1.0, game.camera.aspect))
-      : 1.0;
 
     contrailTimer += dt;
     const spawnContrail = contrailTimer >= 0.08;
@@ -750,18 +745,16 @@
         const dy = p.y - camPos.y;
         const dz = p.z - camPos.z;
         const dist = Math.hypot(dx, dy, dz);
-        // Hide stationary ground vehicle/tower labels to keep the airport skyline clean,
-        // while keeping labels visible for all airborne live aircraft in range.
+        // Constant ~3.8% screen-height sizing (ignores aspect so mobile portrait stays readable!)
         const isStaticGround = ac.onGround && ((ac.speedKt || 0) < 5 || /^TWR$/i.test(String(ac.type || '')));
         const showLabel = !isStaticGround && dist < MAX_RENDER_DIST_M;
         track.label.sprite.visible = showLabel;
         if (showLabel) {
-          track.label.sprite.material.opacity = ac.onGround ? 0.55 : 0.85;
-          // Compact aspect-aware label size (prevents huge billboards on portrait mobile)
-          const scaleW = Math.max(22, Math.min(1100, dist * 0.028 * aspectScale));
-          const scaleH = scaleW * (LABEL_CANVAS_H / LABEL_CANVAS_W);
+          track.label.sprite.material.opacity = ac.onGround ? 0.65 : 0.92;
+          const scaleH = Math.max(6, Math.min(2600, dist * 0.038));
+          const scaleW = scaleH * (LABEL_CANVAS_W / LABEL_CANVAS_H);
           track.label.sprite.scale.set(scaleW, scaleH, 1);
-          track.label.sprite.position.y = Math.max(8, Math.min(75, dist * 0.002));
+          track.label.sprite.position.y = Math.max(8, Math.min(90, dist * 0.002));
         }
         if (track.lights) {
           updateNavLights(track.lights, nowMs / 1000, dist);
