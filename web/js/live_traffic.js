@@ -120,36 +120,41 @@
 
   function updateNavLights(lights, nowSec, distToCam) {
     if (!lights) return;
-    // Scale lights so they are crisp up close and unmistakably visible at 5–35km
-    const baseScale = Math.max(8, Math.min(950, (distToCam || 1000) * 0.028));
-    const navScale = baseScale * 0.9;
+    // Sublinear distance scaling so lights stay realistic up close and twinkle
+    // subtly at 10–40km without blowing out the sky.
+    const d = Math.max(50, Number(distToCam) || 1000);
+    const baseScale = Math.max(1.8, Math.min(72, Math.sqrt(d) * 0.36));
+    const navScale = baseScale * 0.85;
     const flashCycle = (nowSec + lights.phase * 1.3) % 1.3;
     const strobeOn =
-      (flashCycle >= 0.0 && flashCycle < 0.09) ||
-      (flashCycle >= 0.16 && flashCycle < 0.25);
+      (flashCycle >= 0.0 && flashCycle < 0.08) ||
+      (flashCycle >= 0.16 && flashCycle < 0.24);
     const beaconCycle = (nowSec + lights.phase * 1.1) % 1.1;
-    const beaconOn = beaconCycle < 0.16;
+    const beaconOn = beaconCycle < 0.14;
+
+    // Gentle distance fade so close lights aren't harsh and far lights stay crisp
+    const distFade = d < 800 ? 0.62 : Math.max(0.42, 0.72 - d / 160000);
 
     if (lights.portRed) {
       lights.portRed.scale.set(navScale, navScale, 1);
-      lights.portRed.material.opacity = 0.95;
+      lights.portRed.material.opacity = distFade;
     }
     if (lights.stbdGreen) {
       lights.stbdGreen.scale.set(navScale, navScale, 1);
-      lights.stbdGreen.material.opacity = 0.95;
+      lights.stbdGreen.material.opacity = distFade;
     }
     if (lights.beaconRed) {
-      const s = beaconOn ? baseScale * 1.55 : baseScale * 0.2;
+      const s = beaconOn ? baseScale * 1.15 : baseScale * 0.15;
       lights.beaconRed.scale.set(s, s, 1);
-      lights.beaconRed.material.opacity = beaconOn ? 1.0 : 0.15;
+      lights.beaconRed.material.opacity = beaconOn ? Math.min(0.78, distFade + 0.16) : 0.06;
     }
-    const strobeScale = strobeOn ? baseScale * 1.95 : 0.01;
+    const strobeScale = strobeOn ? baseScale * 1.2 : 0.01;
     for (const s of [lights.strobeWhite, lights.wingStrobeL, lights.wingStrobeR]) {
       if (!s) continue;
       s.visible = strobeOn;
       if (strobeOn) {
         s.scale.set(strobeScale, strobeScale, 1);
-        s.material.opacity = 1.0;
+        s.material.opacity = Math.min(0.72, distFade + 0.12);
       }
     }
   }
@@ -199,6 +204,13 @@
     return ll;
   }
 
+  function getGroundFloorY() {
+    if (game && Number.isFinite(game.groundY)) {
+      return Math.max(0, game.groundY - 4.7);
+    }
+    return 2.12;
+  }
+
   function worldFromTrack(ac) {
     const geodesy = root.Geodesy;
     if (!geodesy || typeof geodesy.wgs84ToGame !== 'function') return null;
@@ -206,10 +218,13 @@
     const base = simBase();
     const local = geodesy.wgs84ToGame(ac.lat, ac.lon, a);
     const groundRef = Number(a.height) || 0;
-    const rawY = ac.onGround ? 0 : Math.max(0, (Number(ac.altM) || 0) - groundRef);
+    const groundY = getGroundFloorY();
+    const rawY = ac.onGround
+      ? groundY
+      : Math.max(groundY, (Number(ac.altM) || 0) - groundRef + groundY);
     return {
       x: local.x + base.x,
-      y: Math.max(0, rawY),
+      y: rawY,
       z: local.z + (base.z || 0),
     };
   }
