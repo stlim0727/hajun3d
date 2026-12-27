@@ -635,6 +635,13 @@
     this.airportGroup.add(nightGroup);
 
     // --------------------------------------------------------------
+    // ICAO Annex 14 표준 활주로 등화 시스템 (주간 가시성 + 야간 고선명 + 순차 점멸)
+    // --------------------------------------------------------------
+    if (typeof this.buildRunwayLightingSystem === 'function') {
+      this.buildRunwayLightingSystem();
+    }
+
+    // --------------------------------------------------------------
     // 여객 터미널 허브 빌딩 (대형 180m x 48m x 780m)
     // --------------------------------------------------------------
     const terminalMat = new THREE.MeshStandardMaterial({
@@ -3869,6 +3876,257 @@
   // ----------------------------------------------------------------
   // 공항 지상 안내원(마샬러), 순찰 요원 및 토잉카 실시간 애니메이션
   // ----------------------------------------------------------------
+  // 공항 활주로 표준 등화(REL/RCLL/TDZ/Threshold/End/ALSF-2 Rabbit/REIL/Wig-Wag) 구축
+  buildRunwayLightingSystem() {
+    if (!this.airportGroup || typeof THREE === 'undefined') return;
+    if (this.runwayLightsGroup && this.runwayLightsGroup.parent) {
+      this.runwayLightsGroup.parent.remove(this.runwayLightsGroup);
+    }
+
+    const group = new THREE.Group();
+    group.name = 'runwayLightingSystem';
+    const rwyX = 160;
+    const halfW = 32;
+    const surfaceY = 2.48;
+    const taxX = -80;
+
+    // 공용 경량 소프트 도트 글로우 텍스처 (NormalBlending으로 주간 눈부심 방지)
+    let dotTex = this._rwyLightGlowTex || null;
+    if (!dotTex && typeof document !== 'undefined') {
+      const size = 64;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const half = size / 2;
+      const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+      grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.85)');
+      grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.18)');
+      grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      dotTex = new THREE.CanvasTexture(canvas);
+      if (THREE.SRGBColorSpace) dotTex.colorSpace = THREE.SRGBColorSpace;
+      this._rwyLightGlowTex = dotTex;
+    }
+
+    const bulbGeo = new THREE.SphereGeometry(0.55, 6, 6);
+    const barGeo = new THREE.BoxGeometry(0.9, 0.35, 0.9);
+    const postGeo = new THREE.CylinderGeometry(0.12, 0.18, 1.6, 5);
+    const postMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+
+    const mats = {
+      white: new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+      amber: new THREE.MeshBasicMaterial({ color: 0xfbbf24 }),
+      red: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+      green: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
+      blue: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+    };
+
+    const addGlow = (x, y, z, color, scale, opacity = 0.65) => {
+      if (!dotTex) return null;
+      const mat = new THREE.SpriteMaterial({
+        map: dotTex,
+        color,
+        transparent: true,
+        opacity,
+        blending: THREE.NormalBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.position.set(x, y, z);
+      sprite.scale.set(scale, scale, 1);
+      sprite.renderOrder = 8;
+      group.add(sprite);
+      return sprite;
+    };
+
+    const addFixture = (x, y, z, mat, geo = bulbGeo, glowColor = null, glowScale = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      group.add(m);
+      if (glowColor !== null && glowScale > 0) {
+        return addGlow(x, y + 0.15, z, glowColor, glowScale, this.timeOfDay === 'night' ? 0.72 : 0.42);
+      }
+      return null;
+    };
+
+    // 1. 활주로 등화: 측면등 (REL) — 끝 600m 구간 호박색(Caution Zone) 적용
+    for (let z = -1560; z <= 1560; z += 60) {
+      const isCaution = z < -1000;
+      const mat = isCaution ? mats.amber : mats.white;
+      const hex = isCaution ? 0xfbbf24 : 0xf8fafc;
+      addFixture(rwyX - halfW, surfaceY, z, mat, bulbGeo, hex, 3.2);
+      addFixture(rwyX + halfW, surfaceY, z, mat, bulbGeo, hex, 3.2);
+    }
+
+    // 2. 활주로 중심선등 (RCLL) — 백색 → 교차 적/백(600m) → 적색(최종 300m)
+    let altFlag = false;
+    for (let z = -1560; z <= 1560; z += 30) {
+      let mat = mats.white;
+      let hex = 0xf8fafc;
+      if (z < -1300) {
+        mat = mats.red;
+        hex = 0xef4444;
+      } else if (z < -700) {
+        altFlag = !altFlag;
+        mat = altFlag ? mats.red : mats.white;
+        hex = altFlag ? 0xef4444 : 0xf8fafc;
+      }
+      addFixture(rwyX, surfaceY - 0.18, z, mat, barGeo, hex, 2.2);
+    }
+
+    // 3. 시단 녹색등(Threshold Bar + Wing Bars) & 종단 적색등(Runway End Bar)
+    for (let x = rwyX - halfW; x <= rwyX + halfW; x += 4) {
+      addFixture(x, surfaceY + 0.05, 1600, mats.green, barGeo, 0x22c55e, 3.8);
+      addFixture(x, surfaceY + 0.05, -1600, mats.red, barGeo, 0xef4444, 3.8);
+    }
+    // 시단 좌우 윙바(Wing Bars)
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const wx = rwyX + side * (halfW + 4 + i * 3.2);
+        addFixture(wx, surfaceY + 0.1, 1600, mats.green, barGeo, 0x22c55e, 4.0);
+      }
+    }
+
+    // 4. 접지구역등 (TDZ: Touchdown Zone Lights — 36L 접근 구간 Z = +660 ~ +1500)
+    for (let z = 660; z <= 1500; z += 60) {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          const tx = rwyX + side * (11 + i * 2.2);
+          addFixture(tx, surfaceY - 0.16, z, mats.white, barGeo, 0xf8fafc, 2.3);
+        }
+      }
+    }
+
+    // 5. ALSF-2 진입등(ALS) + 순차 점멸 토끼등(Sequenced Flashing "Rabbit" Strobes)
+    this.rabbitStrobes = [];
+    for (let i = 0; i < 20; i++) {
+      const z = 1630 + i * 30; // 1630 -> 2200 (접근 방향)
+      // 중앙 5등 바레트
+      for (let k = -2; k <= 2; k++) {
+        const px = rwyX + k * 1.4;
+        const post = new THREE.Mesh(postGeo, postMat);
+        post.position.set(px, surfaceY - 0.5, z);
+        group.add(post);
+        addFixture(px, surfaceY + 0.35, z, mats.white, bulbGeo, 0xf8fafc, 3.4);
+      }
+      // 300m 결심 크로스바 (Z = 1900)
+      if (i === 9) {
+        for (let k = -10; k <= 10; k++) {
+          if (Math.abs(k) <= 2) continue;
+          addFixture(rwyX + k * 2.2, surfaceY + 0.35, z, mats.white, bulbGeo, 0xf8fafc, 3.6);
+        }
+      }
+      // 내측 270m 적색 측면열(Red Side Row Barrettes)
+      if (i < 9) {
+        for (const side of [-1, 1]) {
+          for (let k = 0; k < 3; k++) {
+            addFixture(rwyX + side * (14 + k * 1.5), surfaceY + 0.35, z, mats.red, bulbGeo, 0xef4444, 3.4);
+          }
+        }
+      }
+      // 순차 점멸 래빗 스트로브 (바깥 -> 시단 방향)
+      const strobe = addGlow(rwyX, surfaceY + 0.9, z, 0xffffff, 7.5, 0.0);
+      if (strobe) {
+        strobe.visible = false;
+        this.rabbitStrobes.push({ sprite: strobe, idx: i });
+      }
+    }
+
+    // 6. REIL (활주로 시단 식별 섬광등 — 좌우 동기 점멸)
+    this.reilStrobes = [];
+    for (const side of [-1, 1]) {
+      const rx = rwyX + side * (halfW + 12);
+      const post = new THREE.Mesh(postGeo, postMat);
+      post.position.set(rx, surfaceY - 0.2, 1604);
+      group.add(post);
+      const bulb = new THREE.Mesh(bulbGeo, mats.white);
+      bulb.position.set(rx, surfaceY + 0.7, 1604);
+      group.add(bulb);
+      const glow = addGlow(rx, surfaceY + 0.7, 1604, 0xffffff, 9.0, 0.0);
+      if (glow) {
+        glow.visible = false;
+        this.reilStrobes.push(glow);
+      }
+    }
+
+    // 7. 유도로 중심선 녹색등 + 청색 측면등 + 활주로 진입 경계등(Wig-Wag 호박색)
+    for (let z = -1560; z <= 1560; z += 40) {
+      addFixture(taxX, surfaceY - 0.2, z, mats.green, barGeo, 0x22c55e, 1.8);
+    }
+    for (let z = -1560; z <= 1560; z += 60) {
+      addFixture(taxX - 40, surfaceY - 0.05, z, mats.blue, bulbGeo, 0x38bdf8, 2.2);
+      addFixture(taxX + 40, surfaceY - 0.05, z, mats.blue, bulbGeo, 0x38bdf8, 2.2);
+    }
+    this.wigWagLights = [];
+    for (const z of [-900, 0, 900, 1520]) {
+      const left = addGlow(rwyX - halfW - 14, surfaceY + 1.2, z, 0xf59e0b, 4.6, 0.75);
+      const right = addGlow(rwyX - halfW - 11, surfaceY + 1.2, z, 0xf59e0b, 4.6, 0.75);
+      if (left && right) {
+        this.wigWagLights.push({ left, right });
+      }
+    }
+
+    this.runwayLightsGroup = group;
+    this.airportGroup.add(group);
+    this._rwyLightTime = 0;
+  },
+
+  updateRunwayLightingSystem(dt) {
+    if (!this.runwayLightsGroup) return;
+    this._rwyLightTime = (this._rwyLightTime || 0) + (dt || 0.016);
+    const t = this._rwyLightTime;
+    const isNight = this.timeOfDay === 'night';
+
+    // 1. 순차 점멸 래빗 스트로브 (외측 index 19 -> 시단 index 0, 약 1.8 사이클/초)
+    if (this.rabbitStrobes && this.rabbitStrobes.length > 0) {
+      const count = this.rabbitStrobes.length;
+      const wave = (1 - ((t * 1.8) % 1)) * count;
+      const maxOpacity = isNight ? 0.92 : 0.72;
+      for (let i = 0; i < count; i++) {
+        const st = this.rabbitStrobes[i];
+        const dist = Math.abs(i - wave);
+        const on = dist < 1.25;
+        st.sprite.visible = on;
+        if (on) {
+          const intensity = 1 - dist / 1.25;
+          st.sprite.material.opacity = maxOpacity * intensity;
+          const sc = 5.5 + intensity * (isNight ? 5.5 : 3.5);
+          st.sprite.scale.set(sc, sc, 1);
+        }
+      }
+    }
+
+    // 2. REIL 동기 섬광등 (~2 Hz)
+    if (this.reilStrobes && this.reilStrobes.length > 0) {
+      const reilCycle = t % 0.52;
+      const on = reilCycle < 0.09;
+      for (let i = 0; i < this.reilStrobes.length; i++) {
+        const sp = this.reilStrobes[i];
+        sp.visible = on;
+        if (on) {
+          sp.material.opacity = isNight ? 0.9 : 0.68;
+          const sc = isNight ? 10.5 : 7.5;
+          sp.scale.set(sc, sc, 1);
+        }
+      }
+    }
+
+    // 3. Wig-Wag 교대 점멸 호박색 경계등 (~1.1 Hz)
+    if (this.wigWagLights && this.wigWagLights.length > 0) {
+      const flip = Math.floor(t * 2.2) % 2 === 0;
+      const onOp = isNight ? 0.85 : 0.6;
+      const offOp = 0.08;
+      for (let i = 0; i < this.wigWagLights.length; i++) {
+        const pair = this.wigWagLights[i];
+        pair.left.material.opacity = flip ? onOp : offOp;
+        pair.right.material.opacity = flip ? offOp : onOp;
+      }
+    }
+  },
+
   updateAirportGSE(dt) {
     if (!this.planeGroup) return;
     const planePos = this.planeGroup.position;

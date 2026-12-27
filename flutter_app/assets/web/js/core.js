@@ -1241,6 +1241,9 @@ class AirplaneGame {
     }
     if (this.movingGroundCrew && this.movingGroundCrew.length > 0) this.updateAirportGSE(dt);
     if (this.animatedJetways && this.animatedJetways.length > 0) this.updateAnimatedJetways(dt);
+    if (this.runwayLightsGroup && typeof this.updateRunwayLightingSystem === 'function') {
+      this.updateRunwayLightingSystem(dt);
+    }
 
     // 오디오 시스템 실시간 보간 및 신디사이저 갱신
     if (this.audioCtx && typeof this.updateAudio === 'function') {
