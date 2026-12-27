@@ -582,13 +582,17 @@
   function init(gameInstance) {
     game = gameInstance || root.airplaneGame || null;
     if (enabled) ensureGroup();
+    let shouldEnable = true;
     try {
       const qs = new URLSearchParams(root.location ? root.location.search : '');
-      if (qs.get('liveTraffic') === '1') {
-        setEnabled(true);
+      if (qs.get('liveTraffic') === '0') {
+        shouldEnable = false;
       }
     } catch (_) {
       // ignore URL errors
+    }
+    if (shouldEnable) {
+      setEnabled(true);
     }
     notifyUi();
   }
