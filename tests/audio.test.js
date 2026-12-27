@@ -305,6 +305,27 @@ test('audio subsystem: aerodynamic wind slipstream modulates with airspeed and s
   game.spoilerExtended = true;
   game.updateAudio(0.016);
   assert.ok(game.cockpitWindGain.gain.value > windBeforeSpoiler, 'Extended spoiler must increase wind rush');
+
+  // Engine off while gliding keeps aerodynamic wind sound active while silencing engine
+  game.spoilerExtended = false;
+  game.isEngineOff = true;
+  game.stopJetSound();
+  game.speed = 320 / 280;
+  game.updateAudio(0.016);
+  assert.ok(game.cockpitWindGain.gain.value > 0.1, 'Gliding wind must stay audible with engine off');
+  assert.equal(game.jetNoiseGain.gain.value, 0.0, 'Engine noise must stay silent when engine off');
+
+  // Stationary with engine off produces no wind even if spoiler is extended
+  game.speed = 0;
+  game.spoilerExtended = true;
+  game.updateAudio(0.016);
+  assert.equal(game.cockpitWindGain.gain.value, 0.0, 'Parked aircraft must have zero wind sound');
+
+  // Destroyed aircraft silences wind sound
+  game.speed = 320 / 280;
+  game.isDestroyed = true;
+  game.updateAudio(0.016);
+  assert.equal(game.cockpitWindGain.gain.value, 0.0, 'Destroyed aircraft must silence wind sound');
 });
 
 test('audio subsystem: ground rumble on taxi/landing and tire screech', () => {
