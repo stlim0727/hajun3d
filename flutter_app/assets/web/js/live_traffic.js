@@ -19,9 +19,14 @@
   const POLL_INTERVAL_MS = 12_000;
   const MAX_BACKOFF_MS = 60_000;
   const STALE_REMOVE_MS = 45_000;
-  const LABEL_CANVAS_W = 384;
-  const LABEL_CANVAS_H = 112;
+  const LABEL_CANVAS_W = 512;
+  const LABEL_CANVAS_H = 116;
   const LABEL_Y_OFFSET = 22;
+  const LABEL_REFRESH_SEC = 0.5;
+  const MAX_TRAIL_POINTS = 48;
+  const TRAIL_SAMPLE_DIST_SQ = 200 * 200;
+  const TRAIL_SEED_POINTS = 6;
+  const TRAIL_SEED_STEP_SEC = 6;
   const D2R = Math.PI / 180;
 
   let game = null;
@@ -35,6 +40,7 @@
   let pollInFlight = false;
   let consecutiveFailures = 0;
   let contrailTimer = 0;
+  let labelRefreshTimer = 0;
 
   /** @type {Map<string, object>} keyed by icao24 */
   const tracks = new Map();
@@ -131,10 +137,21 @@
     };
   }
 
-  function formatAltitudeLabel(ac) {
+  function formatDistanceLabel(distM) {
+    if (!Number.isFinite(distM) || distM < 0) return '';
+    if (distM < 1000) return `${Math.round(distM)}m`;
+    if (distM < 100_000) return `${(distM / 1000).toFixed(1)}km`;
+    return `${Math.round(distM / 1000)}km`;
+  }
+
+  function formatAltitudeLabel(ac, elapsedSec = 0) {
     if (ac.onGround) return 'GND';
-    const ft = Math.max(0, Math.round((Number(ac.altFt) || 0) / 100) * 100);
-    return `${ft.toLocaleString('en-US')}ft`;
+    const vpm = Number(ac.verticalRateFpm) || 0;
+    const baseFt = Number(ac.altFt) || 0;
+    const liveFt = Math.max(0, baseFt + (vpm * Math.max(0, Math.min(30, elapsedSec))) / 60);
+    const arrow = vpm >= 120 ? ' ↑' : vpm <= -120 ? ' ↓' : '';
+    const rounded = arrow ? Math.round(liveFt / 10) * 10 : Math.round(liveFt / 50) * 50;
+    return `${rounded.toLocaleString('en-US')}ft${arrow}`;
   }
 
   function createLabelSprite() {
@@ -160,13 +177,18 @@
     return { sprite, canvas, ctx, texture, lastKey: '' };
   }
 
-  function drawLabel(labelObj, ac) {
+  function drawLabel(labelObj, ac, distM = null, elapsedSec = 0) {
     if (!labelObj || !labelObj.ctx) return;
-    const altText = formatAltitudeLabel(ac);
+    const altText = formatAltitudeLabel(ac, elapsedSec);
     const title = String(ac.callsign || ac.icao24 || 'AC').slice(0, 10);
     const typeText = ac.type && ac.type !== 'UNK' ? ac.type : 'JET';
+    const distText = formatDistanceLabel(distM);
     const spdText = ac.speedKt > 0 ? `${Math.round(ac.speedKt)}kt` : '';
-    const subtitle = spdText ? `${typeText} · ${altText} · ${spdText}` : `${typeText} · ${altText}`;
+    const parts = [typeText];
+    if (distText) parts.push(distText);
+    parts.push(altText);
+    if (spdText) parts.push(spdText);
+    const subtitle = parts.join(' · ');
     const key = `${title}|${subtitle}|${ac.onGround ? 1 : 0}`;
     if (labelObj.lastKey === key) return;
     labelObj.lastKey = key;
@@ -189,20 +211,98 @@
     ctx.font = '800 34px system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.lineWidth = 6;
     ctx.strokeStyle = 'rgba(7, 16, 30, 0.92)';
-    ctx.strokeText(title, cx, 34);
+    ctx.strokeText(title, cx, 36);
     ctx.fillStyle = ac.onGround ? '#fde68a' : '#7dd3fc';
-    ctx.fillText(title, cx, 34);
+    ctx.fillText(title, cx, 36);
 
-    // Type · altitude · speed
+    // Type · distance · altitude(arrow) · speed
     ctx.font = '600 24px system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.lineWidth = 5;
     ctx.strokeStyle = 'rgba(7, 16, 30, 0.9)';
-    ctx.strokeText(subtitle, cx, 74);
+    ctx.strokeText(subtitle, cx, 78, canvas.width - 24);
     ctx.fillStyle = '#f8fafc';
-    ctx.fillText(subtitle, cx, 74);
+    ctx.fillText(subtitle, cx, 78, canvas.width - 24);
 
     ctx.restore();
     texture.needsUpdate = true;
+  }
+
+  function createTrail(ac, worldPos) {
+    if (typeof THREE === 'undefined') return null;
+    const positions = new Float32Array(MAX_TRAIL_POINTS * 3);
+    const history = [];
+    const { vx, vz } = headingToWorldVelocity(ac.headingDeg, ac.onGround ? 0 : (ac.speedMs || 0));
+    const vy = ac.onGround ? 0 : (ac.verticalRateMs || 0);
+
+    // Seed past points behind current position so the dashed path is visible immediately.
+    if (!ac.onGround && (ac.speedMs || 0) > 10) {
+      for (let i = TRAIL_SEED_POINTS; i >= 1; i--) {
+        const dtBack = i * TRAIL_SEED_STEP_SEC;
+        history.push({
+          x: worldPos.x - vx * dtBack,
+          y: Math.max(0, worldPos.y - vy * dtBack),
+          z: worldPos.z - vz * dtBack,
+        });
+      }
+    }
+    history.push({ x: worldPos.x, y: worldPos.y, z: worldPos.z });
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const material = new THREE.LineDashedMaterial({
+      color: ac.onGround ? 0xfde68a : 0x38bdf8,
+      dashSize: 180,
+      gapSize: 110,
+      transparent: true,
+      opacity: ac.onGround ? 0.5 : 0.72,
+      depthWrite: false,
+    });
+    const line = new THREE.Line(geometry, material);
+    line.name = `live_trail_${ac.icao24}`;
+    line.frustumCulled = false;
+    line.renderOrder = 4;
+
+    const trail = { line, geometry, material, positions, history };
+    syncTrailGeometry(trail, worldPos);
+    return trail;
+  }
+
+  function syncTrailGeometry(trail, headPos) {
+    if (!trail || !trail.geometry) return;
+    const hist = trail.history;
+    const arr = trail.positions;
+    const count = Math.min(hist.length, MAX_TRAIL_POINTS - 1);
+    let idx = 0;
+    const start = Math.max(0, hist.length - count);
+    for (let i = start; i < hist.length; i++) {
+      const pt = hist[i];
+      arr[idx++] = pt.x;
+      arr[idx++] = pt.y;
+      arr[idx++] = pt.z;
+    }
+    arr[idx++] = headPos.x;
+    arr[idx++] = headPos.y;
+    arr[idx++] = headPos.z;
+    const total = count + 1;
+    trail.geometry.attributes.position.needsUpdate = true;
+    trail.geometry.setDrawRange(0, total);
+    if (typeof trail.line.computeLineDistances === 'function') {
+      trail.line.computeLineDistances();
+    }
+  }
+
+  function recordTrailPoint(trail, pos) {
+    if (!trail) return;
+    const hist = trail.history;
+    const last = hist[hist.length - 1];
+    if (last) {
+      const dx = pos.x - last.x;
+      const dy = pos.y - last.y;
+      const dz = pos.z - last.z;
+      if (dx * dx + dy * dy + dz * dz < TRAIL_SAMPLE_DIST_SQ) return;
+    }
+    hist.push({ x: pos.x, y: pos.y, z: pos.z });
+    if (hist.length > MAX_TRAIL_POINTS - 1) hist.shift();
   }
 
   function ensureGroup() {
@@ -216,6 +316,11 @@
   function disposeTrack(track) {
     if (!track) return;
     if (track.node && track.node.parent) track.node.parent.remove(track.node);
+    if (track.trail) {
+      if (track.trail.line && track.trail.line.parent) track.trail.line.parent.remove(track.trail.line);
+      if (track.trail.geometry) track.trail.geometry.dispose();
+      if (track.trail.material) track.trail.material.dispose();
+    }
     if (track.label && track.label.texture) track.label.texture.dispose();
     if (track.label && track.label.sprite && track.label.sprite.material) {
       track.label.sprite.material.dispose();
@@ -244,11 +349,19 @@
     node.name = `live_${ac.icao24}`;
     node.add(mesh);
 
+    const playerPos = game.planeGroup && game.planeGroup.position ? game.planeGroup.position : null;
+    const initDist = playerPos
+      ? Math.hypot(worldPos.x - playerPos.x, worldPos.y - playerPos.y, worldPos.z - playerPos.z)
+      : null;
+
     const label = createLabelSprite();
     if (label) {
-      drawLabel(label, ac);
+      drawLabel(label, ac, initDist, 0);
       node.add(label.sprite);
     }
+
+    const trail = createTrail(ac, worldPos);
+    if (trail) parent.add(trail.line);
 
     const yaw = headingToSimYaw(ac.headingDeg);
     node.position.set(worldPos.x, worldPos.y, worldPos.z);
@@ -261,6 +374,7 @@
       node,
       mesh,
       label,
+      trail,
       anchorPos: { ...worldPos },
       yaw,
       targetYaw: yaw,
@@ -374,6 +488,12 @@
     const spawnContrail = contrailTimer >= 0.08;
     if (spawnContrail) contrailTimer = 0;
 
+    labelRefreshTimer += dt;
+    const refreshLabels = labelRefreshTimer >= LABEL_REFRESH_SEC;
+    if (refreshLabels) labelRefreshTimer = 0;
+
+    const playerPos = game.planeGroup && game.planeGroup.position ? game.planeGroup.position : null;
+
     for (const track of tracks.values()) {
       const ac = track.ac;
       const elapsedSec = Math.max(0, Math.min(30, (nowMs - track.fetchedAt) / 1000));
@@ -387,11 +507,23 @@
       p.y += (targetY - p.y) * alpha;
       p.z += (targetZ - p.z) * alpha;
 
+      if (track.trail) {
+        recordTrailPoint(track.trail, p);
+        syncTrailGeometry(track.trail, p);
+      }
+
       track.yaw = lerpAngle(track.yaw, track.targetYaw, alpha);
       const pitch = ac.onGround
         ? 0
         : Math.max(-0.22, Math.min(0.22, Math.atan2(ac.verticalRateMs || 0, Math.max(20, ac.speedMs || 60))));
       track.mesh.rotation.set(pitch, track.yaw, 0);
+
+      if (refreshLabels && track.label) {
+        const distFromPlayer = playerPos
+          ? Math.hypot(p.x - playerPos.x, p.y - playerPos.y, p.z - playerPos.z)
+          : null;
+        drawLabel(track.label, ac, distFromPlayer, elapsedSec);
+      }
 
       if (track.label && track.label.sprite && camPos) {
         const dx = p.x - camPos.x;
@@ -399,7 +531,7 @@
         const dz = p.z - camPos.z;
         const dist = Math.hypot(dx, dy, dz);
         // Keep labels readable across ~150m to 45km without flooding the horizon
-        const scaleW = Math.max(48, Math.min(2400, dist * 0.068));
+        const scaleW = Math.max(64, Math.min(3100, dist * 0.088));
         const scaleH = scaleW * (LABEL_CANVAS_H / LABEL_CANVAS_W);
         track.label.sprite.scale.set(scaleW, scaleH, 1);
         track.label.sprite.position.y = Math.max(LABEL_Y_OFFSET, dist * 0.018);
@@ -484,6 +616,7 @@
       mapAircraftModel,
       mapLivery,
       formatAltitudeLabel,
+      formatDistanceLabel,
       headingToSimYaw,
     },
   };
