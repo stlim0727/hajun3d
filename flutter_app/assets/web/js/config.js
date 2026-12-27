@@ -559,9 +559,19 @@
     const gearY = (type === 'ancestor') ? -1.45 : -3.27;
     const mainGearY = (type === 'ancestor') ? -1.48 : -3.30;
 
+    const defaultConfigurationLimits = {
+      A320: { flap: [0, 230, 200, 177], gearOperating: 250, gearExtended: 280 },
+      B747: { flap: [0, 250, 205, 180], gearOperating: 235, gearExtended: 320 },
+      DC10: { flap: [0, 250, 205, 180], gearOperating: 235, gearExtended: 270 },
+      MD80: { flap: [0, 240, 195, 180], gearOperating: 210, gearExtended: 250 },
+      CONCORDE: { flap: [], gearOperating: 270, gearExtended: 270 },
+      CL215: { flap: [0, 140, 120, 105] },
+    };
+
     return {
       id: (type || 'a320').toUpperCase(),
       name: s.name,
+      configurationLimits: defaultConfigurationLimits[mappedId],
       isAmphibious: type === 'amphibian',
       massProperties: {
         emptyWeightKg: emptyWeight,
