@@ -13,7 +13,7 @@
 (function (root) {
   'use strict';
 
-  const DEFAULT_API_URL = 'http://127.0.0.1:8787/api/live-traffic';
+  const DEFAULT_API_URL = 'https://hajun3d-live-traffic.stlim0727.workers.dev/api/live-traffic';
   const MAX_AIRCRAFT = 20;
   const DEFAULT_DIST_NM = 45;
   const POLL_INTERVAL_MS = 12_000;
@@ -501,19 +501,19 @@
       btn.setAttribute('aria-pressed', s.enabled ? 'true' : 'false');
       if (!s.enabled) {
         text.textContent = '실시간 항공';
-        btn.title = '실시간 주변 항공기 + 라벨 ON/OFF (npm run proxy:live-traffic 실행 필요)';
+        btn.title = '실시간 주변 항공기 + 라벨 ON/OFF (ADS-B 실측)';
         btn.style.borderColor = '';
       } else if (s.status === 'live') {
         text.textContent = `실시간 ${s.count}대`;
-        btn.title = `실시간 항공기 수신 중 (${s.source || 'proxy'} · ${s.count}대) — 클릭하여 끄기`;
+        btn.title = `실시간 항공기 수신 중 (${s.source || 'adsb'} · ${s.count}대) — 클릭하여 끄기`;
         btn.style.borderColor = 'rgba(56, 189, 248, 0.85)';
       } else if (s.status === 'empty') {
         text.textContent = '실시간 0대';
-        btn.title = `현재 반경 내 운항 항공기가 없습니다 (${s.source || 'proxy'})`;
+        btn.title = `현재 반경 내 운항 항공기가 없습니다 (${s.source || 'adsb'})`;
         btn.style.borderColor = 'rgba(251, 191, 36, 0.75)';
       } else if (s.status === 'offline') {
-        text.textContent = '프록시 대기';
-        btn.title = `로컬 프록시 연결 실패 (${s.error || 'offline'}). npm run proxy:live-traffic 실행 후 자동 재시도합니다.`;
+        text.textContent = '연결 재시도';
+        btn.title = `실시간 항공기 API 연결 실패 (${s.error || 'offline'}). 자동 재시도합니다.`;
         btn.style.borderColor = 'rgba(248, 113, 113, 0.8)';
       } else {
         text.textContent = '연결 중…';
