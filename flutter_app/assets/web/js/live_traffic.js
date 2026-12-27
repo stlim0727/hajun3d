@@ -118,12 +118,11 @@
 
   function updateNavLights(lights, nowSec, distToCam) {
     if (!lights) return;
-    // Linear screen-fraction scaling (~0.95% of vertical FOV height) so pinpoint LED
-    // lights never collapse below 1px at 10–60km and never become giant blobs up close.
+    // Constant ~0.6% vertical FOV size using TRUE world-space camera distance.
     const d = Math.max(50, Number(distToCam) || 1000);
     const isNight = Boolean(game && game.timeOfDay === 'night');
-    const baseScale = Math.max(1.8, Math.min(800, d * (isNight ? 0.012 : 0.0095)));
-    const navScale = baseScale * 0.92;
+    const baseScale = Math.max(1.4, Math.min(480, d * (isNight ? 0.0065 : 0.0055)));
+    const navScale = baseScale * 0.9;
     const flashCycle = (nowSec + lights.phase * 1.3) % 1.3;
     const strobeOn =
       (flashCycle >= 0.0 && flashCycle < 0.09) ||
@@ -144,7 +143,7 @@
     if (lights.beaconRed) {
       lights.beaconRed.visible = beaconOn;
       if (beaconOn) {
-        const s = baseScale * 1.25;
+        const s = baseScale * 1.2;
         lights.beaconRed.scale.set(s, s, 1);
         lights.beaconRed.material.opacity = isNight ? 0.95 : 0.85;
       }
@@ -152,7 +151,7 @@
     if (lights.strobeWhite) {
       lights.strobeWhite.visible = strobeOn;
       if (strobeOn) {
-        const strobeScale = baseScale * 1.35;
+        const strobeScale = baseScale * 1.25;
         lights.strobeWhite.scale.set(strobeScale, strobeScale, 1);
         lights.strobeWhite.material.opacity = isNight ? 0.95 : 0.85;
       }
@@ -708,6 +707,11 @@
     if (refreshLabels) labelRefreshTimer = 0;
 
     const playerPos = game.planeGroup && game.planeGroup.position ? game.planeGroup.position : null;
+    // Camera position is shifted into floating-origin render space; restore world space!
+    const originShift = game.renderOriginApplied || null;
+    const camWX = camPos ? camPos.x + (originShift ? originShift.x : 0) : (playerPos ? playerPos.x : 0);
+    const camWY = camPos ? camPos.y + (originShift ? originShift.y : 0) : (playerPos ? playerPos.y : 0);
+    const camWZ = camPos ? camPos.z + (originShift ? originShift.z : 0) : (playerPos ? playerPos.z : 0);
 
     for (const track of tracks.values()) {
       const ac = track.ac;
@@ -741,27 +745,28 @@
         drawLabel(track.label, ac, distFromPlayer, elapsedSec);
       }
 
-      if (track.label && track.label.sprite && camPos) {
-        const dx = p.x - camPos.x;
-        const dy = p.y - camPos.y;
-        const dz = p.z - camPos.z;
+      if (track.label && track.label.sprite) {
+        const dx = p.x - camWX;
+        const dy = p.y - camWY;
+        const dz = p.z - camWZ;
         const dist = Math.hypot(dx, dy, dz);
-        // Constant ~3.8% screen-height sizing (ignores aspect so mobile portrait stays readable!)
+        // Constant ~3.2% vertical FOV label height using TRUE world-space camera distance.
         const isStaticGround = ac.onGround && ((ac.speedKt || 0) < 5 || /^TWR$/i.test(String(ac.type || '')));
         const showLabel = !isStaticGround && dist < MAX_RENDER_DIST_M;
         track.label.sprite.visible = showLabel;
         if (showLabel) {
           track.label.sprite.material.opacity = ac.onGround ? 0.65 : 0.92;
-          const scaleH = Math.max(6, Math.min(2600, dist * 0.038));
+          const scaleH = Math.max(5, Math.min(2000, dist * 0.032));
           const scaleW = scaleH * (LABEL_CANVAS_W / LABEL_CANVAS_H);
           track.label.sprite.scale.set(scaleW, scaleH, 1);
-          track.label.sprite.position.y = Math.max(8, Math.min(90, dist * 0.002));
+          track.label.sprite.position.y = Math.max(6, Math.min(70, dist * 0.002));
         }
         if (track.lights) {
           updateNavLights(track.lights, nowMs / 1000, dist);
         }
       } else if (track.lights) {
-        updateNavLights(track.lights, nowMs / 1000, 1500);
+        const dist = Math.hypot(p.x - camWX, p.y - camWY, p.z - camWZ);
+        updateNavLights(track.lights, nowMs / 1000, dist);
       }
 
       if (
