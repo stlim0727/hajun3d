@@ -687,6 +687,9 @@ class AirplaneGame {
         this._geoFlattenUniforms.uGeoDaylightTint.value.set(1.0, 1.0, 1.0);
       }
     }
+    if (this._geoFlattenUniforms && this._geoFlattenUniforms.uGeoShadowStrength) {
+      this._geoFlattenUniforms.uGeoShadowStrength.value = isNight ? 0.0 : 0.45;
+    }
   }
 
   // Curve the GeoFallbackGround / GeoFallbackWater backing planes downward with Earth's
@@ -726,6 +729,7 @@ class AirplaneGame {
     this._geoFlattenUniforms = {
       uSceneOffset: { value: new THREE.Vector3() },
       uGeoDaylightTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
+      uGeoShadowStrength: { value: this.timeOfDay === 'night' ? 0.0 : 0.45 },
       uGeoKoreaFlattenEnabled: { value: 1.0 },
       uGeoCustomFlattenEnabled: { value: 0.0 },
       uGeoCustomFlattenCenter: { value: new THREE.Vector2(0, 0) },
@@ -739,13 +743,44 @@ class AirplaneGame {
     if (!rootObj || typeof THREE === 'undefined') return;
     const uniformsRef = this._ensureGeoFlattenUniforms();
     if (!uniformsRef) return;
-    const patchMaterial = (mat) => {
-      if (!mat || !mat.userData || mat.userData._geoFlattenPatched) return;
-      const prevCompile = mat.onBeforeCompile;
+    const patchMaterial = (origMat) => {
+      if (!origMat || !origMat.userData || origMat.userData._geoFlattenPatched) return origMat;
+      let mat = origMat;
+      let isShadowReceiver = false;
+      // Google 3D Tiles GLBs use KHR_materials_unlit -> MeshBasicMaterial, which ignores
+      // Three.js directional shadow maps. Upgrade to MeshLambertMaterial and override
+      // outgoingLight so tiles keep their exact baked appearance while receiving aircraft shadows.
+      if (origMat.isMeshBasicMaterial && typeof THREE.MeshLambertMaterial === 'function') {
+        mat = new THREE.MeshLambertMaterial({
+          name: origMat.name || '',
+          color: origMat.color ? origMat.color.clone() : 0xffffff,
+          map: origMat.map || null,
+          side: origMat.side !== undefined ? origMat.side : THREE.FrontSide,
+          transparent: Boolean(origMat.transparent),
+          opacity: origMat.opacity !== undefined ? origMat.opacity : 1.0,
+          vertexColors: Boolean(origMat.vertexColors),
+          alphaTest: origMat.alphaTest || 0,
+          depthWrite: origMat.depthWrite !== undefined ? origMat.depthWrite : true,
+          depthTest: origMat.depthTest !== undefined ? origMat.depthTest : true,
+          polygonOffset: Boolean(origMat.polygonOffset),
+          polygonOffsetFactor: origMat.polygonOffsetFactor || 0,
+          polygonOffsetUnits: origMat.polygonOffsetUnits || 0,
+          fog: origMat.fog !== undefined ? origMat.fog : true,
+          toneMapped: origMat.toneMapped !== undefined ? origMat.toneMapped : true
+        });
+        mat.userData = { ...(origMat.userData || {}) };
+        isShadowReceiver = true;
+      }
+      const prevCompile = origMat.onBeforeCompile;
+      mat.userData._geoShadowReceiver = isShadowReceiver;
+      mat.customProgramCacheKey = () => (
+        isShadowReceiver ? 'hajun-geo-tile-shadow-v1' : 'hajun-geo-tile-flatten-v1'
+      );
       mat.onBeforeCompile = (shader, renderer) => {
         if (typeof prevCompile === 'function') prevCompile(shader, renderer);
         shader.uniforms.uGeoFlattenSceneOffset = uniformsRef.uSceneOffset;
         shader.uniforms.uGeoDaylightTint = uniformsRef.uGeoDaylightTint;
+        shader.uniforms.uGeoShadowStrength = uniformsRef.uGeoShadowStrength;
         shader.uniforms.uGeoKoreaFlattenEnabled = uniformsRef.uGeoKoreaFlattenEnabled;
         shader.uniforms.uGeoCustomFlattenEnabled = uniformsRef.uGeoCustomFlattenEnabled;
         shader.uniforms.uGeoCustomFlattenCenter = uniformsRef.uGeoCustomFlattenCenter;
@@ -758,62 +793,87 @@ class AirplaneGame {
           'uniform vec2 uGeoCustomFlattenCenter;\n' +
           'uniform vec2 uGeoCustomFlattenHalfSize;\n' +
           'uniform float uGeoCustomFlattenY;\n' +
-          shader.vertexShader.replace(
-            '#include <project_vertex>',
-            `vec4 wpGeoFlat = modelMatrix * vec4( transformed, 1.0 );
-            vec3 simPosGeoFlat = wpGeoFlat.xyz - uGeoFlattenSceneOffset;
-            if (uGeoKoreaFlattenEnabled > 0.5) {
-              // Incheon Airport + 2.5km approach corridor (x: -2400..2200, z: -49500..-40500)
-              float icnDx = max(max(-2400.0 - simPosGeoFlat.x, simPosGeoFlat.x - 2200.0), 0.0);
-              float icnDz = max(max(-49500.0 - simPosGeoFlat.z, simPosGeoFlat.z - (-40500.0)), 0.0);
-              float icnFactor = 1.0 - smoothstep(0.0, 1400.0, length(vec2(icnDx, icnDz)));
-              if (icnFactor > 0.0) {
-                float targetWorldY = -1.5 + uGeoFlattenSceneOffset.y;
-                wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), icnFactor);
+          shader.vertexShader
+            .replace(
+              '#include <project_vertex>',
+              `vec4 wpGeoFlat = modelMatrix * vec4( transformed, 1.0 );
+              vec3 simPosGeoFlat = wpGeoFlat.xyz - uGeoFlattenSceneOffset;
+              if (uGeoKoreaFlattenEnabled > 0.5) {
+                // Incheon Airport + 2.5km approach corridor (x: -2400..2200, z: -49500..-40500)
+                float icnDx = max(max(-2400.0 - simPosGeoFlat.x, simPosGeoFlat.x - 2200.0), 0.0);
+                float icnDz = max(max(-49500.0 - simPosGeoFlat.z, simPosGeoFlat.z - (-40500.0)), 0.0);
+                float icnFactor = 1.0 - smoothstep(0.0, 1400.0, length(vec2(icnDx, icnDz)));
+                if (icnFactor > 0.0) {
+                  float targetWorldY = -1.5 + uGeoFlattenSceneOffset.y;
+                  wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), icnFactor);
+                }
+                // Gimhae Airport runway corridor (x: -900..900, z: -2600..2600)
+                float pusDx = max(max(-900.0 - simPosGeoFlat.x, simPosGeoFlat.x - 900.0), 0.0);
+                float pusDz = max(max(-2600.0 - simPosGeoFlat.z, simPosGeoFlat.z - 2600.0), 0.0);
+                float pusFactor = 1.0 - smoothstep(0.0, 500.0, length(vec2(pusDx, pusDz)));
+                if (pusFactor > 0.0) {
+                  float targetWorldY = -1.2 + uGeoFlattenSceneOffset.y;
+                  wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), pusFactor);
+                }
               }
-              // Gimhae Airport runway corridor (x: -900..900, z: -2600..2600)
-              float pusDx = max(max(-900.0 - simPosGeoFlat.x, simPosGeoFlat.x - 900.0), 0.0);
-              float pusDz = max(max(-2600.0 - simPosGeoFlat.z, simPosGeoFlat.z - 2600.0), 0.0);
-              float pusFactor = 1.0 - smoothstep(0.0, 500.0, length(vec2(pusDx, pusDz)));
-              if (pusFactor > 0.0) {
-                float targetWorldY = -1.2 + uGeoFlattenSceneOffset.y;
-                wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), pusFactor);
+              if (uGeoCustomFlattenEnabled > 0.5) {
+                float cDx = max(abs(simPosGeoFlat.x - uGeoCustomFlattenCenter.x) - uGeoCustomFlattenHalfSize.x, 0.0);
+                float cDz = max(abs(simPosGeoFlat.z - uGeoCustomFlattenCenter.y) - uGeoCustomFlattenHalfSize.y, 0.0);
+                float cFactor = 1.0 - smoothstep(0.0, 450.0, length(vec2(cDx, cDz)));
+                if (cFactor > 0.0) {
+                  float targetWorldY = uGeoCustomFlattenY + uGeoFlattenSceneOffset.y;
+                  wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), cFactor);
+                }
               }
-            }
-            if (uGeoCustomFlattenEnabled > 0.5) {
-              float cDx = max(abs(simPosGeoFlat.x - uGeoCustomFlattenCenter.x) - uGeoCustomFlattenHalfSize.x, 0.0);
-              float cDz = max(abs(simPosGeoFlat.z - uGeoCustomFlattenCenter.y) - uGeoCustomFlattenHalfSize.y, 0.0);
-              float cFactor = 1.0 - smoothstep(0.0, 450.0, length(vec2(cDx, cDz)));
-              if (cFactor > 0.0) {
-                float targetWorldY = uGeoCustomFlattenY + uGeoFlattenSceneOffset.y;
-                wpGeoFlat.y = mix(wpGeoFlat.y, min(wpGeoFlat.y, targetWorldY), cFactor);
-              }
-            }
-            vec4 mvPosition = viewMatrix * wpGeoFlat;
-            gl_Position = projectionMatrix * mvPosition;`
-          );
-        const tintChunk = 'gl_FragColor.rgb *= uGeoDaylightTint;\n';
+              vec4 mvPosition = viewMatrix * wpGeoFlat;
+              gl_Position = projectionMatrix * mvPosition;`
+            )
+            .replace(
+              '#include <worldpos_vertex>',
+              `#if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined( USE_SHADOWMAP ) || defined( USE_TRANSMISSION ) || NUM_SPOT_LIGHT_COORDS > 0
+                vec4 worldPosition = wpGeoFlat;
+              #endif`
+            );
         if (typeof shader.fragmentShader === 'string') {
-          if (shader.fragmentShader.includes('#include <fog_fragment>')) {
-            shader.fragmentShader =
-              'uniform vec3 uGeoDaylightTint;\n' +
-              shader.fragmentShader.replace('#include <fog_fragment>', tintChunk + '#include <fog_fragment>');
-          } else if (shader.fragmentShader.includes('#include <dithering_fragment>')) {
-            shader.fragmentShader =
-              'uniform vec3 uGeoDaylightTint;\n' +
-              shader.fragmentShader.replace('#include <dithering_fragment>', tintChunk + '#include <dithering_fragment>');
+          let fs = shader.fragmentShader;
+          if (isShadowReceiver) {
+            fs = 'uniform float uGeoShadowStrength;\n' + fs;
+            fs = fs.replace(
+              '#include <shadowmap_pars_fragment>',
+              '#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>'
+            );
+            fs = fs.replace(
+              'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
+              'vec3 outgoingLight = diffuseColor.rgb * mix( 1.0 - uGeoShadowStrength, 1.0, getShadowMask() );'
+            );
           }
+          const tintChunk = 'gl_FragColor.rgb *= uGeoDaylightTint;\n';
+          if (fs.includes('#include <fog_fragment>')) {
+            fs =
+              'uniform vec3 uGeoDaylightTint;\n' +
+              fs.replace('#include <fog_fragment>', tintChunk + '#include <fog_fragment>');
+          } else if (fs.includes('#include <dithering_fragment>')) {
+            fs =
+              'uniform vec3 uGeoDaylightTint;\n' +
+              fs.replace('#include <dithering_fragment>', tintChunk + '#include <dithering_fragment>');
+          }
+          shader.fragmentShader = fs;
         }
       };
       mat.userData._geoFlattenPatched = true;
       mat.needsUpdate = true;
+      return mat;
     };
 
     if (typeof rootObj.traverse === 'function') {
       rootObj.traverse((obj) => {
         if (!obj || !obj.isMesh || !obj.material) return;
-        if (Array.isArray(obj.material)) obj.material.forEach(patchMaterial);
-        else patchMaterial(obj.material);
+        obj.receiveShadow = true;
+        if (Array.isArray(obj.material)) {
+          obj.material = obj.material.map(patchMaterial);
+        } else {
+          obj.material = patchMaterial(obj.material);
+        }
       });
     }
   }
@@ -829,8 +889,10 @@ class AirplaneGame {
     }
     if (this.timeOfDay === 'night') {
       this._geoFlattenUniforms.uGeoDaylightTint.value.set(0.16, 0.20, 0.30);
+      this._geoFlattenUniforms.uGeoShadowStrength.value = 0.0;
     } else {
       this._geoFlattenUniforms.uGeoDaylightTint.value.set(1.0, 1.0, 1.0);
+      this._geoFlattenUniforms.uGeoShadowStrength.value = 0.45;
     }
     const useKoreaFlatten = this.isGimhaeGlbAligned();
     this._geoFlattenUniforms.uGeoKoreaFlattenEnabled.value = useKoreaFlatten ? 1.0 : 0.0;

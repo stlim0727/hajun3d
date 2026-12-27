@@ -44,10 +44,11 @@
     const frustumSize = 220;
     const texelSize = frustumSize / 2048;
     const px = Math.round(this.planeGroup.position.x / texelSize) * texelSize;
+    const py = Math.round((this.planeGroup.position.y || 0) / texelSize) * texelSize;
     const pz = Math.round(this.planeGroup.position.z / texelSize) * texelSize;
-    this.sunLight.target.position.set(px, 0, pz);
+    this.sunLight.target.position.set(px, py, pz);
     const offset = this.sunLightOffset || { x: 500, y: 900, z: 400 };
-    this.sunLight.position.set(px + offset.x, offset.y, pz + offset.z);
+    this.sunLight.position.set(px + offset.x, py + offset.y, pz + offset.z);
     this.sunLight.target.updateMatrixWorld();
   },
 

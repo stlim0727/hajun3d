@@ -294,3 +294,55 @@ test('HajunGeoTiles omits TilesFadePlugin and forwards load-model scenes to onLo
 
   layer.dispose();
 });
+
+test('patchGeoTileObject upgrades unlit MeshBasicMaterial tiles to shadow-receiving Lambert shaders', () => {
+  const { THREE } = loadTiles();
+  const sandbox = {
+    THREE,
+    window: { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener() {} },
+    document: { getElementById: () => null, createElement: () => ({ style: {}, appendChild() {} }) },
+    localStorage: { getItem: () => null, setItem() {} },
+    performance: { now: () => 0 },
+    console,
+    Math,
+  };
+  sandbox.window.THREE = THREE;
+  vm.createContext(sandbox);
+  vm.runInContext(readFileSync('web/js/core.js', 'utf8'), sandbox);
+
+  const AirplaneGame = vm.runInContext('AirplaneGame', sandbox);
+  const game = Object.create(AirplaneGame.prototype);
+  game.timeOfDay = 'day';
+
+  const tex = { isTexture: true };
+  const basicMat = new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), basicMat);
+  const group = new THREE.Group();
+  group.add(mesh);
+
+  game.patchGeoTileObject(group);
+
+  assert.equal(mesh.receiveShadow, true, '3D Tile mesh must receive shadows');
+  assert.equal(mesh.material.isMeshLambertMaterial, true, 'MeshBasicMaterial must upgrade to MeshLambertMaterial');
+  assert.equal(mesh.material.map, tex, 'Original tile texture map must be preserved');
+  assert.equal(mesh.material.userData._geoFlattenPatched, true);
+  assert.equal(mesh.material.customProgramCacheKey(), 'hajun-geo-tile-shadow-v1');
+
+  const shader = {
+    uniforms: {},
+    vertexShader: '#include <project_vertex>\n#include <worldpos_vertex>\n',
+    fragmentShader: '#include <shadowmap_pars_fragment>\nvec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;\n#include <fog_fragment>\n',
+  };
+  mesh.material.onBeforeCompile(shader, {});
+
+  assert.ok(shader.vertexShader.includes('vec4 worldPosition = wpGeoFlat;'), 'Shadow coords must use flattened world position');
+  assert.ok(shader.fragmentShader.includes('#include <shadowmask_pars_fragment>'), 'Fragment shader must include shadowmask chunk');
+  assert.ok(shader.fragmentShader.includes('getShadowMask()'), 'Fragment shader must modulate tile brightness by getShadowMask()');
+  assert.ok(shader.uniforms.uGeoShadowStrength, 'Shadow strength uniform must be bound');
+  assert.ok(shader.uniforms.uGeoShadowStrength.value > 0, 'Daytime shadow strength must be positive');
+
+  // Night mode disables sun shadow darkening on unlit photogrammetry
+  game.timeOfDay = 'night';
+  game.syncGeoFallbackLighting();
+  assert.equal(shader.uniforms.uGeoShadowStrength.value, 0);
+});

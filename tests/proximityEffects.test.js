@@ -236,8 +236,10 @@ test('updateSunShadowTarget tracks aircraft position across the entire flight pa
   game.updateSunShadowTarget();
 
   assert.ok(Math.abs(game.sunLight.target.position.x - 320) < 1.0);
+  assert.ok(Math.abs(game.sunLight.target.position.y - 45) < 1.0);
   assert.ok(Math.abs(game.sunLight.target.position.z - (-24500)) < 1.0);
   assert.ok(Math.abs(game.sunLight.position.x - 820) < 1.0);
+  assert.ok(Math.abs(game.sunLight.position.y - 945) < 1.0);
   assert.ok(Math.abs(game.sunLight.position.z - (-24100)) < 1.0);
 });
 
