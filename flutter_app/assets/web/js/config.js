@@ -402,9 +402,66 @@
         yawAuthority: 0.45,
         yawDamping: 1.4,
         transonicMachBuffet: 0.30
+      },
+      md500: {
+        name: 'MD 500 Helicopter',
+        type: 'helicopter',
+        category: 'helicopter',
+        isHelicopter: true,
+        emptyWeightKg: 600,
+        mtowKg: 1361,
+        mass: 1100,
+        fuelCapacityKg: 190,
+        wingArea: 1,
+        wingSpan: 8.04,
+        meanChord: 0.17,
+        wingLoadingKgM2: 0,
+        aspectRatio: 1,
+        oswaldEff: 1,
+        cd0: 0.05,
+        cl0: 0,
+        clAlpha: 0,
+        clMaxClean: 0,
+        clFlapBoostMax: 0,
+        stallAlphaClean: 0.28,
+        numEngines: 1,
+        maxThrust: 13350,
+        vRotateKmh: 0,
+        vStallCleanKmh: 0,
+        pitchAuthority: 1.0,
+        rollAuthority: 1.0,
+        pitchDamping: 2.0,
+        rollDamping: 2.0,
+        yawAuthority: 1.0,
+        yawDamping: 2.0,
+        transonicMachBuffet: 0.30
       }
     };
     return specs[type] || specs.a320;
+  },
+
+  /**
+   * Returns true if the given aircraft type is a helicopter based on FlightSimCore metadata.
+   */
+  isHelicopterPlane(type) {
+    const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
+    const t = type ?? this.currentPlaneType;
+    const key = String(t || '').toLowerCase();
+    const mappedId = key === 'md500' ? 'MD500' : String(t || '').toUpperCase();
+    const spec = this.getAircraftSpecs ? this.getAircraftSpecs(key) : null;
+    if (typeof f3d?.isHelicopterAircraft === 'function') {
+      return f3d.isHelicopterAircraft(mappedId, spec);
+    }
+    return f3d?.MD500_CONFIG?.controls?.type === 'helicopter' && mappedId === 'MD500';
+  },
+
+  /**
+   * Returns the helicopter descriptor config (e.g. MD500_CONFIG) when active, otherwise null.
+   */
+  getHelicopterConfig(type) {
+    if (!this.isHelicopterPlane(type)) return null;
+    const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
+    return f3d?.MD500_CONFIG || null;
   },
 
   /**
@@ -427,8 +484,13 @@
       concorde: 'CONCORDE',
       amphibian: 'CL215',
       cl215: 'CL215',
+      md500: 'MD500',
     };
     const mappedId = typeMap[key] || (type || 'b738').toUpperCase();
+
+    if (mappedId === 'MD500' && f3d?.MD500_CONFIG) {
+      return f3d.MD500_CONFIG;
+    }
 
     // 1순위: FlightSimCore.AIRCRAFT_REGISTRY에 사전 등록된 6-DOF 기체 모델 반환
     if (f3d?.AIRCRAFT_REGISTRY?.[mappedId]) {

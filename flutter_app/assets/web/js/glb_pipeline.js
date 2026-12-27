@@ -2017,8 +2017,29 @@
       this.glbMovingPartsController.dispose();
       this.glbMovingPartsController = null;
     }
+    this._md500Visual = null;
     while (this.planeGroup.children.length > 0) {
       this.planeGroup.remove(this.planeGroup.children[0]);
+    }
+
+    // ★ 헬리콥터(MD500 등): flight3d PR #1615 디커플링 비주얼 모델 사용 (Draco 불필요, KHR_materials_clearcoat만 사용)
+    const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(this.currentPlaneType) : null;
+    if (heliCfg && typeof window !== 'undefined' && typeof window.MD500 === 'function') {
+      const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
+      const heli = new window.MD500({
+        gltf: { scene, animations },
+        config: heliCfg,
+        specs: f3d?.MD500_SPECS,
+      });
+      this._md500Visual = heli;
+      this.planeGroup.add(heli.group);
+      if (this.cameraMode === '1st') {
+        heli.setCockpitMode(true);
+      }
+      if (typeof this.resetFlight3dPhysics === 'function') {
+        this.resetFlight3dPhysics();
+      }
+      return;
     }
 
     // ★ 실물 스케일 정규화 및 기우뚱 방지 중심점 정렬 (GLBMovingPartsController 공유 메서드)
@@ -2180,7 +2201,8 @@
       concorde: '콩코드 초음속기',
       amphibian: 'CL-215 수륙양용기',
       atr72: 'ATR 72-600 터보프롭',
-      ancestor: '1903 조상 비행기'
+      ancestor: '1903 조상 비행기',
+      md500: 'MD 500 헬리콥터'
     };
     const planeName = names[type] || type.toUpperCase();
 

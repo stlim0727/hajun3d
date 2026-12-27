@@ -43,39 +43,54 @@
   // node_modules/@stlim0727/flightsim-core/src/index.js
   var src_exports = {};
   __export(src_exports, {
-    AIRBUS_A320: () => AIRBUS_A320,
     AIRCRAFT_REGISTRY: () => AIRCRAFT_REGISTRY,
     AIRCRAFT_SPECS: () => AIRCRAFT_SPECS,
     AMPHIBIAN_WATER_LIMITS: () => AMPHIBIAN_WATER_LIMITS,
     Aerodynamics: () => Aerodynamics,
     AircraftSpecs: () => AircraftSpecs,
     Atmosphere: () => Atmosphere,
+    AutopilotControlSession: () => AutopilotControlSession,
     AutopilotController: () => AutopilotController,
     BOEING_737_800: () => BOEING_737_800,
-    BOEING_747_400: () => BOEING_747_400,
-    CANADAIR_CL215: () => CANADAIR_CL215,
     CESSNA_172: () => CESSNA_172,
-    CONCORDE: () => CONCORDE,
-    DC10_30: () => DC10_30,
     DEFAULT_AIRCRAFT_ID: () => DEFAULT_AIRCRAFT_ID,
     EngineModel: () => EngineModel,
     F16_FALCON: () => F16_FALCON,
     FlightControlLaws: () => FlightControlLaws,
     FlightPhysicsCore: () => FlightPhysicsCore,
     FlightWarningsCore: () => FlightWarningsCore,
+    HelicopterPhysics: () => HelicopterPhysics,
     LandingGear: () => LandingGear,
-    MD82: () => MD82,
+    MD500_AIRCRAFT_SPEC: () => MD500_AIRCRAFT_SPEC,
+    MD500_CONFIG: () => MD500_CONFIG,
+    MD500_GROUND_IDLE_COLLECTIVE: () => MD500_GROUND_IDLE_COLLECTIVE,
+    MD500_GROUND_SPAWN_AGL_M: () => MD500_GROUND_SPAWN_AGL_M,
+    MD500_MASS_DISTRIBUTION: () => MD500_MASS_DISTRIBUTION,
+    MD500_SKID_CLEARANCE_M: () => MD500_SKID_CLEARANCE_M,
+    MD500_SPECS: () => MD500_SPECS,
     MassProperties: () => MassProperties,
+    PILOT_CONTROL_AXES: () => PILOT_CONTROL_AXES,
     PROFILES: () => PROFILES,
+    REARM_SECONDS: () => REARM_SECONDS,
+    REARM_STOP_SPEED_KNOTS: () => REARM_STOP_SPEED_KNOTS,
+    RearmSystem: () => RearmSystem,
+    URBAN_WIND: () => URBAN_WIND,
+    UrbanWindField: () => UrbanWindField,
     WATER_DITCHING_LIMITS: () => WATER_DITCHING_LIMITS,
     WGS84_A: () => WGS84_A,
     WGS84_B: () => WGS84_B,
     WGS84_E2: () => WGS84_E2,
     WGS84_E2_PRIME: () => WGS84_E2_PRIME,
+    WIND_PROFILES: () => WIND_PROFILES,
     WaterDitching: () => WaterDitching,
+    WindField: () => WindField,
+    advanceSimulationWind: () => advanceSimulationWind,
+    advanceWingLoss: () => advanceWingLoss,
+    airDensityAtAltitude: () => airDensityAtAltitude,
     analyticTerrainProvider: () => analyticTerrainProvider,
     angleDelta: () => angleDelta,
     applyDeadzone: () => applyDeadzone,
+    applyLocalizedHit: () => applyLocalizedHit,
     approachDeviation: () => approachDeviation,
     assertTerrainProviderConformance: () => assertTerrainProviderConformance,
     assertTerrainProviderContract: () => assertTerrainProviderContract,
@@ -83,25 +98,46 @@
     authorityZonesFromBounds: () => authorityZonesFromBounds,
     autopilotState: () => autopilotState,
     classifyLanding: () => classifyLanding,
+    classifyLocalizedHit: () => classifyLocalizedHit,
+    computeBodyHorizontalVelocityKt: () => computeBodyHorizontalVelocityKt,
+    computeHelicopterHudLayout: () => computeHelicopterHudLayout,
+    computeHelicopterHudState: () => computeHelicopterHudState,
+    computeMD500SpawnState: () => computeMD500SpawnState,
+    computeRamLapse: () => computeRamLapse,
+    computeVrsCaution: () => computeVrsCaution,
     createAeroResult: () => createAeroResult,
     createAnchorFrame: () => createAnchorFrame,
     createAuthorityZones: () => createAuthorityZones,
     createGroundHeightQuery: () => createGroundHeightQuery,
     createGroundSurfaceQueries: () => createGroundSurfaceQueries,
+    createLocalizedDamage: () => createLocalizedDamage,
     createTerrariumProvider: () => createTerrariumProvider,
     createTileScheduler: () => createTileScheduler,
+    damageRoll: () => damageRoll,
     decodeTerrarium: () => decodeTerrarium,
     degrees: () => degrees,
+    detectRotorStrike: () => detectRotorStrike,
     ecefToWgs84: () => ecefToWgs84,
     enuToWgs84: () => enuToWgs84,
+    fanRpmFromN1: () => fanRpmFromN1,
     getAircraftSpecs: () => getAircraftSpecs,
+    groundEffectFactor: () => groundEffectFactor,
     isGyroSupportedDevice: () => isGyroSupportedDevice,
+    isHelicopterAircraft: () => isHelicopterAircraft,
+    localizedFireDamage: () => localizedFireDamage,
+    localizedFlightEffects: () => localizedFlightEffects,
+    localizedRollMoment: () => localizedRollMoment,
     lonLatToTilePixel: () => lonLatToTilePixel,
     nextGpwsCallout: () => nextGpwsCallout,
+    pistonRpmFromN1: () => pistonRpmFromN1,
     readGyroScreen: () => readGyroScreen,
     resolveGroundHeight: () => resolveGroundHeight,
+    rpmToDegPerSec: () => rpmToDegPerSec,
+    rpmToRadPerSec: () => rpmToRadPerSec,
     screenTilt: () => screenTilt,
+    setSimulationWind: () => setSimulationWind,
     shapeTouchStick: () => shapeTouchStick,
+    solveInducedVelocity: () => solveInducedVelocity,
     solveTrim: () => solveTrim,
     surfaceNormal: () => surfaceNormal,
     terrainConflictSeconds: () => terrainConflictSeconds,
@@ -324,6 +360,546 @@
     ["wingR", [5.5, 0.92, -0.3]]
   ].map(([id, position], index, points) => ({ id, key: `${id}:${index}`, position, weight: 1 / points.filter((p2) => p2[0] === id).length })));
 
+  // node_modules/@stlim0727/flightsim-core/src/physics/HelicopterPhysics.js
+  var G = Atmosphere.G0;
+  var MD500_SPECS = Object.freeze({
+    id: "MD500",
+    name: "MD 500",
+    massKg: 1150,
+    // Typical takeoff weight (empty 672 kg, MTOW 1361 kg)
+    ixx: 1100,
+    // Roll/pitch inertia estimates (kg·m²)
+    iyy: 2600,
+    // Yaw inertia
+    izz: 2200,
+    rotorRadiusM: 4.025,
+    // 8.05 m diameter, 5 blades
+    rotorBlades: 5,
+    rotorNominalRpm: 492,
+    // 100% Nr
+    rotorInertiaKgM2: 320,
+    // Main rotor rotational inertia
+    rotorMastHeightM: 1.15,
+    // Local Y of rotor hub above CG
+    tailRotorArmM: 4.73,
+    // Distance aft of CG to tail rotor
+    tailRotorRadiusM: 0.81,
+    tailRotorNominalRpm: 2948,
+    maxEnginePowerW: 313e3,
+    // Allison 250-C20B (~420 shp)
+    bladeLiftSlope: 5.7,
+    // Cl_alpha (per rad)
+    bladeChordM: 0.171,
+    bladeCd0: 0.011,
+    collectiveMinRad: -0.02,
+    // ~ -1.1 deg (autorotation / flat pitch)
+    collectiveMaxRad: 0.245,
+    // ~ 14.0 deg
+    cyclicMaxTiltRad: 0.145,
+    // ~ 8.3 deg rotor disc tilt
+    // Fuselage equivalent flat-plate drag areas (m²)
+    dragAreaFrontM2: 1.65,
+    dragAreaSideM2: 4.2,
+    dragAreaVerticalM2: 5.4,
+    // Skid contact geometry (local body frame, metres)
+    skidBottomY: -1.378,
+    skidHalfTrackX: 0.917,
+    skidFrontZ: -1.752,
+    skidRearZ: 0.607,
+    skidSpringK: 42e3,
+    // N/m per corner (4 corners)
+    skidDamperC: 6800
+    // N·s/m per corner
+  });
+  function airDensityAtAltitude(altM) {
+    return Atmosphere.getConditions(altM).density;
+  }
+  function groundEffectFactor(heightAboveGroundM, rotorRadiusM = MD500_SPECS.rotorRadiusM) {
+    const z = Math.max(rotorRadiusM * 0.42, heightAboveGroundM);
+    const ratio = rotorRadiusM / (4 * z);
+    const denom = Math.max(0.72, 1 - ratio * ratio);
+    return 1 / denom;
+  }
+  function solveInducedVelocity(thrustN, rho, discAreaM2, vTangential, vAxial, iterations = 8) {
+    if (thrustN <= 0 || rho <= 0 || discAreaM2 <= 0) return 0;
+    const vHover = Math.sqrt(thrustN / (2 * rho * discAreaM2));
+    const vrsFloor = vHover * 0.85;
+    let vi = vHover;
+    for (let i = 0; i < iterations; i++) {
+      const vRaw = Math.hypot(vTangential, vAxial + vi);
+      const descentBlend = vAxial < 0 ? clamp(-vAxial / Math.max(1e-3, vHover), 0, 1) : 0;
+      const vMin = Math.max(0.25, vrsFloor * descentBlend);
+      const vTotal = Math.sqrt(vRaw * vRaw + vMin * vMin * (1 - clamp(vTangential / (vHover * 1.5), 0, 1)));
+      const target = thrustN / (2 * rho * discAreaM2 * Math.max(0.25, vTotal));
+      vi = 0.55 * vi + 0.45 * target;
+    }
+    return vi;
+  }
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+  function quatRotate(q, v) {
+    const [qx, qy, qz, qw] = q;
+    const [vx, vy, vz] = v;
+    const tx = 2 * (qy * vz - qz * vy);
+    const ty = 2 * (qz * vx - qx * vz);
+    const tz = 2 * (qx * vy - qy * vx);
+    return [
+      vx + qw * tx + (qy * tz - qz * ty),
+      vy + qw * ty + (qz * tx - qx * tz),
+      vz + qw * tz + (qx * ty - qy * tx)
+    ];
+  }
+  function quatInvRotate(q, v) {
+    return quatRotate([-q[0], -q[1], -q[2], q[3]], v);
+  }
+  function quatMul(a, b) {
+    return [
+      a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+      a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+      a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+      a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
+    ];
+  }
+  function quatNormalize(q) {
+    const len = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+    return [q[0] / len, q[1] / len, q[2] / len, q[3] / len];
+  }
+  var HelicopterPhysics = class {
+    constructor(specs = MD500_SPECS) {
+      this.specs = specs;
+      this.discArea = Math.PI * specs.rotorRadiusM * specs.rotorRadiusM;
+      this.solidity = specs.rotorBlades * specs.bladeChordM / (Math.PI * specs.rotorRadiusM);
+      this.omegaNominal = specs.rotorNominalRpm * 2 * Math.PI / 60;
+      this.reset();
+    }
+    reset({ x = 0, y = -this.specs.skidBottomY, z = 0, headingRad = 0, engineOn = true } = {}) {
+      this.position = [x, y, z];
+      this.velocity = [0, 0, 0];
+      this.angularVelocity = [0, 0, 0];
+      const half = headingRad * 0.5;
+      this.quaternion = [0, Math.sin(half), 0, Math.cos(half)];
+      this.engineOn = engineOn;
+      this.rotorOmega = engineOn ? this.omegaNominal : 0;
+      this.mainRotorAngle = 0;
+      this.tailRotorAngle = 0;
+      this.torquePct = 0;
+      this.thrustN = 0;
+      this.inducedVelocity = 0;
+      this.groundEffect = 1;
+      this.onGround = true;
+      this.trimPitch = 0;
+      this.trimRoll = 0;
+      this.sasEnabled = true;
+      this.yawAssist = false;
+      this._skidShear = [
+        [0, 0],
+        [0, 0],
+        [0, 0],
+        [0, 0]
+      ];
+      this.ias = 0;
+      this.vsi = 0;
+      this.agl = Math.max(0, y + this.specs.skidBottomY);
+      this.collectiveInput = 0;
+      this.pitchCyclic = 0;
+      this.rollCyclic = 0;
+      this.pedalInput = 0;
+    }
+    /** Set force trim to current cyclic deflection (so pilot can release stick). */
+    captureForceTrim(elevator, aileron) {
+      this.trimPitch = clamp(this.trimPitch + elevator * 0.65, -0.75, 0.75);
+      this.trimRoll = clamp(this.trimRoll + aileron * 0.65, -0.75, 0.75);
+    }
+    clearForceTrim() {
+      this.trimPitch = 0;
+      this.trimRoll = 0;
+    }
+    /**
+     * Estimate the collective input [0..1] needed to hover at the given altitude
+     * and height above ground. Derived from the exact same rotor thrust equation
+     * so mobile/HUD reference marks stay physically consistent.
+     */
+    hoverCollectiveEstimate(altM = 0, heightAboveGroundM = 50) {
+      const s = this.specs;
+      const rho = airDensityAtAltitude(altM);
+      const tipSpeed = this.omegaNominal * s.rotorRadiusM;
+      const ige = groundEffectFactor(heightAboveGroundM, s.rotorRadiusM);
+      const targetThrust = s.massKg * G / ige;
+      const ct = targetThrust / (rho * this.discArea * tipSpeed * tipSpeed);
+      const vi = Math.sqrt(targetThrust / (2 * rho * this.discArea));
+      const inflow = vi / tipSpeed;
+      const theta0 = 3 * (2 * ct / (this.solidity * s.bladeLiftSlope) + inflow * 0.5);
+      return clamp((theta0 - s.collectiveMinRad) / (s.collectiveMaxRad - s.collectiveMinRad), 0, 1);
+    }
+    /**
+     * Advance the helicopter state by dt seconds (clamped for stability).
+     *
+     * @param {number} dt - Timestep in seconds
+     * @param {object} inputs - { collective [0..1], elevator [-1..1], aileron [-1..1], rudder [-1..1] }
+     *   elevator > 0: pull back (nose up / decelerate)
+     *   aileron  > 0: stick right (bank right / drift right)
+     *   rudder   > 0: right pedal (nose right / yaw -Y)
+     * @param {function} [groundHeightAt] - (x, z) => ground elevation in metres
+     */
+    step(dt, inputs = {}, groundHeightAt = () => 0) {
+      const s = this.specs;
+      const h = clamp(dt, 0, 0.05);
+      if (h <= 0) return this.getTelemetry();
+      const collective = clamp(inputs.collective ?? 0, 0, 1);
+      const rawElev = clamp(inputs.elevator ?? 0, -1, 1);
+      const rawAil = clamp(inputs.aileron ?? 0, -1, 1);
+      const rawRudder = clamp(inputs.rudder ?? 0, -1, 1);
+      this.collectiveInput = collective;
+      const elev = clamp(rawElev + this.trimPitch, -1, 1);
+      const ail = clamp(rawAil + this.trimRoll, -1, 1);
+      this.pitchCyclic = elev;
+      this.rollCyclic = ail;
+      const altM = this.position[1];
+      const groundY = groundHeightAt(this.position[0], this.position[2]);
+      const agl = Math.max(0, this.position[1] + s.skidBottomY - groundY);
+      this.agl = agl;
+      const rho = airDensityAtAltitude(altM);
+      const omega = this.rotorOmega;
+      const tipSpeed = omega * s.rotorRadiusM;
+      const vBody = quatInvRotate(this.quaternion, this.velocity);
+      const vForward = -vBody[2];
+      const vRight = vBody[0];
+      const vUp = vBody[1];
+      const vTangential = Math.hypot(vForward, vRight);
+      const theta0 = s.collectiveMinRad + collective * (s.collectiveMaxRad - s.collectiveMinRad);
+      const ige = groundEffectFactor(agl + s.rotorMastHeightM, s.rotorRadiusM);
+      this.groundEffect = ige;
+      let thrustN = Math.max(0, this.thrustN);
+      let inducedV = Math.max(0, this.inducedVelocity);
+      if (tipSpeed > 2) {
+        const qTerm = rho * this.discArea * tipSpeed * tipSpeed;
+        const maxThrustN = s.massKg * G * 2.25;
+        const effectiveVUp = Math.tanh(vUp / 18) * 18;
+        for (let i = 0; i < 6; i++) {
+          const inflow = (effectiveVUp + inducedV) / Math.max(1, tipSpeed);
+          const ctRaw = this.solidity * s.bladeLiftSlope * 0.5 * (theta0 / 3 - inflow * 0.5);
+          const ct = Math.max(-4e-3, ctRaw);
+          const targetThrust = ct * qTerm * (ct >= 0 ? ige : 1);
+          thrustN = i === 0 ? targetThrust : 0.5 * thrustN + 0.5 * targetThrust;
+          const targetVi = solveInducedVelocity(Math.max(0, thrustN), rho, this.discArea, vTangential, effectiveVUp, 4);
+          inducedV = 0.5 * inducedV + 0.5 * targetVi;
+        }
+        thrustN = clamp(thrustN, -s.massKg * G * 0.65, maxThrustN);
+      } else {
+        thrustN = 0;
+        inducedV = 0;
+      }
+      this.thrustN = thrustN;
+      this.inducedVelocity = inducedV;
+      const inducedFactor = 1.15;
+      const inducedPowerW = thrustN * Math.max(0, inducedFactor * inducedV + Math.max(0, vUp));
+      const profilePowerW = rho * this.discArea * tipSpeed * tipSpeed * tipSpeed * (this.solidity * s.bladeCd0 / 8);
+      const autoDrivePowerW = vUp < -0.5 ? Math.min(0.95 * (inducedPowerW + profilePowerW), -vUp * thrustN * 0.62) : 0;
+      const drivetrainEfficiency = 0.88;
+      const rotorLoadPowerW = Math.max(0, (inducedPowerW + profilePowerW - autoDrivePowerW) / drivetrainEfficiency);
+      const rotorTorqueNm = omega > 1 ? rotorLoadPowerW / omega : 0;
+      const densityRatio = clamp(rho / Atmosphere.RHO0, 0.15, 1);
+      const availableEnginePowerW = s.maxEnginePowerW * Math.pow(densityRatio, 0.75);
+      let enginePowerW = 0;
+      if (this.engineOn) {
+        const rpmErr = this.omegaNominal - omega;
+        const governorDemand = rotorLoadPowerW + rpmErr * 82e3;
+        enginePowerW = clamp(governorDemand, 18e3, availableEnginePowerW);
+        this.torquePct = clamp(enginePowerW / s.maxEnginePowerW * 100, 0, 125);
+      } else {
+        this.torquePct = 0;
+      }
+      const engineTorqueNm = omega > 2 ? enginePowerW / omega : this.engineOn ? 1400 : 0;
+      const netRotorTorque = Math.max(0, engineTorqueNm - rotorTorqueNm) - Math.max(0, rotorTorqueNm - engineTorqueNm) - omega * 1.4;
+      this.rotorOmega = clamp(omega + netRotorTorque / s.rotorInertiaKgM2 * h, 0, this.omegaNominal * 1.18);
+      this.mainRotorAngle = (this.mainRotorAngle + this.rotorOmega * h) % (Math.PI * 2);
+      this.tailRotorAngle = (this.tailRotorAngle + this.rotorOmega * (s.tailRotorNominalRpm / s.rotorNominalRpm) * h) % (Math.PI * 2);
+      const tiltPitch = elev * s.cyclicMaxTiltRad;
+      const tiltRoll = ail * s.cyclicMaxTiltRad;
+      const sinP = Math.sin(tiltPitch);
+      const sinR = Math.sin(tiltRoll);
+      const cosDisc = Math.sqrt(Math.max(0.5, 1 - sinP * sinP - sinR * sinR));
+      const fRotorX = thrustN * sinR;
+      const fRotorY = thrustN * cosDisc;
+      const fRotorZ = thrustN * sinP;
+      const loadFactor = clamp(thrustN / (s.massKg * G), 0, 2);
+      const hubMomentScale = 0.8 + 0.25 * loadFactor;
+      let mPitch = elev * 2800 * hubMomentScale;
+      let mRoll = -ail * 2400 * hubMomentScale;
+      mPitch += vForward * 18;
+      const speedMag = Math.hypot(vRight, vUp, vForward);
+      const fDragX = -0.5 * rho * s.dragAreaSideM2 * speedMag * vRight;
+      const fDragY = -0.5 * rho * s.dragAreaVerticalM2 * speedMag * vUp;
+      const fDragZ = 0.5 * rho * s.dragAreaFrontM2 * speedMag * vForward;
+      const mainReactionYaw = -rotorTorqueNm;
+      const trimPedal = this.yawAssist ? clamp(rotorTorqueNm / (s.tailRotorArmM * 2600), -0.85, 0.85) : 0;
+      const pedal = clamp(rawRudder - trimPedal, -1, 1);
+      this.pedalInput = pedal;
+      const tailThrustAuthority = 2600 * (this.rotorOmega / this.omegaNominal) ** 2;
+      const tailForceX = pedal * tailThrustAuthority;
+      const tailYawMoment = -tailForceX * s.tailRotorArmM;
+      const weathercockYaw = -vRight * Math.max(0, vForward) * 32;
+      const mYaw = mainReactionYaw + tailYawMoment + weathercockYaw;
+      const [wx, wy, wz] = this.angularVelocity;
+      const dampPitch = this.sasEnabled ? 5200 : 2800;
+      const dampRoll = this.sasEnabled ? 4600 : 2400;
+      const dampYaw = this.sasEnabled ? 5400 : 2400;
+      let bodyFx = fRotorX + fDragX + tailForceX;
+      let bodyFy = fRotorY + fDragY;
+      let bodyFz = fRotorZ + fDragZ;
+      let bodyMx = mPitch - wx * dampPitch;
+      let bodyMy = mYaw - wy * dampYaw;
+      let bodyMz = mRoll - wz * dampRoll;
+      const worldF = quatRotate(this.quaternion, [bodyFx, bodyFy, bodyFz]);
+      worldF[1] -= s.massKg * G;
+      const corners = [
+        [-s.skidHalfTrackX, s.skidBottomY, s.skidFrontZ],
+        [s.skidHalfTrackX, s.skidBottomY, s.skidFrontZ],
+        [-s.skidHalfTrackX, s.skidBottomY, s.skidRearZ],
+        [s.skidHalfTrackX, s.skidBottomY, s.skidRearZ]
+      ];
+      let groundContacts = 0;
+      const wWorld = quatRotate(this.quaternion, this.angularVelocity);
+      const mu = 0.65;
+      const shearK = 16e3;
+      const shearC = 2200;
+      for (let i = 0; i < corners.length; i++) {
+        const c = corners[i];
+        const shear = this._skidShear[i];
+        const rWorld = quatRotate(this.quaternion, c);
+        const px = this.position[0] + rWorld[0];
+        const py = this.position[1] + rWorld[1];
+        const pz = this.position[2] + rWorld[2];
+        const gY = groundHeightAt(px, pz);
+        const pen = gY - py;
+        if (pen > 0) {
+          groundContacts++;
+          const vx = this.velocity[0] + (wWorld[1] * rWorld[2] - wWorld[2] * rWorld[1]);
+          const vy = this.velocity[1] + (wWorld[2] * rWorld[0] - wWorld[0] * rWorld[2]);
+          const vz = this.velocity[2] + (wWorld[0] * rWorld[1] - wWorld[1] * rWorld[0]);
+          const fn = Math.max(0, pen * s.skidSpringK - vy * s.skidDamperC);
+          shear[0] += vx * h;
+          shear[1] += vz * h;
+          let fx = -shearK * shear[0] - shearC * vx;
+          let fz = -shearK * shear[1] - shearC * vz;
+          const fMag = Math.hypot(fx, fz);
+          const fMax = mu * fn;
+          if (fMag > fMax && fMag > 0) {
+            const scale = fMax / fMag;
+            fx *= scale;
+            fz *= scale;
+            shear[0] = clamp((-fx - shearC * vx) / shearK, -0.05, 0.05);
+            shear[1] = clamp((-fz - shearC * vz) / shearK, -0.05, 0.05);
+          }
+          worldF[0] += fx;
+          worldF[1] += fn;
+          worldF[2] += fz;
+          const tw = [
+            rWorld[1] * fz - rWorld[2] * fn,
+            rWorld[2] * fx - rWorld[0] * fz,
+            rWorld[0] * fn - rWorld[1] * fx
+          ];
+          const tb = quatInvRotate(this.quaternion, tw);
+          bodyMx += tb[0];
+          bodyMy += tb[1];
+          bodyMz += tb[2];
+        } else {
+          shear[0] = 0;
+          shear[1] = 0;
+        }
+      }
+      this.onGround = groundContacts > 0;
+      this.velocity[0] += worldF[0] / s.massKg * h;
+      this.velocity[1] += worldF[1] / s.massKg * h;
+      this.velocity[2] += worldF[2] / s.massKg * h;
+      this.position[0] += this.velocity[0] * h;
+      this.position[1] += this.velocity[1] * h;
+      this.position[2] += this.velocity[2] * h;
+      const gyroX = (s.izz - s.iyy) * wy * wz;
+      const gyroY = (s.ixx - s.izz) * wz * wx;
+      const gyroZ = (s.iyy - s.ixx) * wx * wy;
+      this.angularVelocity[0] = clamp(wx + (bodyMx - gyroX) / s.ixx * h, -2.5, 2.5);
+      this.angularVelocity[1] = clamp(wy + (bodyMy - gyroY) / s.iyy * h, -2.5, 2.5);
+      this.angularVelocity[2] = clamp(wz + (bodyMz - gyroZ) / s.izz * h, -2.5, 2.5);
+      const [nwx, nwy, nwz] = this.angularVelocity;
+      const dq = [nwx * 0.5 * h, nwy * 0.5 * h, nwz * 0.5 * h, 1];
+      this.quaternion = quatNormalize(quatMul(this.quaternion, dq));
+      this.ias = Math.hypot(this.velocity[0], this.velocity[2]);
+      this.vsi = this.velocity[1];
+      this.agl = Math.max(0, this.position[1] + s.skidBottomY - groundHeightAt(this.position[0], this.position[2]));
+      return this.getTelemetry();
+    }
+    getTelemetry() {
+      const s = this.specs;
+      return {
+        position: [...this.position],
+        velocity: [...this.velocity],
+        quaternion: [...this.quaternion],
+        angularVelocity: [...this.angularVelocity],
+        rotorRpmPct: this.rotorOmega / this.omegaNominal * 100,
+        torquePct: this.torquePct,
+        thrustN: this.thrustN,
+        inducedVelocity: this.inducedVelocity,
+        groundEffect: this.groundEffect,
+        mainRotorAngle: this.mainRotorAngle,
+        tailRotorAngle: this.tailRotorAngle,
+        ias: this.ias,
+        vsi: this.vsi,
+        agl: this.agl,
+        onGround: this.onGround,
+        engineOn: this.engineOn,
+        trimPitch: this.trimPitch,
+        trimRoll: this.trimRoll,
+        hoverCollectiveEst: this.hoverCollectiveEstimate(this.position[1], this.agl + s.rotorMastHeightM)
+      };
+    }
+  };
+
+  // node_modules/@stlim0727/flightsim-core/src/config/md500Config.js
+  var MD500_MASS_DISTRIBUTION = Object.freeze({
+    referenceMassKg: MD500_SPECS.massKg,
+    tanks: Object.freeze([
+      Object.freeze({ id: "center", capacityKg: 195, priority: 0, position: Object.freeze({ x: 0, y: -0.35, z: 0.1 }) })
+    ]),
+    stations: Object.freeze([
+      Object.freeze({ id: "cabin", capacityKg: 494, position: Object.freeze({ x: 0, y: -0.1, z: -0.4 }) })
+    ]),
+    parts: Object.freeze([])
+  });
+  var MD500_CONFIG = Object.freeze({
+    id: "MD500",
+    name: "MD 500",
+    shortName: "MD 500",
+    isHelicopter: true,
+    massDistribution: MD500_MASS_DISTRIBUTION,
+    specs: Object.freeze({
+      type: "helicopter",
+      category: "light-utility",
+      cruiseSpeedKts: 135,
+      maxSpeedKts: 152,
+      serviceCeilingFt: 16e3,
+      rangeNm: 230,
+      wingSpanM: MD500_SPECS.rotorRadiusM * 2,
+      lengthM: 9.4,
+      heightM: 2.86
+    }),
+    massProperties: Object.freeze({
+      emptyMassKg: 672,
+      emptyWeightKg: 672,
+      maxTakeoffMassKg: 1361,
+      maxTakeoffWeightKg: 1361,
+      currentMassKg: MD500_SPECS.massKg,
+      fuelCapacityKg: 195,
+      wingAreaM2: Math.PI * MD500_SPECS.rotorRadiusM ** 2,
+      Ixx: MD500_SPECS.ixx,
+      Iyy: MD500_SPECS.iyy,
+      Izz: MD500_SPECS.izz
+    }),
+    propulsion: Object.freeze({
+      numEngines: 1,
+      engineName: "Allison 250-C20B",
+      maxStaticThrustPerEngineN: 18500,
+      idleN1Percent: 60,
+      togaN1Percent: 100,
+      spoolUpTimeSec: 1.5,
+      spoolDownTimeSec: 2,
+      reverseThrustEfficiency: 0,
+      baseFuelFlowKgPerHour: 45,
+      maxFuelFlowKgPerHour: 110,
+      fuelCapacityKg: 195,
+      momentArmMeters: 0
+    }),
+    aerodynamics: Object.freeze({
+      wingAreaM2: Math.PI * MD500_SPECS.rotorRadiusM ** 2,
+      aspectRatio: 12,
+      oswaldEfficiency: 0.85
+    }),
+    speeds: Object.freeze({
+      vRotate: 0,
+      vApproach: 55,
+      vCruise: 135,
+      vNe: 152,
+      vStallClean: 0,
+      vStallLanding: 0
+    }),
+    landingGear: Object.freeze({
+      retractable: false,
+      contacts: Object.freeze({
+        skidFrontLeft: Object.freeze([-MD500_SPECS.skidHalfTrackX, MD500_SPECS.skidBottomY, MD500_SPECS.skidFrontZ]),
+        skidFrontRight: Object.freeze([MD500_SPECS.skidHalfTrackX, MD500_SPECS.skidBottomY, MD500_SPECS.skidFrontZ]),
+        skidRearLeft: Object.freeze([-MD500_SPECS.skidHalfTrackX, MD500_SPECS.skidBottomY, MD500_SPECS.skidRearZ]),
+        skidRearRight: Object.freeze([MD500_SPECS.skidHalfTrackX, MD500_SPECS.skidBottomY, MD500_SPECS.skidRearZ])
+      }),
+      contactHeightM: -MD500_SPECS.skidBottomY,
+      skidHeightM: -MD500_SPECS.skidBottomY,
+      maxRunwaySlopeDeg: 10
+    }),
+    camera: Object.freeze({
+      cockpitOffset: Object.freeze([0.32, 0.25, -0.78]),
+      chaseDistance: 13.5,
+      chaseHeight: 3.8
+    }),
+    dimensions: Object.freeze({
+      wingspanM: MD500_SPECS.rotorRadiusM * 2,
+      lengthM: 9.4,
+      heightM: 2.86
+    }),
+    audio: Object.freeze({
+      synth: "helicopter",
+      engineType: "turboshaft",
+      rotorBlades: MD500_SPECS.rotorBlades,
+      nominalRpm: MD500_SPECS.rotorNominalRpm
+    }),
+    controls: Object.freeze({
+      type: "helicopter",
+      axes: Object.freeze({
+        collective: "throttle",
+        cyclicPitch: "elevator",
+        cyclicRoll: "aileron",
+        antiTorque: "rudder"
+      })
+    }),
+    hud: Object.freeze({
+      mode: "helicopter"
+    }),
+    model: Object.freeze({
+      urlPath: "models/md500.glb",
+      skidBottomY: MD500_SPECS.skidBottomY,
+      mainRotorNode: "MainRotor",
+      tailRotorNode: "TailRotor",
+      tailBeaconPosition: Object.freeze([0, 1.32, 4.78]),
+      interiorClutterPattern: "^Object_(12|13|14|15)$"
+    }),
+    envelope: Object.freeze({
+      maxClimbRateFpm: 1700,
+      minRunwayM: 15,
+      canHover: true,
+      vtol: true
+    }),
+    runwayRequirements: Object.freeze({
+      minLengthM: 15,
+      allowUnpaved: true,
+      allowMilitary: true,
+      allowHelipad: true
+    })
+  });
+  var MD500_AIRCRAFT_SPEC = Object.freeze({
+    id: "MD500",
+    type: "helicopter",
+    name: "MD 500",
+    massKg: MD500_SPECS.massKg,
+    cruiseKts: 135,
+    maxKts: 152,
+    ceilingFt: 16e3,
+    minRunwayM: 15,
+    limitLoad: Object.freeze({ min: -0.5, max: 3.5 }),
+    ultimateLoad: Object.freeze({ min: -0.75, max: 5.25 }),
+    hardLandingGThreshold: 1.8,
+    crashGThreshold: 3.2,
+    vtol: true
+  });
+
   // node_modules/@stlim0727/flightsim-core/src/config/aircraftConfigs.js
   var BOEING_737_800 = {
     configurationLimits: { flap: [0, 250, 250, 200, 195, 175, 162], gearOperating: 235, gearExtended: 320 },
@@ -522,6 +1098,16 @@
       gearDrag: 0.03,
       spoilerDrag: 0.08,
       transonicMachBuffet: 0.95,
+      waveDragTable: [
+        [0, 0],
+        [0.85, 0],
+        [0.95, 5e-3],
+        [1.05, 0.022],
+        [1.2, 0.024],
+        [1.6, 0.018],
+        [2.05, 0.016],
+        [2.5, 0.02]
+      ],
       cm0: 0,
       cma: -0.45,
       cmDe: -1.8,
@@ -552,7 +1138,15 @@
       baseFuelFlowKgPerHour: 600,
       maxFuelFlowKgPerHour: 4500,
       fuelCapacityKg: 3200,
-      momentArmMeters: 0
+      momentArmMeters: 0,
+      machThrustLapse: [
+        [0, 1],
+        [0.8, 0.95],
+        [1.2, 1.05],
+        [1.8, 1.15],
+        [2.05, 1.05],
+        [2.2, 0.75]
+      ]
     },
     // 4. Landing Gear & Ground Interaction
     landingGear: {
@@ -708,8 +1302,8 @@
           localPos: { x: 0, y: -1.1, z: -1.5 },
           wheelRadius: 0.2,
           restLength: 0.5,
-          kSpring: 12e4,
-          cDamper: 15e3,
+          kSpring: 24e3,
+          cDamper: 2500,
           isSteerable: true,
           maxSteeringDeg: 30
         },
@@ -719,8 +1313,8 @@
           localPos: { x: -1.05, y: -1.15, z: 0.4 },
           wheelRadius: 0.25,
           restLength: 0.5,
-          kSpring: 18e4,
-          cDamper: 2e4,
+          kSpring: 35e3,
+          cDamper: 3500,
           isSteerable: false
         },
         {
@@ -729,8 +1323,8 @@
           localPos: { x: 1.05, y: -1.15, z: 0.4 },
           wheelRadius: 0.25,
           restLength: 0.5,
-          kSpring: 18e4,
-          cDamper: 2e4,
+          kSpring: 35e3,
+          cDamper: 3500,
           isSteerable: false
         }
       ],
@@ -753,780 +1347,15 @@
       gearLookTarget: { x: 0, y: -0.8, z: -0.2 }
     }
   };
-  var AIRBUS_A320 = {
-    configurationLimits: { flap: [0, 230, 200, 177], gearOperating: 250, gearExtended: 280 },
-    id: "A320",
-    name: "Airbus A320-200",
-    description: "Twin-engine narrow-body jet airliner with CFM56-5B high-bypass turbofans",
-    massProperties: {
-      emptyWeightKg: 42600,
-      maxTakeoffWeightKg: 77e3,
-      currentMassKg: 68e3,
-      Ixx: 17e5,
-      Iyy: 366e4,
-      Izz: 507e4
-    },
-    massDistribution: {
-      referenceMassKg: 68e3,
-      initialFuelKg: 13970,
-      initialPayloadKg: 11430,
-      tanks: [
-        { id: "main", capacityKg: 19e3, priority: 0, position: { x: 0, y: 0, z: 0 } }
-      ],
-      stations: [
-        { id: "payload", capacityKg: 77e3, position: { x: 0, y: 0, z: 0 } }
-      ]
-    },
-    aerodynamics: {
-      wingspanM: 35.8,
-      wingAreaM2: 122.6,
-      meanChordM: 4.19,
-      tailArmM: 12.18,
-      tailAreaM2: 31.48,
-      tailInducedFactor: 0.1,
-      oswaldEfficiency: 0.83,
-      cl0Clean: 0.24,
-      claPerRad: 5.45,
-      alphaStallDeg: 14.6,
-      clFlapBoostMax: 0.95,
-      spoilerLiftDump: 0.38,
-      cd0Clean: 0.0195,
-      gearDrag: 0.024,
-      spoilerDrag: 0.075,
-      transonicMachBuffet: 0.78,
-      cm0: -0.02,
-      cma: -0.9,
-      cmDe: -1.45,
-      cmQ: -26,
-      clBeta: -0.14,
-      clDa: 0.18,
-      clP: -0.65,
-      cnBeta: -0.22,
-      cnDr: -0.12,
-      cnR: -0.32,
-      adverseYaw: -0.025,
-      flapAngles: [0, 10, 25, 40]
-    },
-    stallWarning: { type: "stickShaker", marginDeg: 2 },
-    propulsion: {
-      numEngines: 2,
-      engineName: "CFM56-5B4 Turbofans",
-      maxStaticThrustPerEngineN: 12e4,
-      idleN1Percent: 22,
-      togaN1Percent: 100,
-      spoolUpTimeSec: 3.2,
-      spoolDownTimeSec: 2.4,
-      reverseThrustEfficiency: 0.45,
-      baseFuelFlowKgPerHour: 360,
-      maxFuelFlowKgPerHour: 2575,
-      fuelCapacityKg: 19e3
-    },
-    landingGear: {
-      isFixed: false,
-      cgGroundHeightM: 3.5,
-      gearTransitTimeSec: 8,
-      contacts: [
-        {
-          id: "nose",
-          name: "Nose Gear",
-          localPos: { x: 0, y: -3.27, z: -12.5 },
-          wheelRadius: 0.38,
-          restLength: 0.9,
-          kSpring: 432700,
-          cDamper: 48700,
-          isSteerable: true,
-          maxSteeringDeg: 55
-        },
-        {
-          id: "mainLeft",
-          name: "Left Main Gear",
-          localPos: { x: -3.2, y: -3.3, z: 0.9 },
-          wheelRadius: 0.48,
-          restLength: 0.9,
-          kSpring: 875700,
-          cDamper: 73100,
-          isSteerable: false
-        },
-        {
-          id: "mainRight",
-          name: "Right Main Gear",
-          localPos: { x: 3.2, y: -3.3, z: 0.9 },
-          wheelRadius: 0.48,
-          restLength: 0.9,
-          kSpring: 875700,
-          cDamper: 73100,
-          isSteerable: false
-        }
-      ],
-      rollingFriction: 0.02,
-      maxBrakingFriction: 0.45,
-      tireLateralFriction: 0.75
-    },
-    cockpit: {
-      hasPhotoCockpit: true,
-      captainEyePos: { x: -0.303, y: 0.88, z: -12.35 },
-      portraitEyeX: -0.303,
-      portraitEyeY: 0.88,
-      defaultLookPitchRad: -0.08,
-      defaultFov: 68,
-      exteriorFov: 55,
-      chaseDistance: 55,
-      chaseHeight: 10.5,
-      droneDistance: 38,
-      droneHeight: 11.5,
-      gearCamOffset: { x: 2.2, y: -2.4, z: 6.2 },
-      gearLookTarget: { x: -0.5, y: -1.9, z: -2.5 }
-    }
-  };
-  var BOEING_747_400 = {
-    configurationLimits: { flap: [0, 250, 205, 180], gearOperating: 235, gearExtended: 320 },
-    id: "B747",
-    name: "Boeing 747-400",
-    description: "Four-engine wide-body commercial airliner with GE CF6-80C2 high-bypass turbofans",
-    massProperties: {
-      emptyWeightKg: 179014,
-      maxTakeoffWeightKg: 396893,
-      currentMassKg: 32e4,
-      Ixx: 2592e4,
-      Iyy: 8106e4,
-      Izz: 9508e4
-    },
-    massDistribution: {
-      referenceMassKg: 396893,
-      initialFuelKg: 77542,
-      initialPayloadKg: 63444,
-      tanks: [
-        { id: "main", capacityKg: 173480, priority: 0, position: { x: 0, y: 0, z: 0 } }
-      ],
-      stations: [
-        { id: "payload", capacityKg: 396893, position: { x: 0, y: 0, z: 0 } }
-      ]
-    },
-    aerodynamics: {
-      wingspanM: 64.44,
-      wingAreaM2: 525,
-      meanChordM: 8.32,
-      tailArmM: 26.4,
-      tailAreaM2: 134.8,
-      tailInducedFactor: 0.1,
-      oswaldEfficiency: 0.8,
-      cl0Clean: 0.26,
-      claPerRad: 5.05,
-      alphaStallDeg: 14.9,
-      clFlapBoostMax: 0.95,
-      spoilerLiftDump: 0.38,
-      cd0Clean: 0.0215,
-      gearDrag: 0.024,
-      spoilerDrag: 0.075,
-      transonicMachBuffet: 0.82,
-      cm0: -0.02,
-      cma: -0.9,
-      cmDe: -1.45,
-      cmQ: -36.1,
-      clBeta: -0.14,
-      clDa: 0.116,
-      clP: -0.827,
-      cnBeta: -0.22,
-      cnDr: -0.107,
-      cnR: -0.368,
-      adverseYaw: -0.025,
-      flapAngles: [0, 10, 25, 40]
-    },
-    stallWarning: { type: "stickShaker", marginDeg: 2 },
-    propulsion: {
-      numEngines: 4,
-      engineName: "GE CF6-80C2B5F Turbofans",
-      maxStaticThrustPerEngineN: 276e3,
-      idleN1Percent: 22,
-      togaN1Percent: 100,
-      spoolUpTimeSec: 3.5,
-      spoolDownTimeSec: 2.6,
-      reverseThrustEfficiency: 0.45,
-      baseFuelFlowKgPerHour: 1696,
-      maxFuelFlowKgPerHour: 12120,
-      fuelCapacityKg: 173480
-    },
-    landingGear: {
-      isFixed: false,
-      cgGroundHeightM: 4.8,
-      gearTransitTimeSec: 10,
-      contacts: [
-        {
-          id: "nose",
-          name: "Nose Gear",
-          localPos: { x: 0, y: -4.5, z: -20 },
-          wheelRadius: 0.61,
-          restLength: 1.44,
-          kSpring: 2036e3,
-          cDamper: 105600,
-          isSteerable: true,
-          maxSteeringDeg: 55
-        },
-        {
-          id: "mainLeft",
-          name: "Left Main Gear",
-          localPos: { x: -5.12, y: -4.55, z: 1.44 },
-          wheelRadius: 0.77,
-          restLength: 1.44,
-          kSpring: 412e4,
-          cDamper: 158400,
-          isSteerable: false
-        },
-        {
-          id: "mainRight",
-          name: "Right Main Gear",
-          localPos: { x: 5.12, y: -4.55, z: 1.44 },
-          wheelRadius: 0.77,
-          restLength: 1.44,
-          kSpring: 412e4,
-          cDamper: 158400,
-          isSteerable: false
-        }
-      ],
-      rollingFriction: 0.02,
-      maxBrakingFriction: 0.45,
-      tireLateralFriction: 0.75
-    },
-    cockpit: {
-      hasPhotoCockpit: true,
-      captainEyePos: { x: -0.42, y: 2.8, z: -24.5 },
-      portraitEyeX: -0.42,
-      portraitEyeY: 2.8,
-      defaultLookPitchRad: -0.08,
-      defaultFov: 68,
-      exteriorFov: 55,
-      chaseDistance: 85,
-      chaseHeight: 16,
-      droneDistance: 60,
-      droneHeight: 18,
-      gearCamOffset: { x: 3.5, y: -3.5, z: 10 },
-      gearLookTarget: { x: -0.5, y: -2.5, z: -4 }
-    }
-  };
-  var DC10_30 = {
-    configurationLimits: { flap: [0, 250, 205, 180], gearOperating: 235, gearExtended: 270 },
-    id: "DC10",
-    name: "McDonnell Douglas DC-10-30",
-    description: "Three-engine wide-body jet airliner with two underwing turbofans and one tail-mounted engine",
-    massProperties: {
-      emptyWeightKg: 121563,
-      maxTakeoffWeightKg: 259460,
-      currentMassKg: 215e3,
-      Ixx: 1065e4,
-      Iyy: 366e5,
-      Izz: 414e5
-    },
-    massDistribution: {
-      referenceMassKg: 259460,
-      initialFuelKg: 51390,
-      initialPayloadKg: 42047,
-      tanks: [
-        { id: "main", capacityKg: 111100, priority: 0, position: { x: 0, y: 0, z: 0 } }
-      ],
-      stations: [
-        { id: "payload", capacityKg: 259460, position: { x: 0, y: 0, z: 0 } }
-      ]
-    },
-    aerodynamics: {
-      wingspanM: 50.4,
-      wingAreaM2: 367.7,
-      meanChordM: 7.5,
-      tailArmM: 21.6,
-      tailAreaM2: 94.4,
-      tailInducedFactor: 0.1,
-      oswaldEfficiency: 0.78,
-      cl0Clean: 0.25,
-      claPerRad: 4.95,
-      alphaStallDeg: 14.6,
-      clFlapBoostMax: 0.9,
-      spoilerLiftDump: 0.38,
-      cd0Clean: 0.0225,
-      gearDrag: 0.024,
-      spoilerDrag: 0.075,
-      transonicMachBuffet: 0.8,
-      cm0: -0.02,
-      cma: -0.9,
-      cmDe: -1.45,
-      cmQ: -30.3,
-      clBeta: -0.14,
-      clDa: 0.134,
-      clP: -0.709,
-      cnBeta: -0.22,
-      cnDr: -0.112,
-      cnR: -0.336,
-      adverseYaw: -0.025,
-      flapAngles: [0, 10, 25, 40]
-    },
-    stallWarning: { type: "stickShaker", marginDeg: 2 },
-    propulsion: {
-      numEngines: 3,
-      engineName: "GE CF6-50C2 Turbofans",
-      maxStaticThrustPerEngineN: 233500,
-      idleN1Percent: 22,
-      togaN1Percent: 100,
-      spoolUpTimeSec: 3.4,
-      spoolDownTimeSec: 2.5,
-      reverseThrustEfficiency: 0.45,
-      baseFuelFlowKgPerHour: 1140,
-      maxFuelFlowKgPerHour: 8145,
-      fuelCapacityKg: 111100
-    },
-    landingGear: {
-      isFixed: false,
-      cgGroundHeightM: 4.2,
-      gearTransitTimeSec: 9,
-      contacts: [
-        {
-          id: "nose",
-          name: "Nose Gear",
-          localPos: { x: 0, y: -3.8, z: -17.6 },
-          wheelRadius: 0.53,
-          restLength: 1.27,
-          kSpring: 1368e3,
-          cDamper: 86600,
-          isSteerable: true,
-          maxSteeringDeg: 55
-        },
-        {
-          id: "mainLeft",
-          name: "Left Main Gear",
-          localPos: { x: -4.5, y: -3.85, z: 1.27 },
-          wheelRadius: 0.67,
-          restLength: 1.27,
-          kSpring: 277e4,
-          cDamper: 13e4,
-          isSteerable: false
-        },
-        {
-          id: "mainRight",
-          name: "Right Main Gear",
-          localPos: { x: 4.5, y: -3.85, z: 1.27 },
-          wheelRadius: 0.67,
-          restLength: 1.27,
-          kSpring: 277e4,
-          cDamper: 13e4,
-          isSteerable: false
-        }
-      ],
-      rollingFriction: 0.02,
-      maxBrakingFriction: 0.45,
-      tireLateralFriction: 0.75
-    },
-    cockpit: {
-      hasPhotoCockpit: true,
-      captainEyePos: { x: -0.38, y: 1.9, z: -19.2 },
-      portraitEyeX: -0.38,
-      portraitEyeY: 1.9,
-      defaultLookPitchRad: -0.08,
-      defaultFov: 68,
-      exteriorFov: 55,
-      chaseDistance: 70,
-      chaseHeight: 13,
-      droneDistance: 48,
-      droneHeight: 14.5,
-      gearCamOffset: { x: 2.8, y: -3, z: 8 },
-      gearLookTarget: { x: -0.5, y: -2, z: -3 }
-    }
-  };
-  var MD82 = {
-    configurationLimits: { flap: [0, 240, 195, 180], gearOperating: 210, gearExtended: 250 },
-    id: "MD80",
-    name: "McDonnell Douglas MD-82",
-    description: "Twin-engine narrow-body airliner with aft fuselage-mounted JT8D turbofans and T-tail",
-    massProperties: {
-      emptyWeightKg: 37300,
-      maxTakeoffWeightKg: 67812,
-      currentMassKg: 58e3,
-      Ixx: 122e4,
-      Iyy: 266e4,
-      Izz: 366e4
-    },
-    massDistribution: {
-      referenceMassKg: 58e3,
-      initialFuelKg: 11385,
-      initialPayloadKg: 9315,
-      tanks: [
-        { id: "main", capacityKg: 18944, priority: 0, position: { x: 0, y: 0, z: 0 } }
-      ],
-      stations: [
-        { id: "payload", capacityKg: 67812, position: { x: 0, y: 0, z: 0 } }
-      ]
-    },
-    aerodynamics: {
-      wingspanM: 32.82,
-      wingAreaM2: 112.3,
-      meanChordM: 3.62,
-      tailArmM: 11.25,
-      tailAreaM2: 28.84,
-      tailInducedFactor: 0.1,
-      oswaldEfficiency: 0.81,
-      cl0Clean: 0.23,
-      claPerRad: 5.15,
-      alphaStallDeg: 14,
-      clFlapBoostMax: 0.92,
-      spoilerLiftDump: 0.38,
-      cd0Clean: 0.0205,
-      gearDrag: 0.024,
-      spoilerDrag: 0.075,
-      transonicMachBuffet: 0.78,
-      cm0: -0.02,
-      cma: -0.9,
-      cmDe: -1.53,
-      cmQ: -27.4,
-      clBeta: -0.14,
-      clDa: 0.167,
-      clP: -0.62,
-      cnBeta: -0.22,
-      cnDr: -0.123,
-      cnR: -0.32,
-      adverseYaw: -0.025,
-      flapAngles: [0, 10, 25, 40]
-    },
-    stallWarning: { type: "stickShaker", marginDeg: 2 },
-    propulsion: {
-      numEngines: 2,
-      engineName: "P&W JT8D-217C Turbofans",
-      maxStaticThrustPerEngineN: 93e3,
-      idleN1Percent: 22,
-      togaN1Percent: 100,
-      spoolUpTimeSec: 3.1,
-      spoolDownTimeSec: 2.3,
-      reverseThrustEfficiency: 0.45,
-      baseFuelFlowKgPerHour: 307,
-      maxFuelFlowKgPerHour: 2195,
-      fuelCapacityKg: 18944
-    },
-    landingGear: {
-      isFixed: false,
-      cgGroundHeightM: 3.2,
-      gearTransitTimeSec: 7.5,
-      contacts: [
-        {
-          id: "nose",
-          name: "Nose Gear",
-          localPos: { x: 0, y: -3, z: -11.5 },
-          wheelRadius: 0.35,
-          restLength: 0.82,
-          kSpring: 369e3,
-          cDamper: 45e3,
-          isSteerable: true,
-          maxSteeringDeg: 55
-        },
-        {
-          id: "mainLeft",
-          name: "Left Main Gear",
-          localPos: { x: -2.93, y: -3.05, z: 0.82 },
-          wheelRadius: 0.44,
-          restLength: 0.82,
-          kSpring: 747e3,
-          cDamper: 67500,
-          isSteerable: false
-        },
-        {
-          id: "mainRight",
-          name: "Right Main Gear",
-          localPos: { x: 2.93, y: -3.05, z: 0.82 },
-          wheelRadius: 0.44,
-          restLength: 0.82,
-          kSpring: 747e3,
-          cDamper: 67500,
-          isSteerable: false
-        }
-      ],
-      rollingFriction: 0.02,
-      maxBrakingFriction: 0.45,
-      tireLateralFriction: 0.75
-    },
-    cockpit: {
-      hasPhotoCockpit: true,
-      captainEyePos: { x: -0.29, y: 0.82, z: -11.8 },
-      portraitEyeX: -0.29,
-      portraitEyeY: 0.82,
-      defaultLookPitchRad: -0.08,
-      defaultFov: 68,
-      exteriorFov: 55,
-      chaseDistance: 50,
-      chaseHeight: 9.8,
-      droneDistance: 36,
-      droneHeight: 10.8,
-      gearCamOffset: { x: 2, y: -2.2, z: 5.8 },
-      gearLookTarget: { x: -0.5, y: -1.8, z: -2.2 }
-    }
-  };
-  var CONCORDE = {
-    configurationLimits: { flap: [], gearOperating: 270, gearExtended: 270 },
-    id: "CONCORDE",
-    name: "A\xE9rospatiale/BAC Concorde",
-    description: "Supersonic passenger airliner featuring ogival delta wing and four Rolls-Royce/Snecma Olympus 593 turbojets with reheat",
-    massProperties: {
-      emptyWeightKg: 78700,
-      maxTakeoffWeightKg: 185070,
-      currentMassKg: 15e4,
-      Ixx: 1916e3,
-      Iyy: 1783e4,
-      Izz: 1535e4
-    },
-    massDistribution: {
-      referenceMassKg: 185070,
-      initialFuelKg: 39215,
-      initialPayloadKg: 32085,
-      tanks: [
-        { id: "main", capacityKg: 95680, priority: 0, position: { x: 0, y: 0, z: 0 } }
-      ],
-      stations: [
-        { id: "payload", capacityKg: 185070, position: { x: 0, y: 0, z: 0 } }
-      ]
-    },
-    aerodynamics: {
-      wingspanM: 25.6,
-      wingAreaM2: 358.25,
-      meanChordM: 15.5,
-      tailArmM: 18.1,
-      tailAreaM2: 92,
-      tailInducedFactor: 0.1,
-      oswaldEfficiency: 0.65,
-      cl0Clean: 0.12,
-      claPerRad: 3.2,
-      alphaStallDeg: 20.6,
-      clFlapBoostMax: 0,
-      spoilerLiftDump: 0.25,
-      cd0Clean: 0.0175,
-      gearDrag: 0.024,
-      spoilerDrag: 0.075,
-      transonicMachBuffet: 1.15,
-      cm0: -0.02,
-      cma: -0.9,
-      cmDe: -1.63,
-      cmQ: -24.5,
-      clBeta: -0.14,
-      clDa: 0.193,
-      clP: -0.53,
-      cnBeta: -0.22,
-      cnDr: -0.128,
-      cnR: -0.304,
-      adverseYaw: -0.025,
-      flapAngles: [0, 0, 0, 0]
-    },
-    stallWarning: { type: "stickShaker", marginDeg: 3 },
-    propulsion: {
-      numEngines: 4,
-      engineName: "Olympus 593 Mk 610 Turbojets",
-      maxStaticThrustPerEngineN: 169300,
-      idleN1Percent: 22,
-      togaN1Percent: 100,
-      spoolUpTimeSec: 3,
-      spoolDownTimeSec: 2.2,
-      reverseThrustEfficiency: 0.25,
-      baseFuelFlowKgPerHour: 795,
-      maxFuelFlowKgPerHour: 5680,
-      fuelCapacityKg: 95680
-    },
-    landingGear: {
-      isFixed: false,
-      cgGroundHeightM: 3.8,
-      gearTransitTimeSec: 8.5,
-      contacts: [
-        {
-          id: "nose",
-          name: "Nose Gear",
-          localPos: { x: 0, y: -3.5, z: -15.5 },
-          wheelRadius: 0.45,
-          restLength: 1,
-          kSpring: 954e3,
-          cDamper: 72400,
-          isSteerable: true,
-          maxSteeringDeg: 55
-        },
-        {
-          id: "mainLeft",
-          name: "Left Main Gear",
-          localPos: { x: -3.8, y: -3.55, z: 1.1 },
-          wheelRadius: 0.58,
-          restLength: 1,
-          kSpring: 193e4,
-          cDamper: 108600,
-          isSteerable: false
-        },
-        {
-          id: "mainRight",
-          name: "Right Main Gear",
-          localPos: { x: 3.8, y: -3.55, z: 1.1 },
-          wheelRadius: 0.58,
-          restLength: 1,
-          kSpring: 193e4,
-          cDamper: 108600,
-          isSteerable: false
-        }
-      ],
-      rollingFriction: 0.02,
-      maxBrakingFriction: 0.45,
-      tireLateralFriction: 0.75
-    },
-    cockpit: {
-      hasPhotoCockpit: true,
-      captainEyePos: { x: -0.32, y: 1.2, z: -20.5 },
-      portraitEyeX: -0.32,
-      portraitEyeY: 1.2,
-      defaultLookPitchRad: -0.08,
-      defaultFov: 68,
-      exteriorFov: 55,
-      chaseDistance: 65,
-      chaseHeight: 11.5,
-      droneDistance: 45,
-      droneHeight: 12.5,
-      gearCamOffset: { x: 2.5, y: -2.6, z: 7.2 },
-      gearLookTarget: { x: -0.5, y: -1.9, z: -2.8 }
-    }
-  };
-  var CANADAIR_CL215 = {
-    configurationLimits: { flap: [0, 140, 120, 105] },
-    id: "CL215",
-    name: "Canadair CL-215 Amphibian",
-    description: "Twin-engine amphibious flying boat designed for aerial firefighting and water landings",
-    isAmphibious: true,
-    massProperties: {
-      emptyWeightKg: 12220,
-      maxTakeoffWeightKg: 19731,
-      currentMassKg: 17100,
-      Ixx: 273e3,
-      Iyy: 231e3,
-      Izz: 565e3
-    },
-    massDistribution: {
-      referenceMassKg: 17100,
-      initialFuelKg: 2684,
-      initialPayloadKg: 2196,
-      tanks: [
-        { id: "main", capacityKg: 4250, priority: 0, position: { x: 0, y: 0, z: 0 } }
-      ],
-      stations: [
-        { id: "payload", capacityKg: 19731, position: { x: 0, y: 0, z: 0 } }
-      ]
-    },
-    aerodynamics: {
-      wingspanM: 28.6,
-      wingAreaM2: 100.33,
-      meanChordM: 3.54,
-      tailArmM: 6.1,
-      tailAreaM2: 25.8,
-      tailInducedFactor: 0.1,
-      oswaldEfficiency: 0.75,
-      cl0Clean: 0.32,
-      claPerRad: 5,
-      alphaStallDeg: 14.9,
-      clFlapBoostMax: 0.85,
-      spoilerLiftDump: 0.3,
-      cd0Clean: 0.034,
-      gearDrag: 0.024,
-      spoilerDrag: 0.075,
-      transonicMachBuffet: 0.5,
-      cm0: -0.02,
-      cma: -0.9,
-      cmDe: -1.71,
-      cmQ: -23.1,
-      clBeta: -0.14,
-      clDa: 0.175,
-      clP: -0.53,
-      cnBeta: -0.22,
-      cnDr: -0.133,
-      cnR: -0.272,
-      adverseYaw: -0.025,
-      flapAngles: [0, 10, 25, 40]
-    },
-    stallWarning: { type: "stickShaker", marginDeg: 2 },
-    propulsion: {
-      numEngines: 2,
-      engineName: "Pratt & Whitney R-2800-83AM Radials",
-      maxStaticThrustPerEngineN: 31e3,
-      idleN1Percent: 18,
-      togaN1Percent: 100,
-      spoolUpTimeSec: 2,
-      spoolDownTimeSec: 1.6,
-      reverseThrustEfficiency: 0.35,
-      baseFuelFlowKgPerHour: 90,
-      maxFuelFlowKgPerHour: 647,
-      fuelCapacityKg: 4250
-    },
-    landingGear: {
-      isFixed: true,
-      cgGroundHeightM: 2.8,
-      gearTransitTimeSec: 0.1,
-      bodySupportPoints: [
-        { id: "belly", key: "belly:0", position: [0, -1.8, -4.8], weight: 1 / 3 },
-        { id: "belly", key: "belly:1", position: [0, -1.8, 0], weight: 1 / 3 },
-        { id: "belly", key: "belly:2", position: [0, -1.6, 4.8], weight: 1 / 3 },
-        { id: "nose", key: "nose:3", position: [0, -1.5, -8.8], weight: 1 },
-        { id: "tail", key: "tail:4", position: [0, -0.8, 10.5], weight: 1 },
-        { id: "wingL", key: "wingL:5", position: [-13.5, -1, 0.5], weight: 1 },
-        { id: "wingR", key: "wingR:6", position: [13.5, -1, 0.5], weight: 1 }
-      ],
-      contacts: [
-        {
-          id: "nose",
-          name: "Nose Gear",
-          localPos: { x: 0, y: -2.6, z: -10 },
-          wheelRadius: 0.3,
-          restLength: 0.72,
-          kSpring: 108800,
-          cDamper: 24400,
-          isSteerable: true,
-          maxSteeringDeg: 55
-        },
-        {
-          id: "mainLeft",
-          name: "Left Main Gear",
-          localPos: { x: -2.56, y: -2.65, z: 0.72 },
-          wheelRadius: 0.38,
-          restLength: 0.72,
-          kSpring: 22e4,
-          cDamper: 36600,
-          isSteerable: false
-        },
-        {
-          id: "mainRight",
-          name: "Right Main Gear",
-          localPos: { x: 2.56, y: -2.65, z: 0.72 },
-          wheelRadius: 0.38,
-          restLength: 0.72,
-          kSpring: 22e4,
-          cDamper: 36600,
-          isSteerable: false
-        }
-      ],
-      rollingFriction: 0.02,
-      maxBrakingFriction: 0.45,
-      tireLateralFriction: 0.75
-    },
-    cockpit: {
-      hasPhotoCockpit: true,
-      captainEyePos: { x: -0.32, y: 0.9, z: -6.5 },
-      portraitEyeX: -0.32,
-      portraitEyeY: 0.9,
-      defaultLookPitchRad: -0.08,
-      defaultFov: 68,
-      exteriorFov: 55,
-      chaseDistance: 45,
-      chaseHeight: 8.5,
-      droneDistance: 32,
-      droneHeight: 9.5,
-      gearCamOffset: { x: 1.8, y: -1.8, z: 4.8 },
-      gearLookTarget: { x: -0.5, y: -1.5, z: -1.8 }
-    }
-  };
   var AIRCRAFT_REGISTRY = {
     B738: BOEING_737_800,
     F16: F16_FALCON,
     C172: CESSNA_172,
-    A320: AIRBUS_A320,
-    B747: BOEING_747_400,
-    DC10: DC10_30,
-    MD80: MD82,
-    CONCORDE,
-    CL215: CANADAIR_CL215,
-    AMPHIBIAN: CANADAIR_CL215
+    MD500: MD500_CONFIG
   };
   var DEFAULT_AIRCRAFT_ID = "B738";
   var AIRCRAFT_SPECS = Object.freeze({
+    MD500: MD500_AIRCRAFT_SPEC,
     B738: Object.freeze({
       id: "B738",
       name: "Boeing 737-800",
@@ -1585,108 +1414,6 @@
         { id: "severeHard", maxG: 2.5, maxSinkFpm: 800, labelKey: "debrief.rating.severeHard" },
         { id: "crash", minG: 2.5, minSinkFpm: 800, labelKey: "debrief.rating.damage" }
       ])
-    }),
-    A320: Object.freeze({
-      id: "A320",
-      name: "Airbus A320-200",
-      type: "airliner",
-      limitLoad: Object.freeze({ min: -1, max: 2.5, flapsDownMin: 0, flapsDownMax: 2 }),
-      ultimateLoad: Object.freeze({ min: -1.5, max: 3.75, flapsDownMin: 0, flapsDownMax: 3 }),
-      oleoStrokeM: 0.4,
-      hardLandingGThreshold: 1.55,
-      crashGThreshold: 2.1,
-      landingRatings: Object.freeze([
-        { id: "butter", maxG: 1.25, maxSinkFpm: 150, labelKey: "debrief.rating.butter" },
-        { id: "normal", maxG: 1.55, maxSinkFpm: 300, labelKey: "debrief.rating.normal" },
-        { id: "firm", maxG: 1.8, maxSinkFpm: 500, labelKey: "debrief.rating.firm" },
-        { id: "severeHard", maxG: 2.1, maxSinkFpm: 600, labelKey: "debrief.rating.severeHard" },
-        { id: "crash", minG: 2.1, minSinkFpm: 600, labelKey: "debrief.rating.damage" }
-      ])
-    }),
-    B747: Object.freeze({
-      id: "B747",
-      name: "Boeing 747-400",
-      type: "airliner",
-      limitLoad: Object.freeze({ min: -1, max: 2.5, flapsDownMin: 0, flapsDownMax: 2 }),
-      ultimateLoad: Object.freeze({ min: -1.5, max: 3.75, flapsDownMin: 0, flapsDownMax: 3 }),
-      oleoStrokeM: 0.5,
-      hardLandingGThreshold: 1.55,
-      crashGThreshold: 2.1,
-      landingRatings: Object.freeze([
-        { id: "butter", maxG: 1.25, maxSinkFpm: 150, labelKey: "debrief.rating.butter" },
-        { id: "normal", maxG: 1.55, maxSinkFpm: 300, labelKey: "debrief.rating.normal" },
-        { id: "firm", maxG: 1.8, maxSinkFpm: 500, labelKey: "debrief.rating.firm" },
-        { id: "severeHard", maxG: 2.1, maxSinkFpm: 600, labelKey: "debrief.rating.severeHard" },
-        { id: "crash", minG: 2.1, minSinkFpm: 600, labelKey: "debrief.rating.damage" }
-      ])
-    }),
-    DC10: Object.freeze({
-      id: "DC10",
-      name: "McDonnell Douglas DC-10-30",
-      type: "airliner",
-      limitLoad: Object.freeze({ min: -1, max: 2.5, flapsDownMin: 0, flapsDownMax: 2 }),
-      ultimateLoad: Object.freeze({ min: -1.5, max: 3.75, flapsDownMin: 0, flapsDownMax: 3 }),
-      oleoStrokeM: 0.45,
-      hardLandingGThreshold: 1.55,
-      crashGThreshold: 2.1,
-      landingRatings: Object.freeze([
-        { id: "butter", maxG: 1.25, maxSinkFpm: 150, labelKey: "debrief.rating.butter" },
-        { id: "normal", maxG: 1.55, maxSinkFpm: 300, labelKey: "debrief.rating.normal" },
-        { id: "firm", maxG: 1.8, maxSinkFpm: 500, labelKey: "debrief.rating.firm" },
-        { id: "severeHard", maxG: 2.1, maxSinkFpm: 600, labelKey: "debrief.rating.severeHard" },
-        { id: "crash", minG: 2.1, minSinkFpm: 600, labelKey: "debrief.rating.damage" }
-      ])
-    }),
-    MD80: Object.freeze({
-      id: "MD80",
-      name: "McDonnell Douglas MD-82",
-      type: "airliner",
-      limitLoad: Object.freeze({ min: -1, max: 2.5, flapsDownMin: 0, flapsDownMax: 2 }),
-      ultimateLoad: Object.freeze({ min: -1.5, max: 3.75, flapsDownMin: 0, flapsDownMax: 3 }),
-      oleoStrokeM: 0.38,
-      hardLandingGThreshold: 1.55,
-      crashGThreshold: 2.1,
-      landingRatings: Object.freeze([
-        { id: "butter", maxG: 1.25, maxSinkFpm: 150, labelKey: "debrief.rating.butter" },
-        { id: "normal", maxG: 1.55, maxSinkFpm: 300, labelKey: "debrief.rating.normal" },
-        { id: "firm", maxG: 1.8, maxSinkFpm: 500, labelKey: "debrief.rating.firm" },
-        { id: "severeHard", maxG: 2.1, maxSinkFpm: 600, labelKey: "debrief.rating.severeHard" },
-        { id: "crash", minG: 2.1, minSinkFpm: 600, labelKey: "debrief.rating.damage" }
-      ])
-    }),
-    CONCORDE: Object.freeze({
-      id: "CONCORDE",
-      name: "A\xE9rospatiale/BAC Concorde",
-      type: "supersonicAirliner",
-      limitLoad: Object.freeze({ min: -1, max: 2.5, flapsDownMin: -1, flapsDownMax: 2.5 }),
-      ultimateLoad: Object.freeze({ min: -1.5, max: 3.75, flapsDownMin: -1.5, flapsDownMax: 3.75 }),
-      oleoStrokeM: 0.42,
-      hardLandingGThreshold: 1.65,
-      crashGThreshold: 2.25,
-      landingRatings: Object.freeze([
-        { id: "butter", maxG: 1.25, maxSinkFpm: 150, labelKey: "debrief.rating.butter" },
-        { id: "normal", maxG: 1.65, maxSinkFpm: 350, labelKey: "debrief.rating.normal" },
-        { id: "firm", maxG: 1.95, maxSinkFpm: 550, labelKey: "debrief.rating.firm" },
-        { id: "severeHard", maxG: 2.25, maxSinkFpm: 700, labelKey: "debrief.rating.severeHard" },
-        { id: "crash", minG: 2.25, minSinkFpm: 700, labelKey: "debrief.rating.damage" }
-      ])
-    }),
-    CL215: Object.freeze({
-      id: "CL215",
-      name: "Canadair CL-215 Amphibian",
-      type: "amphibian",
-      limitLoad: Object.freeze({ min: -1, max: 3.25, flapsDownMin: 0, flapsDownMax: 2.2 }),
-      ultimateLoad: Object.freeze({ min: -1.5, max: 4.87, flapsDownMin: 0, flapsDownMax: 3.3 }),
-      oleoStrokeM: 0.35,
-      hardLandingGThreshold: 1.7,
-      crashGThreshold: 2.4,
-      landingRatings: Object.freeze([
-        { id: "smooth", maxG: 1.3, maxSinkFpm: 180, labelKey: "debrief.rating.smooth" },
-        { id: "normal", maxG: 1.7, maxSinkFpm: 380, labelKey: "debrief.rating.normal" },
-        { id: "firm", maxG: 2.1, maxSinkFpm: 580, labelKey: "debrief.rating.firm" },
-        { id: "severeHard", maxG: 2.4, maxSinkFpm: 750, labelKey: "debrief.rating.severeHard" },
-        { id: "crash", minG: 2.4, minSinkFpm: 750, labelKey: "debrief.rating.damage" }
-      ])
     })
   });
   var AircraftSpecs = AIRCRAFT_SPECS;
@@ -1699,24 +1426,6 @@
   CESSNA_172.specs = AIRCRAFT_SPECS.C172;
   CESSNA_172.hardLandingGThreshold = AIRCRAFT_SPECS.C172.hardLandingGThreshold;
   CESSNA_172.crashGThreshold = AIRCRAFT_SPECS.C172.crashGThreshold;
-  AIRBUS_A320.specs = AIRCRAFT_SPECS.A320;
-  AIRBUS_A320.hardLandingGThreshold = AIRCRAFT_SPECS.A320.hardLandingGThreshold;
-  AIRBUS_A320.crashGThreshold = AIRCRAFT_SPECS.A320.crashGThreshold;
-  BOEING_747_400.specs = AIRCRAFT_SPECS.B747;
-  BOEING_747_400.hardLandingGThreshold = AIRCRAFT_SPECS.B747.hardLandingGThreshold;
-  BOEING_747_400.crashGThreshold = AIRCRAFT_SPECS.B747.crashGThreshold;
-  DC10_30.specs = AIRCRAFT_SPECS.DC10;
-  DC10_30.hardLandingGThreshold = AIRCRAFT_SPECS.DC10.hardLandingGThreshold;
-  DC10_30.crashGThreshold = AIRCRAFT_SPECS.DC10.crashGThreshold;
-  MD82.specs = AIRCRAFT_SPECS.MD80;
-  MD82.hardLandingGThreshold = AIRCRAFT_SPECS.MD80.hardLandingGThreshold;
-  MD82.crashGThreshold = AIRCRAFT_SPECS.MD80.crashGThreshold;
-  CONCORDE.specs = AIRCRAFT_SPECS.CONCORDE;
-  CONCORDE.hardLandingGThreshold = AIRCRAFT_SPECS.CONCORDE.hardLandingGThreshold;
-  CONCORDE.crashGThreshold = AIRCRAFT_SPECS.CONCORDE.crashGThreshold;
-  CANADAIR_CL215.specs = AIRCRAFT_SPECS.CL215;
-  CANADAIR_CL215.hardLandingGThreshold = AIRCRAFT_SPECS.CL215.hardLandingGThreshold;
-  CANADAIR_CL215.crashGThreshold = AIRCRAFT_SPECS.CL215.crashGThreshold;
   function getAircraftSpecs(aircraftId) {
     return AIRCRAFT_SPECS[aircraftId] || AIRCRAFT_SPECS.B738;
   }
@@ -1724,7 +1433,7 @@
     const specs = getAircraftSpecs(aircraftId);
     const gVal = Number.isFinite(contactG) ? contactG : 1;
     const fpm = Number.isFinite(sinkRateFpm) ? sinkRateFpm : 0;
-    if (aircraftId === "B738" || aircraftId === "A320" || aircraftId === "B747" || aircraftId === "DC10" || aircraftId === "MD80" || aircraftId === "CONCORDE") {
+    if (aircraftId === "B738") {
       if (gVal > specs.crashGThreshold || fpm > 600) {
         return { rating: "crash", labelKey: "debrief.rating.damage", isHard: true, isCrash: true };
       }
@@ -1738,21 +1447,6 @@
         return { rating: "normal", labelKey: "debrief.rating.normal", isHard: false, isCrash: false };
       }
       return { rating: "butter", labelKey: "debrief.rating.butter", isHard: false, isCrash: false };
-    }
-    if (aircraftId === "CL215" || aircraftId === "AMPHIBIAN") {
-      if (gVal > specs.crashGThreshold || fpm > 700) {
-        return { rating: "crash", labelKey: "debrief.rating.damage", isHard: true, isCrash: true };
-      }
-      if (gVal > 2 || fpm > 550) {
-        return { rating: "severeHard", labelKey: "debrief.rating.severeHard", isHard: true, isCrash: false };
-      }
-      if (gVal > specs.hardLandingGThreshold || fpm > 350) {
-        return { rating: "firm", labelKey: "debrief.rating.firm", isHard: true, isCrash: false };
-      }
-      if (gVal > 1.3 || fpm >= 180) {
-        return { rating: "normal", labelKey: "debrief.rating.normal", isHard: false, isCrash: false };
-      }
-      return { rating: "smooth", labelKey: "debrief.rating.smooth", isHard: false, isCrash: false };
     }
     if (aircraftId === "F16") {
       if (gVal > specs.crashGThreshold) {
@@ -2010,6 +1704,7 @@
     // separate from the aircraft body/gear damage budgets in bodyDamage.js.
     banditIntegrity: 1
   });
+  var MAX_DAMAGE = 1;
   var COMBAT_DAMAGE_ZONES = Object.freeze([
     "nose",
     "fuselage",
@@ -2031,6 +1726,9 @@
   var _velQuat = new THREE.Quaternion();
   var _velDir = new THREE.Vector3();
   var _forward = new THREE.Vector3(0, 0, -1);
+  function addDamage(current, increment) {
+    return Math.min(MAX_DAMAGE, Math.max(0, current) + Math.max(0, increment));
+  }
   function computeAeroDamageEffects(damageZones, out = {}) {
     const nose = Math.min(1, Math.max(0, damageZones?.nose ?? 0));
     const fuselage = Math.min(1, Math.max(0, damageZones?.fuselage ?? damageZones?.belly ?? 0));
@@ -2054,6 +1752,20 @@
   // node_modules/@stlim0727/flightsim-core/src/physics/Aerodynamics.js
   function createAeroResult() {
     return { forceWorld: new THREE2.Vector3(), momentBody: new THREE2.Vector3() };
+  }
+  function interpolateDragTable(table, mach) {
+    if (!Array.isArray(table) || table.length === 0) return null;
+    if (mach <= table[0][0]) return table[0][1];
+    for (let index = 1; index < table.length; index++) {
+      const [nextMach, nextDrag] = table[index];
+      if (mach <= nextMach) {
+        const [previousMach, previousDrag] = table[index - 1];
+        if (nextMach <= previousMach) return nextDrag;
+        const fraction = (mach - previousMach) / (nextMach - previousMach);
+        return previousDrag + fraction * (nextDrag - previousDrag);
+      }
+    }
+    return table.at(-1)[1];
   }
   var Aerodynamics = class {
     constructor(config = BOEING_737_800) {
@@ -2130,9 +1842,9 @@
       this.syncMassProperties();
       this.massBaselineKg = this.mass;
       this.CL0_clean = aero.cl0Clean || 0.22;
-      this.CLa = aero.claPerRad || 5.65;
+      this.CLa = aero.claPerRad ?? aero.clAlpha ?? 5.65;
       this.alphaStallClean = THREE2.MathUtils.degToRad(aero.alphaStallDeg || 15.5);
-      this.CD0 = aero.cd0Clean || 0.0185;
+      this.CD0 = aero.cd0Clean ?? aero.cd0 ?? 0.0185;
       this.stallWarningConfig = config.stallWarning || { marginDeg: 2 };
       this.warningReferenceMass = mass.maxTakeoffWeightKg || this.mass;
       this.isStallWarning = false;
@@ -2151,6 +1863,7 @@
       this.gearDrag = aero.gearDrag ?? 0.024;
       this.spoilerDrag = aero.spoilerDrag ?? 0.075;
       this.transonicMachBuffet = aero.transonicMachBuffet ?? 0.78;
+      this.waveDragTable = aero.waveDragTable ?? null;
       if (aero.flapAngles && Array.isArray(aero.flapAngles) && aero.flapAngles.length > 0) {
         this.flapAngles = [...aero.flapAngles];
       } else {
@@ -2281,7 +1994,9 @@
       cdParasitic += 12e-4 * this.currentFlapAngle + 45e-6 * (this.currentFlapAngle ** 2 + this.flapAngleOffset ** 2);
       cdParasitic += this.gearDrag * gearState;
       cdParasitic += this.spoilerDrag * this.spoilers;
-      if (this.mach > this.transonicMachBuffet) {
+      if (this.waveDragTable) {
+        cdParasitic += interpolateDragTable(this.waveDragTable, this.mach) ?? 0;
+      } else if (this.mach > this.transonicMachBuffet) {
         cdParasitic += Math.pow(this.mach - this.transonicMachBuffet, 3.5) * 8;
       }
       if (dmg) cdParasitic += dmg.parasiticDragDelta;
@@ -2447,6 +2162,34 @@
     const n1Norm = Math.max(0, (n1 - thrustIdleFloor) / thrustN1Range);
     return Math.pow(n1Norm, 2.1);
   }
+  function lerpTable(table, x) {
+    if (!Array.isArray(table) || table.length === 0) return null;
+    if (x <= table[0][0]) return table[0][1];
+    for (let index = 1; index < table.length; index++) {
+      const [nextX, nextY] = table[index];
+      if (x <= nextX) {
+        const [previousX, previousY] = table[index - 1];
+        if (nextX <= previousX) return nextY;
+        const fraction = (x - previousX) / (nextX - previousX);
+        return previousY + fraction * (nextY - previousY);
+      }
+    }
+    return table.at(-1)[1];
+  }
+  function isaDensityRatio(altitudeMeters) {
+    const h = Math.max(0, altitudeMeters);
+    if (h <= 11e3) {
+      return Math.pow(1 - 65e-4 * h / 288.15, 4.25588);
+    }
+    const tropopauseRatio = Math.pow(216.65 / 288.15, 4.25588);
+    return tropopauseRatio * Math.exp(-9.80665 * (h - 11e3) / (287.05 * 216.65));
+  }
+  function computeRamLapse(machThrustLapse, tas, mach) {
+    if (Array.isArray(machThrustLapse) && machThrustLapse.length > 0) {
+      return lerpTable(machThrustLapse, mach) ?? 1;
+    }
+    return Math.max(0.7, 1 - tas / 300 * 0.25);
+  }
   function thrustFactorToN1(thrustFactor, idleN1 = 22, togaN1 = 100) {
     const thrustIdleFloor = Math.max(0, idleN1 - 2);
     const thrustN1Range = Math.max(1, togaN1 - thrustIdleFloor);
@@ -2458,10 +2201,12 @@
       this.throttleCommand = 0;
       this.reverserActive = false;
       this.reverserDeployment = 0;
+      this.reheatActive = false;
       this.loadConfig(config);
     }
     loadConfig(config = null) {
       const propulsion = config?.propulsion || config || {};
+      this.reheatActive = false;
       this.numEngines = propulsion.numEngines ?? 2;
       this.maxStaticThrustPerEngine = propulsion.maxStaticThrustPerEngineN ?? propulsion.maxStaticThrustPerEngine ?? 121e3;
       this.idleN1 = propulsion.idleN1Percent ?? 22;
@@ -2476,6 +2221,13 @@
       this.momentArmMeters = propulsion.momentArmMeters ?? (this.numEngines > 1 ? 4.5 : 0);
       this.baseFuelFlowKgPerHour = propulsion.baseFuelFlowKgPerHour ?? 350;
       this.maxFuelFlowKgPerHour = propulsion.maxFuelFlowKgPerHour ?? this.baseFuelFlowKgPerHour * 7.14;
+      this.machThrustLapse = Array.isArray(propulsion.machThrustLapse) ? propulsion.machThrustLapse : null;
+      this.dryThrustTable = propulsion.dryThrustTable ?? null;
+      this.reheatThrustTable = propulsion.reheatThrustTable ?? null;
+      this.thrustTableReferenceAltitudeM = Number.isFinite(propulsion.thrustTableReferenceAltitudeM) ? propulsion.thrustTableReferenceAltitudeM : 18300;
+      this.cruiseTsfcKgPerDaNHour = propulsion.cruiseTsfcKgPerDanHour ?? null;
+      this.reheatConfig = propulsion.reheat ?? null;
+      this.reheatFuelMultiplier = propulsion.reheat?.fuelFlowMultiplier ?? 1.9;
       this.n1 = new Array(this.numEngines).fill(this.idleN1);
       this.targetN1 = new Array(this.numEngines).fill(this.idleN1);
       this.n2 = new Array(this.numEngines).fill(62);
@@ -2519,6 +2271,10 @@
       }
       return this.reverserActive;
     }
+    setReheat(active) {
+      this.reheatActive = active === void 0 ? !this.reheatActive : Boolean(active);
+      return this.reheatActive;
+    }
     setReverser(active, onGround) {
       this.reverserActive = onGround && active;
     }
@@ -2548,7 +2304,9 @@
       const reverserTarget = this.reverserActive ? 1 : 0;
       this.reverserDeployment += (reverserTarget - this.reverserDeployment) * Math.min(1, dt * 2.5);
       const altitudeLapse = Math.pow(Math.max(0.1, densityRatio), 0.75);
-      const ramLapse = Math.max(0.7, 1 - tas / 300 * 0.25);
+      const speedOfSound = Math.sqrt(1.4 * 287.05 * Math.min(288.15, Math.max(216.65, 288.15 - 65e-4 * altitudeMeters)));
+      const mach = tas / speedOfSound;
+      const ramLapse = computeRamLapse(this.machThrustLapse, tas, mach);
       const fuelStarved = this.fuelKg <= 0;
       let totalThrust = 0;
       for (let i = 0; i < this.numEngines; i++) {
@@ -2567,11 +2325,26 @@
         const n1Range = Math.max(1, this.togaN1 - this.idleN1);
         const n1Fraction = Math.max(0, Math.min(1, (this.n1[i] - this.idleN1) / n1Range));
         const maxAdditionalFF = Math.max(0, this.maxFuelFlowKgPerHour - this.baseFuelFlowKgPerHour);
-        const runningFuelFlow = this.baseFuelFlowKgPerHour + Math.pow(n1Fraction, 2.5) * maxAdditionalFF * altitudeLapse;
-        const targetFF = out ? 0 : runningFuelFlow * integrity;
-        this.fuelFlow[i] += (targetFF - this.fuelFlow[i]) * Math.min(1, dt * (out ? 2 : 12));
+        let runningFuelFlow = this.baseFuelFlowKgPerHour + Math.pow(n1Fraction, 2.5) * maxAdditionalFF * altitudeLapse;
         const thrustFactor = n1ToThrustFactor(this.n1[i], this.idleN1, this.togaN1);
         let grossThrust = this.maxStaticThrustPerEngine * thrustFactor * altitudeLapse * ramLapse;
+        if (this.dryThrustTable) {
+          const dryN = lerpTable(this.dryThrustTable, mach) ?? this.maxStaticThrustPerEngine;
+          const reheatN = this.reheatThrustTable ? lerpTable(this.reheatThrustTable, mach) ?? dryN : dryN;
+          const available = this.reheatConfig?.available !== false;
+          const auto = this.reheatConfig && Number.isFinite(this.reheatConfig.autoFromMach) && Number.isFinite(this.reheatConfig.autoToMach) && mach >= this.reheatConfig.autoFromMach && mach <= this.reheatConfig.autoToMach;
+          const reheat = available && (this.reheatActive || auto) ? 1 : 0;
+          const installed = dryN + (reheatN - dryN) * reheat;
+          const refDensityRatio = Math.max(1e-4, isaDensityRatio(this.thrustTableReferenceAltitudeM));
+          const tableAltitudeLapse = Math.min(1, Math.pow(Math.max(0, densityRatio) / refDensityRatio, 0.75));
+          grossThrust = installed * Math.pow(Math.max(0, thrustFactor), 0.65) * tableAltitudeLapse;
+          if (this.cruiseTsfcKgPerDaNHour && grossThrust > 0) {
+            const tsfc = this.cruiseTsfcKgPerDaNHour * (reheat ? this.reheatFuelMultiplier : 1);
+            runningFuelFlow = grossThrust / 10 * tsfc;
+          }
+        }
+        const targetFF = out ? 0 : runningFuelFlow * integrity;
+        this.fuelFlow[i] += (targetFF - this.fuelFlow[i]) * Math.min(1, dt * (out ? 2 : 12));
         if (this.reverserDeployment > 0.05 && this.reverseThrustEfficiency > 0) {
           grossThrust = -grossThrust * this.reverseThrustEfficiency * this.reverserDeployment;
         }
@@ -2921,7 +2694,7 @@
         this.gearState = this.targetGearState;
       }
     }
-    update(dt, aircraftMesh, linearVelocity, angularVelocity, getTerrainHeight, getTerrainNormal = null, sampleIsOnRunway = null, cg = ZERO_CG, configurationAdvanced = false, sampleIsInSafetyArea = null, dynamics = null) {
+    update(dt, aircraftMesh, linearVelocity, angularVelocity, getTerrainHeight, getTerrainNormal = null, sampleIsOnRunway = null, cg = ZERO_CG, configurationAdvanced = false, sampleIsInSafetyArea = null, dynamics = null, getSurfaceVelocity = null) {
       if (!configurationAdvanced) this.advanceConfiguration(dt);
       const netForceWorld = new THREE3.Vector3(0, 0, 0);
       const netMomentBody = new THREE3.Vector3(0, 0, 0);
@@ -2971,6 +2744,12 @@
           const rWorld = scratchRWorld.copy(c.worldPos).sub(cgWorld);
           const angVelWorld = scratchAngVelWorld.copy(angularVelocity).applyQuaternion(worldQuat);
           const contactVel = scratchContactVel.copy(linearVelocity).add(angVelWorld.cross(rWorld));
+          const surfaceVelocity = getSurfaceVelocity?.(c.worldPos.x, c.worldPos.z);
+          if (surfaceVelocity) {
+            contactVel.x -= surfaceVelocity.x ?? 0;
+            contactVel.y -= surfaceVelocity.y ?? 0;
+            contactVel.z -= surfaceVelocity.z ?? 0;
+          }
           const groundSpeed = Math.sqrt(linearVelocity.x * linearVelocity.x + linearVelocity.z * linearVelocity.z);
           const sinkRate = Math.max(0, -contactVel.dot(groundNormal));
           c.sinkRateMs = sinkRate;
@@ -2993,7 +2772,8 @@
           if (normalForceMag < 0) normalForceMag = 0;
           const wheelForwardWorld = scratchWheelForward.copy(AXIS_FWD);
           if (c.isSteerable && c.damageState === "normal") {
-            wheelForwardWorld.applyAxisAngle(AXIS_Z_UP, this.steerAngle);
+            const steeringAngle = c.localPos.z > cg.z ? -this.steerAngle : this.steerAngle;
+            wheelForwardWorld.applyAxisAngle(AXIS_Z_UP, steeringAngle);
           }
           wheelForwardWorld.applyQuaternion(worldQuat);
           wheelForwardWorld.addScaledVector(groundNormal, -wheelForwardWorld.dot(groundNormal));
@@ -3094,6 +2874,12 @@
         const depth = (groundH - point2.y) * normal2.y;
         const arm2 = scratchBcArm.copy(point2).sub(cgWorld);
         const velocity2 = scratchBcVelocity.copy(angularVelocity).applyQuaternion(worldQuat).cross(arm2).add(linearVelocity);
+        const bodySurfaceVelocity = getSurfaceVelocity?.(point2.x, point2.z);
+        if (bodySurfaceVelocity) {
+          velocity2.x -= bodySurfaceVelocity.x ?? 0;
+          velocity2.y -= bodySurfaceVelocity.y ?? 0;
+          velocity2.z -= bodySurfaceVelocity.z ?? 0;
+        }
         const vNormal = velocity2.dot(normal2);
         if (depth < -5e-3 && depth - vNormal * dt <= 0) continue;
         const patchOnRunway = sampleIsOnRunway ? sampleIsOnRunway(point2.x, point2.z) : true;
@@ -3470,7 +3256,7 @@
   };
 
   // node_modules/@stlim0727/flightsim-core/src/physics/PilotPhysiology.js
-  var clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+  var clamp2 = (val, min, max) => Math.max(min, Math.min(max, val));
   var PilotPhysiology = class {
     constructor() {
       this.reset();
@@ -3488,7 +3274,6 @@
       this.responsiveness = 1;
       this.glocIncidents = 0;
       this.gFatigueAccumulator = 0;
-      this.elapsedTime = 0;
     }
     /**
      * Advance the physiological simulation by one timestep.
@@ -3496,18 +3281,15 @@
      * @param {number} dt Simulation timestep in seconds (e.g. 1/120s)
      * @param {number} gZ Vertical load factor along body vertical axis (+1.0 G in level flight)
      * @param {{ elevator: number, aileron: number, rudder: number }} rawInputs Commanded inputs (-1..1)
-     * @param {number} [simTime=null] Optional continuous simulation time (defaults to internal dt accumulator)
      */
-    update(dt, gZ, rawInputs = {}, simTime = null) {
+    update(dt, gZ, rawInputs = {}) {
       if (!Number.isFinite(dt) || dt <= 0) return;
-      this.elapsedTime += dt;
       this.gZ = Number.isFinite(gZ) ? gZ : 1;
-      const continuousTime = Number.isFinite(simTime) ? simTime : this.elapsedTime;
       const rawElevator = Number.isFinite(rawInputs.elevator) ? rawInputs.elevator : 0;
       const rawAileron = Number.isFinite(rawInputs.aileron) ? rawInputs.aileron : 0;
       const rawRudder = Number.isFinite(rawInputs.rudder) ? rawInputs.rudder : 0;
       if (this.gZ < -1.8) {
-        this.negativeGExposure = clamp(this.negativeGExposure + (-1.8 - this.gZ) * dt / 5.1, 0, 1);
+        this.negativeGExposure = clamp2(this.negativeGExposure + (-1.8 - this.gZ) * dt / 5.1, 0, 1);
       } else {
         this.negativeGExposure = Math.max(0, this.negativeGExposure - dt / 2);
       }
@@ -3566,31 +3348,26 @@
         this.effectiveElevator += (targetElevator - this.effectiveElevator) * alphaPitch;
         this.effectiveAileron += (targetAileron - this.effectiveAileron) * alphaRoll;
         this.effectiveRudder += (targetRudder - this.effectiveRudder) * alphaYaw;
-        const maxAuthority = clamp(this.consciousness + 0.3, 0.2, 1) * stuporFactor;
-        this.effectiveElevator = clamp(this.effectiveElevator, -maxAuthority, maxAuthority);
-        this.effectiveAileron = clamp(this.effectiveAileron, -maxAuthority, maxAuthority);
-        this.effectiveRudder = clamp(this.effectiveRudder, -maxAuthority, maxAuthority);
-        if (Math.abs(this.gZ) > 5.5 && this.consciousness > 0) {
-          const jitter = Math.sin(continuousTime * 35) * (Math.abs(this.gZ) - 5.5) * 0.02;
-          this.effectiveElevator = clamp(this.effectiveElevator + jitter, -maxAuthority, maxAuthority);
-          this.effectiveAileron = clamp(this.effectiveAileron + jitter, -maxAuthority, maxAuthority);
-        }
-        this.responsiveness = clamp(maxAuthority * (tauBase / tauEffective), 0, 1);
+        const maxAuthority = clamp2(this.consciousness + 0.3, 0.2, 1) * stuporFactor;
+        this.effectiveElevator = clamp2(this.effectiveElevator, -maxAuthority, maxAuthority);
+        this.effectiveAileron = clamp2(this.effectiveAileron, -maxAuthority, maxAuthority);
+        this.effectiveRudder = clamp2(this.effectiveRudder, -maxAuthority, maxAuthority);
+        this.responsiveness = clamp2(maxAuthority * (tauBase / tauEffective), 0, 1);
       }
     }
     // Visual FX Factors
     get blackout() {
       if (this.isGLOC) return 1;
       if (this.consciousness >= 0.25) return 0;
-      return clamp((0.25 - this.consciousness) / 0.25, 0, 1);
+      return clamp2((0.25 - this.consciousness) / 0.25, 0, 1);
     }
     get grayout() {
       if (this.consciousness >= 0.8) return 0;
-      return clamp((0.8 - this.consciousness) / 0.5, 0, 1);
+      return clamp2((0.8 - this.consciousness) / 0.5, 0, 1);
     }
     get tunnelVision() {
       if (this.consciousness >= 1) return 0;
-      return clamp((1 - this.consciousness) * 1.4, 0, 1);
+      return clamp2((1 - this.consciousness) * 1.4, 0, 1);
     }
     get redout() {
       return this.negativeGExposure;
@@ -3738,7 +3515,7 @@
   }
 
   // node_modules/@stlim0727/flightsim-core/src/physics/TrimSolver.js
-  var clamp2 = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  var clamp3 = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   var MAX_ELEVATOR_RAD = Math.PI / 9;
   function solveLinear(a, b) {
     const rows = a.map((r, i) => [...r, b[i]]);
@@ -3771,7 +3548,7 @@
     });
     if (!(tas > 1) || !(mass > 0) || !Number.isFinite(tas + mass)) return reject("airspeed");
     const gamma = (state.flightPathAngleDeg ?? 0) * Math.PI / 180;
-    const flapIndex = clamp2(Math.round(state.flapsIndex ?? aero.flapsIndex ?? 0), 0, aero.flapAngles.length - 1);
+    const flapIndex = clamp3(Math.round(state.flapsIndex ?? aero.flapsIndex ?? 0), 0, aero.flapAngles.length - 1);
     const flap = state.flapAngle ?? aero.flapAngles[flapIndex];
     const gear = state.gearState ?? 0, spoilers = state.spoilers ?? 0;
     const q = 0.5 * atmos.density * tas * tas, qS = q * aero.wingArea;
@@ -3815,7 +3592,7 @@
       }
       const step = solveLinear(jac, error.map((v) => -v));
       if (!step) return reject("convergence");
-      x = x.map((v, j) => v + clamp2(step[j], -0.5, 0.5));
+      x = x.map((v, j) => v + clamp3(step[j], -0.5, 0.5));
     }
     error = residual(x);
     if (!x.every(Number.isFinite) || Math.max(...error.map(Math.abs)) > 1e-6) return reject("convergence");
@@ -3823,14 +3600,15 @@
     const cl = cl0 + aero.CLa * alpha;
     if (alpha >= alphaStall || cl >= 0.95 * clMax || alpha <= -alphaStall) return reject("stall");
     const thrustRequired = thrustRatio * qS;
-    const scale = Math.max(1, engines.numEngines ?? 2) * engines.maxStaticThrustPerEngine * Math.max(0.1, atmos.densityRatio) ** 0.75 * Math.max(0.7, 1 - tas / 300 * 0.25);
+    const ramLapse = computeRamLapse(engines.machThrustLapse, tas, mach);
+    const scale = Math.max(1, engines.numEngines ?? 2) * engines.maxStaticThrustPerEngine * Math.max(0.1, atmos.densityRatio) ** 0.75 * ramLapse;
     const idleN1 = engines.idleN1 ?? 22, maxN1 = engines.togaN1 ?? 100;
     const thrustFactor = Math.max(0, thrustRequired) / scale;
     const n1 = thrustFactorToN1(thrustFactor, idleN1, maxN1);
     const rawThrottle = (n1 - idleN1) / (maxN1 - idleN1);
     if (rawThrottle > 1) return { ...reject("thrust"), throttle: 1, thrustRequiredN: thrustRequired };
     const sensitivity = aero.tuning?.elevatorSensitivity ?? 1;
-    const elevator = clamp2(elevatorEffective / (MAX_ELEVATOR_RAD * sensitivity), -1, 1);
+    const elevator = clamp3(elevatorEffective / (MAX_ELEVATOR_RAD * sensitivity), -1, 1);
     const pitchTrimDeg = (elevatorEffective - elevator * MAX_ELEVATOR_RAD * sensitivity) / TRIM_WHEEL_AUTHORITY * 180 / Math.PI;
     const handsOffTrimDegRaw = elevatorEffective / TRIM_WHEEL_AUTHORITY * 180 / Math.PI;
     const surfaceLimited = Math.abs(elevatorEffective) > MAX_ELEVATOR_RAD * sensitivity;
@@ -3842,12 +3620,12 @@
       clMax,
       cd: result.drag / qS,
       elevator,
-      pitchTrimDeg: clamp2(pitchTrimDeg, -5, 12),
+      pitchTrimDeg: clamp3(pitchTrimDeg, -5, 12),
       handsOffTrimDegRaw,
-      handsOffTrimDeg: clamp2(handsOffTrimDegRaw, -5, 12),
+      handsOffTrimDeg: clamp3(handsOffTrimDegRaw, -5, 12),
       handsOffFeasible: handsOffTrimDegRaw >= -5 && handsOffTrimDegRaw <= 12 && !surfaceLimited && rawThrottle >= 0,
       surfaceLimited,
-      throttle: clamp2(rawThrottle, 0, 1),
+      throttle: clamp3(rawThrottle, 0, 1),
       thrustN: Math.max(0, thrustRequired),
       tas,
       mach,
@@ -4088,6 +3866,7 @@
       const isRunwaySafetyArea = environment.isRunwaySafetyArea ?? defaultRunwayCheck;
       const getWaterLevel = environment.getWaterLevel ?? defaultWaterLevel;
       const getWindWorld = environment.getWindWorld ?? null;
+      const getGroundVelocity = environment.getGroundVelocity ?? null;
       const events = [];
       this.transform.position.copy(this.position);
       this.transform.quaternion.copy(this.quaternion);
@@ -4245,7 +4024,8 @@
         this.aero.cg,
         true,
         isRunwaySafetyArea,
-        dynamics
+        dynamics,
+        getGroundVelocity
       );
       const stepEuler = this._intEuler.setFromQuaternion(this.quaternion, "YXZ");
       const stepPitchDeg = THREE8.MathUtils.radToDeg(stepEuler.x);
@@ -4803,7 +4583,7 @@
     const wrapped = ((deltaDeg + 180) % 360 + 360) % 360 - 180;
     return wrapped === -180 && deltaDeg >= 180 ? 180 : wrapped;
   }
-  function clamp3(v, lo, hi) {
+  function clamp4(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
   }
   function autopilotState(input, out = {}) {
@@ -4820,7 +4600,7 @@
     if (q) {
       const { x, y, z, w } = q;
       const m23 = 2 * (y * z - w * x);
-      out.pitchDeg = Math.asin(-clamp3(m23, -1, 1)) * 180 / Math.PI;
+      out.pitchDeg = Math.asin(-clamp4(m23, -1, 1)) * 180 / Math.PI;
       out.rollDeg = Math.abs(m23) < 0.9999999 ? -Math.atan2(2 * (x * y + w * z), 1 - 2 * (x * x + z * z)) * 180 / Math.PI : 0;
       const forwardX = w * (-2 * y) - z * (2 * x);
       const forwardZ = -1 + x * (2 * x) - y * (-2 * y);
@@ -5023,7 +4803,7 @@
         if (!dev || dev.distanceToThresholdM <= 0) {
           this.lateralMode = null;
         } else {
-          const headingError = wrapHeading(dev.courseDeg - telemetry.headingDeg) - clamp3(dev.crossTrackM * 0.05, -25, 25);
+          const headingError = wrapHeading(dev.courseDeg - telemetry.headingDeg) - clamp4(dev.crossTrackM * 0.05, -25, 25);
           out.aileron = this.bankCommand(headingError, telemetry.rollDeg);
         }
       } else if (this.lateralMode === "HDG") {
@@ -5037,7 +4817,7 @@
         if (!dev || dev.distanceToThresholdM <= 0) {
           this.verticalMode = "PITCH";
         } else {
-          out.elevator = clamp3(
+          out.elevator = clamp4(
             this.trim.elevator - dev.glideslopeErrorFt * this.gsElevatorPerFt - (telemetry.vsiFpm - dev.referenceSinkFpm) * this.gsElevatorPerFpmDamp,
             -1,
             1
@@ -5045,20 +4825,20 @@
         }
       } else if (this.verticalMode === "ALT") {
         const altErrFt = this.targets.altitudeFt - telemetry.altitudeFt;
-        out.elevator = clamp3(
+        out.elevator = clamp4(
           this.trim.elevator + altErrFt * this.elevatorPerFtAlt - telemetry.vsiFpm * this.elevatorPerFpmDamp,
           -1,
           1
         );
       } else if (this.verticalMode === "VS") {
         const vsErrFpm = this.targets.vsFpm - telemetry.vsiFpm;
-        out.elevator = clamp3(
+        out.elevator = clamp4(
           this.trim.elevator + vsErrFpm * this.elevatorPerFpmVs,
           -1,
           1
         );
       } else {
-        out.elevator = clamp3(
+        out.elevator = clamp4(
           this.trim.elevator + (this.targets.pitchDeg - telemetry.pitchDeg) * this.elevatorPerDegPitch,
           -1,
           1
@@ -5066,10 +4846,10 @@
       }
       if (this.speedMode) {
         if (this._trimThrottlePending) {
-          out.throttle = clamp3(this.trim.throttle, 0, 1);
+          out.throttle = clamp4(this.trim.throttle, 0, 1);
           this._trimThrottlePending = false;
         } else {
-          out.throttle = clamp3(
+          out.throttle = clamp4(
             out.throttle + (this.targets.iasKnots - telemetry.iasKnots) * this.throttlePerKtPerSec * dt,
             0,
             1
@@ -5080,18 +4860,18 @@
     }
     /** Turn toward the heading error at up to maxBankDeg, then roll out. */
     bankCommand(headingErrorDeg, rollDeg) {
-      const bankTargetDeg = clamp3(
+      const bankTargetDeg = clamp4(
         headingErrorDeg * this.hdgDegPerDegError,
         -this.maxBankDeg,
         this.maxBankDeg
       );
       if (Math.abs(headingErrorDeg) < 0.5 && Math.abs(rollDeg) < 1) return 0;
-      const bankTerm = clamp3(
+      const bankTerm = clamp4(
         headingErrorDeg * this.hdgDegPerDegError,
         -this.maxBankDeg,
         this.maxBankDeg
       ) * this.aileronPerDegBankError;
-      return clamp3(bankTerm - rollDeg * this.aileronBankDamping, -1, 1);
+      return clamp4(bankTerm - rollDeg * this.aileronBankDamping, -1, 1);
     }
     /** Compact mode annunciation for HUD/MCP, e.g. "HDG ALT SPD" or "APP armed". */
     annunciation() {
@@ -5260,6 +5040,319 @@
     return Infinity;
   }
 
+  // node_modules/@stlim0727/flightsim-core/src/physics/md500Spawn.js
+  var MD500_GROUND_IDLE_COLLECTIVE = 0.1;
+  var MD500_SKID_CLEARANCE_M = 0.02;
+  var MD500_GROUND_SPAWN_AGL_M = 6;
+  function computeMD500SpawnState({
+    positionY = 0,
+    groundY = 0,
+    skidBottomY = -1.378,
+    throttle = 0,
+    velocity: velocity2 = [0, 0, 0],
+    isGroundHint = false
+  } = {}) {
+    const safeGroundY = Number.isFinite(groundY) ? groundY : 0;
+    const safePosY = Number.isFinite(positionY) ? positionY : safeGroundY - skidBottomY;
+    const minGroundY = safeGroundY - skidBottomY + MD500_SKID_CLEARANCE_M;
+    const rawAgl = safePosY - minGroundY;
+    const isGroundSpawn = Boolean(isGroundHint) || rawAgl < MD500_GROUND_SPAWN_AGL_M;
+    const y = isGroundSpawn ? minGroundY : safePosY;
+    const agl = Math.max(0, y + skidBottomY - safeGroundY);
+    const onGround = isGroundSpawn || agl < 0.25;
+    const nextVelocity = isGroundSpawn ? [0, 0, 0] : [velocity2[0] ?? 0, velocity2[1] ?? 0, velocity2[2] ?? 0];
+    const nextThrottle = isGroundSpawn && throttle < 0.05 ? MD500_GROUND_IDLE_COLLECTIVE : throttle;
+    return {
+      isGroundSpawn,
+      y,
+      agl,
+      onGround,
+      velocity: nextVelocity,
+      throttle: nextThrottle
+    };
+  }
+
+  // node_modules/@stlim0727/flightsim-core/src/physics/md500RotorStrike.js
+  function quatRotate2(q, v) {
+    const [qx, qy, qz, qw] = q;
+    const [vx, vy, vz] = v;
+    const tx = 2 * (qy * vz - qz * vy);
+    const ty = 2 * (qz * vx - qx * vz);
+    const tz = 2 * (qx * vy - qy * vx);
+    return [
+      vx + qw * tx + (qy * tz - qz * ty),
+      vy + qw * ty + (qz * tx - qx * tz),
+      vz + qw * tz + (qx * ty - qy * tx)
+    ];
+  }
+  function detectRotorStrike(heliState, groundHeightAt = () => 0, specs = MD500_SPECS) {
+    const pos = heliState.position;
+    const q = heliState.quaternion;
+    const angle = heliState.mainRotorAngle ?? 0;
+    const rpmPct = heliState.rotorRpmPct ?? 100;
+    const radius = specs.rotorRadiusM;
+    const mastOffset = quatRotate2(q, [0, specs.rotorMastHeightM, 0]);
+    const hub = [pos[0] + mastOffset[0], pos[1] + mastOffset[1], pos[2] + mastOffset[2]];
+    const discUp = quatRotate2(q, [0, 1, 0]);
+    const tiltDeg = Math.acos(Math.max(-1, Math.min(1, discUp[1]))) * (180 / Math.PI);
+    const blades = specs.rotorBlades ?? 5;
+    for (let i = 0; i < blades; i++) {
+      const theta = angle + i * Math.PI * 2 / blades;
+      const tipLocal = [Math.cos(theta) * radius, specs.rotorMastHeightM, -Math.sin(theta) * radius];
+      const tipOffset = quatRotate2(q, tipLocal);
+      const tx = pos[0] + tipOffset[0];
+      const ty = pos[1] + tipOffset[1];
+      const tz = pos[2] + tipOffset[2];
+      const gy = groundHeightAt(tx, tz);
+      if (ty <= gy + 0.08) {
+        return {
+          reason: "rotor-strike",
+          type: "terrain",
+          point: { x: tx, y: gy, z: tz },
+          normal: { x: 0, y: 1, z: 0 },
+          mainRotorAngle: angle,
+          rotorRpmPct: rpmPct,
+          tiltDeg
+        };
+      }
+    }
+    const horizTilt = Math.sqrt(Math.max(0, 1 - discUp[1] * discUp[1]));
+    if (horizTilt > 0.08) {
+      const lowestY = hub[1] - radius * horizTilt;
+      const dirLen = Math.hypot(discUp[0], discUp[2]) || 1;
+      const lx = hub[0] + discUp[0] / dirLen * (discUp[1] * radius);
+      const lz = hub[2] + discUp[2] / dirLen * (discUp[1] * radius);
+      const gy = groundHeightAt(lx, lz);
+      if (lowestY <= gy + 0.08) {
+        return {
+          reason: "rotor-strike",
+          type: "terrain",
+          point: { x: lx, y: gy, z: lz },
+          normal: { x: 0, y: 1, z: 0 },
+          mainRotorAngle: angle,
+          rotorRpmPct: rpmPct,
+          tiltDeg
+        };
+      }
+    }
+    if (discUp[1] < 0.25 && (heliState.agl ?? 99) < 2) {
+      const gy = groundHeightAt(hub[0], hub[2]);
+      return {
+        reason: "rollover",
+        type: "terrain",
+        point: { x: hub[0], y: gy, z: hub[2] },
+        normal: { x: 0, y: 1, z: 0 },
+        mainRotorAngle: angle,
+        rotorRpmPct: rpmPct,
+        tiltDeg
+      };
+    }
+    const tailOffset = quatRotate2(q, [-0.32, 0.1485, specs.tailRotorArmM]);
+    const tailNormal = quatRotate2(q, [1, 0, 0]);
+    const tailDropY = specs.tailRotorRadiusM * Math.sqrt(Math.max(0, 1 - tailNormal[1] * tailNormal[1]));
+    const tailX = pos[0] + tailOffset[0];
+    const tailY = pos[1] + tailOffset[1] - tailDropY;
+    const tailZ = pos[2] + tailOffset[2];
+    const tailGround = groundHeightAt(tailX, tailZ);
+    if (tailY <= tailGround - 0.12) {
+      return {
+        reason: "tail-rotor-strike",
+        type: "terrain",
+        point: { x: tailX, y: tailGround, z: tailZ },
+        normal: { x: 0, y: 1, z: 0 },
+        mainRotorAngle: angle,
+        rotorRpmPct: rpmPct,
+        tiltDeg
+      };
+    }
+    return null;
+  }
+
+  // node_modules/@stlim0727/flightsim-core/src/ui/helicopterHud.js
+  var MPS_TO_KT = 1.94384;
+  var M_TO_FT = 3.28084;
+  var HOVER_FULL_ALPHA_KT = 25;
+  var HOVER_FADE_OUT_KT = 40;
+  var HOVER_FULL_SCALE_KT = 20;
+  var RADALT_MAX_FT = 500;
+  var TACH_SCALE_MAX_PCT = 110;
+  function clamp5(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+  function finiteOr(value, fallback = 0) {
+    return Number.isFinite(value) ? value : fallback;
+  }
+  function isHelicopterAircraft(aircraftId, aircraftConfig = null) {
+    if (aircraftId === "MD500") return true;
+    if (!aircraftConfig) return false;
+    return aircraftConfig.type === "helicopter" || aircraftConfig.category === "helicopter" || aircraftConfig.isHelicopter === true;
+  }
+  function computeBodyHorizontalVelocityKt(linearVelocity, quaternion) {
+    if (!linearVelocity) {
+      return { forwardKt: 0, rightKt: 0, speedKt: 0 };
+    }
+    const vx = finiteOr(linearVelocity.x ?? linearVelocity[0]);
+    const vz = finiteOr(linearVelocity.z ?? linearVelocity[2]);
+    const speedMps = Math.hypot(vx, vz);
+    if (!quaternion || speedMps < 1e-6) {
+      return { forwardKt: 0, rightKt: 0, speedKt: speedMps * MPS_TO_KT };
+    }
+    const qx = finiteOr(quaternion.x ?? quaternion[0]);
+    const qy = finiteOr(quaternion.y ?? quaternion[1]);
+    const qz = finiteOr(quaternion.z ?? quaternion[2]);
+    const qw = finiteOr(quaternion.w ?? quaternion[3], 1);
+    let fx = -2 * (qx * qz + qw * qy);
+    let fz = -(1 - 2 * (qx * qx + qy * qy));
+    const fLen = Math.hypot(fx, fz);
+    if (fLen < 1e-6) {
+      return { forwardKt: 0, rightKt: 0, speedKt: speedMps * MPS_TO_KT };
+    }
+    fx /= fLen;
+    fz /= fLen;
+    const rx = -fz;
+    const rz = fx;
+    const forwardKt = (vx * fx + vz * fz) * MPS_TO_KT;
+    const rightKt = (vx * rx + vz * rz) * MPS_TO_KT;
+    return {
+      forwardKt,
+      rightKt,
+      speedKt: speedMps * MPS_TO_KT
+    };
+  }
+  function computeVrsCaution({
+    iasKnots = 0,
+    groundSpeedKnots = 0,
+    vsiFpm = 0,
+    agl = 0,
+    onGround = false
+  } = {}) {
+    if (onGround) return false;
+    if (finiteOr(agl) <= 3) return false;
+    const horizontalKt = Math.max(finiteOr(iasKnots), finiteOr(groundSpeedKnots));
+    return horizontalKt < 25 && finiteOr(vsiFpm) < -500;
+  }
+  function computeHelicopterHudLayout({
+    speedX,
+    altX,
+    tapeY,
+    tapeHalfH,
+    tapeHalfW,
+    scale,
+    small,
+    font,
+    hug = false,
+    height = 844
+  }) {
+    const barW = Math.max(8, 10 * scale);
+    const barH = hug ? Math.max(44, Math.min(62, tapeHalfH * 0.44)) : Math.max(66, Math.min(118, tapeHalfH * 0.92));
+    if (hug) {
+      const tapeTop = tapeY - tapeHalfH;
+      const barBottom2 = tapeTop - small * 3.1;
+      const minTop = height * 0.175;
+      const barTop2 = Math.max(minTop, barBottom2 - barH);
+      const effectiveBarH = Math.max(28, barBottom2 - barTop2);
+      const tachCenterX2 = Math.max(barW * 2, speedX - barW * 1.9);
+      const trqCenterX2 = speedX + barW * 2.1;
+      const radY2 = tapeTop - small * 1.35;
+      return Object.freeze({
+        barW,
+        barH: effectiveBarH,
+        barTop: barTop2,
+        barBottom: barBottom2,
+        trqCenterX: trqCenterX2,
+        tachCenterX: tachCenterX2,
+        radY: radY2,
+        radStackDir: -1
+      });
+    }
+    const trqCenterX = Math.max(barW * 3, speedX - tapeHalfW - 22 * scale);
+    const tachCenterX = Math.max(barW * 2, trqCenterX - barW * 3.1);
+    const barBottom = tapeY + barH * 0.5;
+    const barTop = barBottom - barH;
+    const radY = tapeY + tapeHalfH + 20 + font * 1.35;
+    return Object.freeze({
+      barW,
+      barH,
+      barTop,
+      barBottom,
+      trqCenterX,
+      tachCenterX,
+      radY,
+      radStackDir: 1,
+      altX
+    });
+  }
+  function computeHelicopterHudState(telemetry = {}, {
+    linearVelocity = null,
+    quaternion = null
+  } = {}) {
+    const torquePct = clamp5(finiteOr(telemetry.torquePct), 0, 120);
+    const collectivePct = clamp5(finiteOr(telemetry.throttle) * 100, 0, 100);
+    const hoverEstRaw = telemetry.hoverCollectiveEst;
+    const hoverEstPct = Number.isFinite(hoverEstRaw) ? clamp5(hoverEstRaw * 100, 0, 100) : null;
+    const torqueLevel = torquePct >= 95 ? "warning" : torquePct >= 85 ? "caution" : "normal";
+    const engineOn = telemetry.engineOn !== false;
+    const nrPct = clamp5(finiteOr(telemetry.rotorRpmPct), 0, 120);
+    const n2Raw = telemetry.engine1?.n2;
+    const n2Pct = Number.isFinite(n2Raw) ? clamp5(n2Raw, 0, 120) : engineOn ? nrPct : 0;
+    const nrLevel = nrPct < 90 || nrPct > 107 ? "warning" : nrPct < 95 || nrPct > 103 ? "caution" : "normal";
+    const bodyVel = computeBodyHorizontalVelocityKt(linearVelocity, quaternion);
+    const speedKt = linearVelocity ? bodyVel.speedKt : Math.max(0, finiteOr(telemetry.groundSpeedKnots, finiteOr(telemetry.iasKnots)));
+    const hoverAlpha = speedKt <= HOVER_FULL_ALPHA_KT ? 1 : speedKt >= HOVER_FADE_OUT_KT ? 0 : (HOVER_FADE_OUT_KT - speedKt) / (HOVER_FADE_OUT_KT - HOVER_FULL_ALPHA_KT);
+    const normScale = HOVER_FULL_SCALE_KT;
+    const rawNx = bodyVel.rightKt / normScale;
+    const rawNy = -bodyVel.forwardKt / normScale;
+    const mag = Math.hypot(rawNx, rawNy);
+    const clampedScale = mag > 1 ? 1 / mag : 1;
+    const aglM = Math.max(0, finiteOr(telemetry.agl));
+    const aglFt = Number.isFinite(telemetry.radioAltFt) ? Math.max(0, telemetry.radioAltFt) : aglM * M_TO_FT;
+    const onGround = Boolean(telemetry.onGround);
+    const radaltLevel = onGround ? "normal" : aglFt <= 50 ? "warning" : aglFt <= 150 ? "caution" : "normal";
+    const vrsCaution = computeVrsCaution({
+      iasKnots: telemetry.iasKnots,
+      groundSpeedKnots: speedKt,
+      vsiFpm: telemetry.vsiFpm,
+      agl: aglM,
+      onGround
+    });
+    return Object.freeze({
+      torque: Object.freeze({
+        pct: torquePct,
+        barFrac: clamp5(torquePct / 100, 0, 1),
+        collectivePct,
+        hoverEstPct,
+        level: torqueLevel
+      }),
+      rotor: Object.freeze({
+        nrPct,
+        n2Pct,
+        nrFrac: clamp5(nrPct / TACH_SCALE_MAX_PCT, 0, 1),
+        n2Frac: clamp5(n2Pct / TACH_SCALE_MAX_PCT, 0, 1),
+        level: nrLevel,
+        engineOn,
+        split: Math.abs(nrPct - n2Pct) > 4
+      }),
+      hover: Object.freeze({
+        visible: hoverAlpha > 0.01,
+        alpha: hoverAlpha,
+        forwardKt: bodyVel.forwardKt,
+        rightKt: bodyVel.rightKt,
+        speedKt,
+        normX: rawNx * clampedScale,
+        normY: rawNy * clampedScale
+      }),
+      radalt: Object.freeze({
+        aglM,
+        aglFt,
+        onGround,
+        showNumeric: onGround || aglFt <= RADALT_MAX_FT,
+        inGroundEffect: !onGround && finiteOr(telemetry.groundEffect, 1) > 1.03,
+        level: radaltLevel,
+        vrsCaution
+      })
+    });
+  }
+
   // node_modules/@stlim0727/flightsim-core/src/navigation/approachDeviation.js
   var DEG = Math.PI / 180;
   function approachDeviation(data, pos) {
@@ -5384,6 +5477,12 @@
           return toNormalVector3(provider.getNormal?.(x, z) ?? null, Vector3Ctor);
         }
         return toNormalVector3(fallbackNormal(x, z), Vector3Ctor);
+      },
+      getGroundVelocity(x, z) {
+        const provider = overrideGetter();
+        const h = sampleReadyHeight(provider, x, z);
+        if (h === null) return null;
+        return provider.getVelocity?.(x, z) ?? null;
       },
       isWater(x, z) {
         const provider = overrideGetter();
@@ -5946,6 +6045,577 @@
       return provider;
     };
   }
+
+  // node_modules/@stlim0727/flightsim-core/src/physics/localizedCombatDamage.js
+  var AA_DAMAGE_FOR_FULL_IGNITION_CHANCE = 0.1;
+  function classifyLocalizedHit({ x, y, z }) {
+    if (x < -1.2) return "wingL";
+    if (x > 1.2) return "wingR";
+    if (z < -1.5) return "engine";
+    if (z > 1.5) return "tail";
+    return y > 0.3 ? "cockpit" : "fuselage";
+  }
+  function createLocalizedDamage(config) {
+    if (config?.damageMultiplier === void 0 && config?.fuelFireChance === void 0) return null;
+    return {
+      multiplier: config.damageMultiplier ?? 1,
+      fuelFireChance: config.fuelFireChance ?? 0,
+      zones: { wingL: 0, wingR: 0, engine: 0, tail: 0, cockpit: 0, fuselage: 0 },
+      cockpitHits: 0,
+      hitCount: 0,
+      burning: false,
+      ignitionSource: null,
+      wingLossSeconds: null
+    };
+  }
+  function applyLocalizedHit(state, zone, amount, roll, { player = false, source = null } = {}) {
+    const damage = amount * state.multiplier;
+    state.zones[zone] = addDamage(state.zones[zone], damage * 1.35);
+    state.hitCount++;
+    if (zone === "cockpit") state.cockpitHits++;
+    const fuelFireChance = source === "antiAir" ? state.fuelFireChance * Math.min(1, damage / AA_DAMAGE_FOR_FULL_IGNITION_CHANCE) : state.fuelFireChance;
+    if (!state.burning && zone === "fuselage" && roll < fuelFireChance) {
+      state.burning = true;
+      state.ignitionSource = source;
+    }
+    if (state.wingLossSeconds === null && (state.zones.wingL >= 1 || state.zones.wingR >= 1)) {
+      state.wingLossSeconds = 0.65;
+    }
+    return {
+      damage,
+      injured: player && state.cockpitHits === 1,
+      fatal: player ? state.cockpitHits >= 2 : state.zones.cockpit >= 0.35
+    };
+  }
+  function advanceWingLoss(state, dt) {
+    if (state?.wingLossSeconds == null) return false;
+    state.wingLossSeconds -= dt;
+    return state.wingLossSeconds <= 0;
+  }
+  function localizedFireDamage(state, dt) {
+    return state?.burning ? 0.025 * dt : 0;
+  }
+  function localizedFlightEffects(state) {
+    const { wingL, wingR, engine, tail } = state.zones;
+    const injury = state.cockpitHits > 0 ? 0.85 : 1;
+    const damageRollBias = (wingL - wingR) * (state.wingLossSeconds === null ? 0.14 : 0.65);
+    return {
+      rollBias: damageRollBias,
+      rollAuthority: state.wingLossSeconds === null ? injury * (1 - Math.max(wingL, wingR) * 0.65) : 0,
+      pitchYawAuthority: injury * (tail >= 1 ? 0 : tail > 0 ? 0.5 : 1),
+      noseDown: tail >= 1 ? -0.05 : 0,
+      throttleCap: engine >= 1 ? 0 : engine > 0 ? 0.75 : 1,
+      engineFailed: engine >= 1,
+      gLoadScale: injury < 1 ? 1.2 : 1
+    };
+  }
+  function localizedRollMoment(effects, cl) {
+    return effects.rollBias * (cl < 0 ? -1 : 1);
+  }
+  function damageRoll(seed, hitIndex) {
+    let bits = Math.imul(seed ^ hitIndex, 73244475);
+    bits = Math.imul(bits ^ bits >>> 16, 73244475);
+    return ((bits ^ bits >>> 16) >>> 0) / 4294967296;
+  }
+
+  // node_modules/@stlim0727/flightsim-core/src/physics/visualRpm.js
+  var clamp01 = (value) => Math.max(0, Math.min(1, value));
+  function pistonRpmFromN1(n1, {
+    idleN1 = 25,
+    maxN1 = 100,
+    idleRpm = 700,
+    maxRpm = 2700
+  } = {}) {
+    const speed = Number.isFinite(n1) ? Math.max(0, n1) : idleN1;
+    if (speed < idleN1) return idleRpm * speed / idleN1;
+    return idleRpm + clamp01((speed - idleN1) / Math.max(1, maxN1 - idleN1)) * (maxRpm - idleRpm);
+  }
+  function fanRpmFromN1(n1, { maxN1 = 100, maxRpm = 5380 } = {}) {
+    const speed = Number.isFinite(n1) ? Math.max(0, n1) : 0;
+    return speed / Math.max(1, maxN1) * maxRpm;
+  }
+  function rpmToRadPerSec(rpm) {
+    return rpm * Math.PI / 30;
+  }
+  function rpmToDegPerSec(rpm) {
+    return rpm * 6;
+  }
+
+  // node_modules/@stlim0727/flightsim-core/src/physics/WindField.js
+  var WIND_PROFILES = Object.freeze({
+    "calm-debug-v1": Object.freeze({ crosswind: 0, gust: Object.freeze([0, 0, 0]) }),
+    "mild-disturbance-v1": Object.freeze({ crosswind: 1.5, gust: Object.freeze([0.3, 0.6, 0.2]) }),
+    "light-turbulence-v1": Object.freeze({ crosswind: 0, gust: Object.freeze([0.3, 0.6, 0.2]) }),
+    // Medium/strong also resolve wing-scale vertical gusts in the same world field.
+    "moderate-turbulence-v1": Object.freeze({ crosswind: 0, gust: Object.freeze([0.9, 1.8, 0.6]), wingGust: 0.8 }),
+    "strong-turbulence-v1": Object.freeze({ crosswind: 0, gust: Object.freeze([1.8, 3.6, 1.2]), wingGust: 1.6 }),
+    "incheon-crosswind-v1": Object.freeze({ crosswind: 9.5, gust: Object.freeze([2.8, 3.5, 1.8]) })
+  });
+  function seededRandom(seed) {
+    let state = 2166136261;
+    for (const char of String(seed)) state = Math.imul(state ^ char.charCodeAt(0), 16777619);
+    return () => {
+      state += 1831565813;
+      let value = state;
+      value = Math.imul(value ^ value >>> 15, value | 1);
+      value ^= value + Math.imul(value ^ value >>> 7, value | 61);
+      return ((value ^ value >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var WindField = class {
+    constructor({
+      profile = "calm-debug-v1",
+      seed = 0,
+      runwayHeadingDeg = 90,
+      crosswindSign = 1,
+      mean,
+      gust,
+      wingGust,
+      spatialScale = 1,
+      timeScale = 1,
+      region = null
+    } = {}) {
+      if (!Object.hasOwn(WIND_PROFILES, profile)) throw new RangeError("Unknown wind profile");
+      if (!Number.isFinite(runwayHeadingDeg)) throw new TypeError("Invalid runway heading");
+      if (crosswindSign !== -1 && crosswindSign !== 1) throw new RangeError("Crosswind sign must be -1 or 1");
+      if (!["string", "number"].includes(typeof seed) || typeof seed === "number" && !Number.isFinite(seed)) {
+        throw new TypeError("Wind seed must be a finite number or string");
+      }
+      const preset = WIND_PROFILES[profile];
+      mean ??= [0, preset.crosswind * crosswindSign, 0];
+      gust ??= preset.gust;
+      wingGust ??= preset.wingGust ?? 0;
+      for (const [name, vector] of [["mean", mean], ["gust", gust]]) {
+        if (!Array.isArray(vector) || vector.length !== 3 || !Array.from(vector).every((value) => Number.isFinite(value) && (name === "mean" || value >= 0))) {
+          throw new TypeError(`Invalid ${name} wind components`);
+        }
+      }
+      if (!Number.isFinite(wingGust) || wingGust < 0 || !Number.isFinite(spatialScale) || spatialScale <= 0 || !Number.isFinite(timeScale) || timeScale <= 0) throw new RangeError("Invalid wind scales");
+      if (region !== null) {
+        if (!["x", "y", "z"].every((axis) => Number.isFinite(region.center?.[axis])) || !Number.isFinite(region.radius) || region.radius <= 0 || !Number.isFinite(region.fade) || region.fade <= 0 || region.fade > region.radius) {
+          throw new RangeError("Invalid wind region");
+        }
+        this.region = Object.freeze({
+          center: Object.freeze({ ...region.center }),
+          radius: region.radius,
+          fade: region.fade
+        });
+      } else this.region = null;
+      this._mean = Object.freeze([...mean]);
+      this.profile = profile;
+      this.seed = seed;
+      this.runwayHeadingDeg = runwayHeadingDeg;
+      this.crosswindSign = crosswindSign;
+      const heading = runwayHeadingDeg * Math.PI / 180;
+      this._sinHeading = Math.sin(heading);
+      this._cosHeading = Math.cos(heading);
+      const random = seededRandom(seed);
+      this._modes = gust.map((amplitude) => Array.from({ length: 3 }, () => {
+        const azimuth = random() * Math.PI * 2;
+        const vertical = random() * 2 - 1;
+        const horizontal = Math.sqrt(1 - vertical * vertical);
+        const waveNumber = Math.PI * 2 / (300 + random() * 700);
+        return Object.freeze({
+          amplitude: amplitude / 3,
+          kx: horizontal * Math.cos(azimuth) * waveNumber / spatialScale,
+          ky: vertical * waveNumber / spatialScale,
+          kz: horizontal * Math.sin(azimuth) * waveNumber / spatialScale,
+          omega: Math.PI * 2 / (4 + random() * 8) * timeScale,
+          phase: random() * Math.PI * 2
+        });
+      }));
+      const wingRandom = seededRandom(`${seed}:wing-gust`);
+      this._wingModes = wingGust > 0 ? Array.from({ length: 3 }, () => ({
+        amplitude: wingGust / 3,
+        alongWaveNumber: Math.PI * 2 / (1500 + wingRandom() * 1e3) / spatialScale,
+        rightWaveNumber: Math.PI * 2 / (70 + wingRandom() * 80) / spatialScale,
+        omega: Math.PI * 2 / (5 + wingRandom() * 5) * timeScale,
+        phase: wingRandom() * Math.PI * 2
+      })) : [];
+    }
+    /** Mean world wind for preparing a steady approach before gust response. */
+    mean(target = {}) {
+      const [along, right, up] = this._mean;
+      target.x = along * this._sinHeading + right * this._cosHeading;
+      target.y = up;
+      target.z = -along * this._cosHeading + right * this._sinHeading;
+      return target;
+    }
+    /** Writes world-frame m/s into caller-owned target (e.g. THREE.Vector3). */
+    sample(position, simTimeSeconds, target = {}) {
+      if (![position?.x, position?.y, position?.z, simTimeSeconds].every(Number.isFinite)) {
+        throw new TypeError("Wind sampling requires finite position and simulation time");
+      }
+      const values = [0, 0, 0];
+      for (let axis = 0; axis < 3; axis++) {
+        for (const mode of this._modes[axis]) {
+          values[axis] += mode.amplitude * Math.sin(mode.kx * position.x + mode.ky * position.y + mode.kz * position.z + mode.omega * simTimeSeconds + mode.phase);
+        }
+      }
+      let [along, right, up] = values;
+      const alongPosition = position.x * this._sinHeading - position.z * this._cosHeading;
+      const rightPosition = position.x * this._cosHeading + position.z * this._sinHeading;
+      for (const mode of this._wingModes) {
+        up += mode.amplitude * Math.sin(mode.alongWaveNumber * alongPosition + mode.rightWaveNumber * rightPosition + mode.omega * simTimeSeconds + mode.phase);
+      }
+      let weight = 1;
+      if (this.region) {
+        const { center, radius, fade } = this.region;
+        const distance = Math.hypot(position.x - center.x, position.y - center.y, position.z - center.z);
+        const t = Math.max(0, Math.min(1, (radius - distance) / fade));
+        weight = t * t * (3 - 2 * t);
+      }
+      along = this._mean[0] + weight * along;
+      right = this._mean[1] + weight * right;
+      up = this._mean[2] + weight * up;
+      target.x = along * this._sinHeading + right * this._cosHeading;
+      target.y = up;
+      target.z = -along * this._cosHeading + right * this._sinHeading;
+      return target;
+    }
+  };
+  function setSimulationWind(simulation, field = null) {
+    if (field !== null && !(field instanceof WindField)) throw new TypeError("Expected WindField or null");
+    simulation.windField = field;
+    simulation.windTimeSeconds = 0;
+    simulation.aero.windWorld.set(0, 0, 0);
+    simulation.aero.windLeftWorld?.set(0, 0, 0);
+    simulation.aero.windRightWorld?.set(0, 0, 0);
+  }
+  function advanceSimulationWind(simulation, dt) {
+    if (!simulation.windField) return;
+    if (!Number.isFinite(dt) || dt <= 0) throw new RangeError("Invalid wind timestep");
+    simulation.windField.sample(simulation.position, simulation.windTimeSeconds ?? 0, simulation.aero.windWorld);
+    const aero = simulation.aero;
+    if (aero.windLeftWorld && aero.windRightWorld) {
+      const arm2 = aero.wingspan / 4;
+      for (const [target, sign] of [[aero.windLeftWorld, -1], [aero.windRightWorld, 1]]) {
+        target.set(sign * arm2, 0, 0).applyQuaternion(simulation.quaternion).add(simulation.position);
+        simulation.windField.sample(target, simulation.windTimeSeconds ?? 0, target);
+      }
+    }
+    simulation.windTimeSeconds = (simulation.windTimeSeconds ?? 0) + dt;
+  }
+
+  // node_modules/@stlim0727/flightsim-core/src/physics/UrbanWindField.js
+  var URBAN_WIND = Object.freeze({
+    profileExponent: 0.25,
+    // power-law height profile of the mean wind
+    profileOffset: 2,
+    // m added to the height above water so the surface gradient stays finite
+    ceilingY: 500,
+    // m; the mean wind is constant above this world height
+    verticalFade: 30,
+    // m above the street over which vertical wind fades in
+    deficit: 0.6,
+    // peak mean-speed loss just behind a tower
+    rise: 0.25,
+    // wake onset, in reference lengths either side of the lee face
+    decayLengths: 4,
+    // deficit halves this many reference lengths downwind
+    fadeStart: 8,
+    fadeEnd: 12,
+    // reference lengths over which the wake ends smoothly
+    spread: 0.1,
+    // lateral wake growth per metre downwind
+    roofBlend: 0.15,
+    roofBlendMin: 10,
+    roofSpread: 0.05,
+    // roof shear-layer half thickness
+    intensity: 0.45,
+    intensityCap: 0.35,
+    // wake turbulence relative to the local profile speed
+    waveMin: 40,
+    waveMax: 160,
+    // m; wavelengths of the wake turbulence modes
+    upWeight: 0.7
+    // vertical share of the wake turbulence
+  });
+  var smoothstep = (a, b, x) => {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  function seededRandom2(seed) {
+    let state = 2166136261;
+    for (const char of String(seed)) state = Math.imul(state ^ char.charCodeAt(0), 16777619);
+    return () => {
+      state += 1831565813;
+      let value = state;
+      value = Math.imul(value ^ value >>> 15, value | 1);
+      value ^= value + Math.imul(value ^ value >>> 7, value | 61);
+      return ((value ^ value >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  var UrbanWindField = class extends WindField {
+    constructor({
+      meanFromDeg = 0,
+      meanSpeed = 0,
+      referenceHeight = 110,
+      streetY = 0,
+      waterY = 0,
+      obstacles = [],
+      ...base
+    } = {}) {
+      super(base);
+      if (![meanFromDeg, meanSpeed, referenceHeight, streetY, waterY].every(Number.isFinite) || meanSpeed < 0 || referenceHeight <= waterY || waterY > streetY) {
+        throw new RangeError("Invalid urban wind profile");
+      }
+      if (!Array.isArray(obstacles) || !obstacles.every((o) => [o?.x, o?.z, o?.rot].every(Number.isFinite) && [o.w, o.d, o.h].every((v) => Number.isFinite(v) && v > 0))) {
+        throw new TypeError("Invalid urban wind obstacles");
+      }
+      Object.assign(this, { meanFromDeg, meanSpeed, referenceHeight, streetY, waterY });
+      const from = meanFromDeg * Math.PI / 180;
+      this._ex = -Math.sin(from);
+      this._ez = Math.cos(from);
+      this._nx = Math.cos(from);
+      this._nz = Math.sin(from);
+      this._profileScale = 1 / (referenceHeight - waterY + URBAN_WIND.profileOffset);
+      this._towers = obstacles.map((o) => {
+        const cos = Math.cos(o.rot), sin = Math.sin(o.rot);
+        const across = (Math.abs(this._nx * cos - this._nz * sin) * o.w + Math.abs(this._nx * sin + this._nz * cos) * o.d) / 2;
+        const along = (Math.abs(this._ex * cos - this._ez * sin) * o.w + Math.abs(this._ex * sin + this._ez * cos) * o.d) / 2;
+        return { x: o.x, z: o.z, h: o.h, halfWidth: across, halfDepth: along, length: Math.min(2 * across, o.h) };
+      });
+      const random = seededRandom2(`${this.seed}:city`);
+      this._cityModes = Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => {
+        const azimuth = random() * Math.PI * 2;
+        const vertical = random() * 2 - 1;
+        const horizontal = Math.sqrt(1 - vertical * vertical);
+        const waveNumber = Math.PI * 2 / (URBAN_WIND.waveMin + random() * (URBAN_WIND.waveMax - URBAN_WIND.waveMin));
+        return {
+          kx: horizontal * Math.cos(azimuth) * waveNumber,
+          ky: vertical * waveNumber,
+          kz: horizontal * Math.sin(azimuth) * waveNumber,
+          phase: random() * Math.PI * 2
+        };
+      }));
+      this._city = { shelter: 1, intensity: 0 };
+    }
+    /** Unsheltered mean speed (m/s) at world height y. */
+    speedAt(y) {
+      const height = Math.max(this.waterY, Math.min(URBAN_WIND.ceilingY, y)) - this.waterY + URBAN_WIND.profileOffset;
+      return this.meanSpeed * Math.pow(height * this._profileScale, URBAN_WIND.profileExponent);
+    }
+    // Shelter factor (0..1) and wake turbulence intensity from every tower's wake.
+    _wakes(x, y, z) {
+      const u = URBAN_WIND, height = y - this.streetY;
+      let shelter = 1, sum = 0;
+      for (const t of this._towers) {
+        const rx = x - t.x, rz = z - t.z;
+        const s = rx * this._ex + rz * this._ez - t.halfDepth;
+        const xi = s / t.length;
+        if (xi <= -u.rise || xi >= u.fadeEnd) continue;
+        const n = rx * this._nx + rz * this._nz, downwind = Math.max(0, s);
+        const strength = smoothstep(-u.rise, u.rise, xi) / (1 + xi / u.decayLengths) * (1 - smoothstep(u.fadeStart, u.fadeEnd, xi));
+        const sigma = t.halfWidth + u.spread * downwind;
+        const delta2 = Math.max(u.roofBlendMin, u.roofBlend * t.length) + u.roofSpread * downwind;
+        const core = Math.exp(-n * n / (2 * sigma * sigma)) * (1 - smoothstep(t.h - delta2, t.h + delta2, height));
+        shelter *= 1 - u.deficit * strength * core;
+        const wide = Math.exp(-n * n / (4.5 * sigma * sigma)) * (1 - smoothstep(t.h - 0.5 * delta2, t.h + 2.5 * delta2, height));
+        const local = u.intensity * strength * wide * (1 - 0.5 * core);
+        sum += local * local;
+      }
+      this._city.shelter = shelter;
+      this._city.intensity = u.intensityCap * Math.tanh(Math.sqrt(sum) / u.intensityCap);
+      return this._city;
+    }
+    /** Background mean at the reference height, away from buildings. */
+    mean(target = {}) {
+      super.mean(target);
+      target.x += this.meanSpeed * this._ex;
+      target.z += this.meanSpeed * this._ez;
+      return target;
+    }
+    /** Mean wind at a world position: height profile and building shelter, no gusts. */
+    meanAt(position, target = {}) {
+      const speed = this.speedAt(position.y) * this._wakes(position.x, position.y, position.z).shelter;
+      super.mean(target);
+      target.x += speed * this._ex;
+      target.z += speed * this._ez;
+      return target;
+    }
+    /** Wake turbulence amplitude scale (m/s) at a world position, for maps and tests. */
+    turbulenceAt(position) {
+      return this._wakes(position.x, position.y, position.z).intensity * this.speedAt(position.y);
+    }
+    sample(position, simTimeSeconds, target = {}) {
+      const px = position?.x, py = position?.y, pz = position?.z;
+      super.sample(position, simTimeSeconds, target);
+      const { shelter, intensity } = this._wakes(px, py, pz);
+      const speed = this.speedAt(py);
+      let x = target.x + speed * shelter * this._ex;
+      let y = target.y;
+      let z = target.z + speed * shelter * this._ez;
+      const sigma = intensity * speed;
+      if (sigma > 0) {
+        const ax = px - this.meanSpeed * this._ex * simTimeSeconds;
+        const az = pz - this.meanSpeed * this._ez * simTimeSeconds;
+        const parts = [0, 0, 0];
+        for (let axis = 0; axis < 3; axis++) {
+          for (const mode of this._cityModes[axis]) {
+            parts[axis] += Math.sin(mode.kx * ax + mode.ky * py + mode.kz * az + mode.phase) / 3;
+          }
+        }
+        x += sigma * (parts[0] * this._ex + parts[1] * this._nx);
+        z += sigma * (parts[0] * this._ez + parts[1] * this._nz);
+        y += sigma * URBAN_WIND.upWeight * parts[2];
+      }
+      target.x = x;
+      target.y = y * smoothstep(this.streetY, this.streetY + URBAN_WIND.verticalFade, py);
+      target.z = z;
+      return target;
+    }
+  };
+
+  // node_modules/@stlim0727/flightsim-core/src/controls/AutopilotControlSession.js
+  var PILOT_CONTROL_AXES = Object.freeze(["elevator", "aileron", "rudder", "throttle", "brakes"]);
+  var MIN_VALUE = (axis) => axis === "throttle" || axis === "brakes" ? 0 : -1;
+  var AutopilotControlSession = class {
+    constructor(controls, autopilot = null) {
+      if (!controls || typeof controls.setVirtualInput !== "function") {
+        throw new TypeError("invalid pilot controls");
+      }
+      this.controls = controls;
+      this.autopilot = autopilot;
+      this.savedFlags = null;
+      this.human = false;
+      this.acquired = false;
+    }
+    acquire({ human = false, blockInput = true } = {}) {
+      if (this.acquired) throw new Error("pilot controls already acquired");
+      const { controls } = this;
+      this.savedFlags = { disabled: Boolean(controls.aircraftControlsDisabled), blocked: Boolean(controls.inputBlocked) };
+      this.human = Boolean(human);
+      controls.setAircraftControlsDisabled?.(!this.human);
+      controls.aircraftControlsDisabled = !this.human;
+      if (blockInput && !this.human) controls.inputBlocked = true;
+      this.autopilot?.disengage?.();
+      this.acquired = true;
+      return { ...this.savedFlags };
+    }
+    apply(command) {
+      if (!this.acquired) throw new Error("pilot controls not acquired");
+      for (const axis of PILOT_CONTROL_AXES) {
+        const value = command?.[axis];
+        if (!Number.isFinite(value) || value < MIN_VALUE(axis) || value > 1) {
+          throw new Error(`invalid-command: ${axis}`);
+        }
+      }
+      for (const axis of PILOT_CONTROL_AXES) this.controls.setVirtualInput(axis, command[axis]);
+    }
+    release() {
+      if (!this.acquired) return false;
+      const { controls } = this;
+      controls.clearVirtualInputs?.();
+      controls.virtualBrakes = null;
+      controls.brakes = 0;
+      controls.setAircraftControlsDisabled?.(this.savedFlags.disabled);
+      controls.aircraftControlsDisabled = this.savedFlags.disabled;
+      controls.inputBlocked = this.savedFlags.blocked;
+      this.acquired = false;
+      this.savedFlags = null;
+      this.human = false;
+      return true;
+    }
+  };
+
+  // node_modules/@stlim0727/flightsim-core/src/systems/RearmSystem.js
+  var REARM_SECONDS = 5;
+  var REARM_STOP_SPEED_KNOTS = 5;
+  var RearmSystem = class {
+    constructor({ seconds = REARM_SECONDS, stopSpeedKnots = REARM_STOP_SPEED_KNOTS } = {}) {
+      this.seconds = seconds;
+      this.stopSpeedKnots = stopSpeedKnots;
+      this.reset();
+    }
+    reset() {
+      this.progress = 0;
+      this.state = "idle";
+      this.blockedReason = null;
+      this._completed = false;
+      this._blockedNotified = false;
+      this._startedNotified = false;
+      this._events = [];
+    }
+    stateSnapshot() {
+      return {
+        state: this.state,
+        progress: this.progress,
+        blockedReason: this.blockedReason,
+        secondsRemaining: Math.max(0, this.seconds * (1 - this.progress))
+      };
+    }
+    /**
+     * @param {number} dt render delta
+     * @param {{active:boolean, onGround:boolean, groundSpeedKnots:number, onPavement:boolean,
+     *   gearDown:boolean, gearCollapsed:boolean, bodyFailed:boolean,
+     *   missilesRemaining:number, missileCapacity:number,
+     *   gunRounds:number, gunCapacity:number}} input
+     * @returns {Array<object>} rearmStart / rearm / rearmBlocked events
+     */
+    update(dt, input) {
+      const events = this._events;
+      events.length = 0;
+      if (!input?.active || !input.onGround) {
+        this.progress = 0;
+        this.state = "idle";
+        this.blockedReason = null;
+        this._completed = false;
+        this._blockedNotified = false;
+        this._startedNotified = false;
+        return events;
+      }
+      if (input.groundSpeedKnots > this.stopSpeedKnots) {
+        this.progress = 0;
+        this.state = "moving";
+        this.blockedReason = null;
+        this._startedNotified = false;
+        return events;
+      }
+      const needsResupply = input.missilesRemaining < input.missileCapacity || input.gunRounds < input.gunCapacity;
+      if (!needsResupply) {
+        this.progress = 0;
+        this.state = "idle";
+        this.blockedReason = null;
+        this._completed = false;
+        this._blockedNotified = false;
+        this._startedNotified = false;
+        return events;
+      }
+      if (this._completed) return events;
+      let blockedReason = null;
+      if (!input.onPavement) blockedReason = "pavement";
+      else if (!input.gearDown || input.gearCollapsed) blockedReason = "gear";
+      else if (input.bodyFailed) blockedReason = "damage";
+      if (blockedReason) {
+        this.progress = 0;
+        this.state = "blocked";
+        this.blockedReason = blockedReason;
+        this._startedNotified = false;
+        if (!this._blockedNotified) {
+          this._blockedNotified = true;
+          events.push({ type: "rearmBlocked", reason: blockedReason });
+        }
+        return events;
+      }
+      this.blockedReason = null;
+      this._blockedNotified = false;
+      if (!this._startedNotified) {
+        this._startedNotified = true;
+        events.push({ type: "rearmStart" });
+      }
+      this.state = "rearming";
+      this.progress = Math.min(1, this.progress + Math.max(0, dt) / this.seconds);
+      if (this.progress >= 1) {
+        this.progress = 0;
+        this.state = "complete";
+        this._completed = true;
+        this._startedNotified = false;
+        events.push({ type: "rearm" });
+      }
+      return events;
+    }
+  };
 
   // flightsim-core-bundle-entry.js
   globalThis.Flight3dPhysics = Object.assign(globalThis.Flight3dPhysics || {}, src_exports);

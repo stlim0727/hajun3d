@@ -1943,6 +1943,58 @@
     }
 
     const specs = this.getAircraftSpecs(this.currentPlaneType);
+    const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(this.currentPlaneType) : null;
+    if (heliCfg?.hud?.mode === 'helicopter') {
+      const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
+      const tel = this._helicopterTelemetry || {};
+      const hudState = typeof f3d?.computeHelicopterHudState === 'function'
+        ? f3d.computeHelicopterHudState({
+            linearVelocity: tel.velocity || [this.velocity?.x || 0, this.velocity?.y || 0, this.velocity?.z || 0],
+            quaternion: tel.quaternion || [this.planeGroup.quaternion.x, this.planeGroup.quaternion.y, this.planeGroup.quaternion.z, this.planeGroup.quaternion.w],
+            rotorRpmPct: tel.rotorRpmPct ?? 100,
+            torquePct: tel.torquePct ?? 40,
+            aglM: tel.agl ?? Math.max(0, this.planeGroup.position.y - (this.groundY || 6.84)),
+            vsiMps: tel.vsi ?? this.verticalSpeed ?? 0,
+            engineOn: tel.engineOn !== false && !this.isEngineOff,
+          }, {
+            aircraftId: 'MD500',
+            aircraftConfig: heliCfg,
+          })
+        : null;
+      this._helicopterHudState = hudState;
+
+      const nrPct = Math.round(tel.rotorRpmPct ?? 100);
+      const tqPct = Math.round(tel.torquePct ?? 40);
+      const iasKt = Math.round((tel.ias || 0) * 1.94384);
+      const iasKmh = Math.round((tel.ias || 0) * 3.6);
+      if (this.speedTitle) {
+        this.speedTitle.textContent = `ROTOR (NR: ${nrPct}% | TQ: ${tqPct}%)`;
+      }
+      if (this.speedVal) {
+        const tag = tel.onGround ? ' [지상]' : (hudState?.vrsCaution?.active ? ' [VRS 주의]' : ' [비행]');
+        this.speedVal.textContent = `${iasKmh} km/h (${iasKt} kt)${tag}`;
+      }
+      if (this.speedBar) {
+        this.speedBar.style.width = `${Math.min(100, Math.round((iasKt / 160) * 100))}%`;
+      }
+      const aglM = Math.max(0, Math.round(tel.agl ?? (this.planeGroup.position.y - (this.groundY || 6.84))));
+      const aglFt = Math.round(aglM * 3.28084);
+      if (this.altVal) {
+        this.altVal.textContent = tel.onGround ? `0 m (0 ft) [지상]` : `${aglM} m (${aglFt} ft) [RADALT]`;
+      }
+      if (this.altBar) {
+        this.altBar.style.width = `${Math.min(100, Math.round((aglM / 500) * 100))}%`;
+      }
+      if (this.vsiVal) {
+        const vsiMps = tel.vsi ?? this.verticalSpeed ?? 0;
+        const vsiFpm = Math.round(vsiMps * 196.85);
+        this.vsiVal.textContent = `${vsiMps >= 0 ? '+' : ''}${vsiMps.toFixed(1)} m/s (${vsiFpm >= 0 ? '+' : ''}${vsiFpm} fpm)`;
+        this.vsiVal.style.color = vsiMps < -8 ? '#ef4444' : (vsiMps < -5 ? '#f59e0b' : '#38bdf8');
+      }
+      return;
+    }
+    this._helicopterHudState = null;
+
     const localRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.planeGroup.quaternion);
     const bankTilt = THREE.MathUtils.clamp(localRight.y, -1, 1);
     const bankAngle = Math.abs(Math.asin(bankTilt));

@@ -481,6 +481,8 @@
     if (!this.audioCtx || this.audioCtx.state !== 'running') return;
 
     const now = this.audioCtx.currentTime;
+    const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(this.currentPlaneType) : null;
+    const isHelicopter = heliCfg?.audio?.synth === 'helicopter' && typeof window !== 'undefined' && typeof window.HelicopterSynthesizer === 'function';
     const isPiston = this.currentPlaneType === 'ancestor' || this.currentPlaneType === 'amphibian' || this.currentPlaneType === 'atr72';
     const isRunning = this.jetSoundActive && !this.isEngineOff && !this.isDestroyed;
 
@@ -497,13 +499,44 @@
       this.packGain.gain.setTargetAtTime(targetPack, now, 0.08);
     }
 
-    // 2. 피스톤 vs 제트 엔진 선택적 변조
-    if (isPiston) {
+    // 2. 헬리콥터 vs 피스톤 vs 제트 엔진 선택적 변조
+    if (isHelicopter) {
       this.silenceJetEngines(now);
-      this.updatePistonSynth(now, isRunning);
-    } else {
       this.silencePistonEngines(now);
-      this.updateJetSynth(now, isRunning);
+      if (!this._helicopterSynth && this.engineBus && this.engineNoiseBuffer) {
+        this._helicopterSynth = new window.HelicopterSynthesizer(this.audioCtx, this.engineBus, this.engineNoiseBuffer);
+      }
+      if (this._helicopterSynth) {
+        if (!this.soundEnabled || this.isDestroyed) {
+          this._helicopterSynth.silence(now, 0.08);
+        } else {
+          const tel = this._helicopterTelemetry || {};
+          this._helicopterSynth.update(
+            {
+              rotorRpmPct: tel.rotorRpmPct ?? 100,
+              torquePct: tel.torquePct ?? (40 + (this.throttle || 0) * 50),
+              engineOn: isRunning,
+            },
+            now,
+            {
+              rotorBlades: heliCfg.audio?.rotorBlades ?? 5,
+              nominalRpm: heliCfg.audio?.nominalRpm ?? 492,
+            },
+            1
+          );
+        }
+      }
+    } else {
+      if (this._helicopterSynth) {
+        this._helicopterSynth.silence(now, 0.06);
+      }
+      if (isPiston) {
+        this.silenceJetEngines(now);
+        this.updatePistonSynth(now, isRunning);
+      } else {
+        this.silencePistonEngines(now);
+        this.updateJetSynth(now, isRunning);
+      }
     }
 
     // 3. 고속 공기역학 풍절음 (IAS 비속도 및 스포일러 난류 연동 — 엔진 정지/활공 중에도 유지)

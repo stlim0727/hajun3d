@@ -571,8 +571,61 @@
   // stlim0727/flight3d 120 Hz Headless 6-DOF Physics Core Bridge
   // ----------------------------------------------------------------
   initFlight3dPhysics() {
-    const f3d = globalThis.Flight3dPhysics;
-    if (!f3d || !f3d.FlightPhysicsCore) return null;
+    const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
+    if (!f3d) return null;
+
+    const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(this.currentPlaneType) : null;
+    if (heliCfg && typeof f3d.HelicopterPhysics === 'function') {
+      const specs = f3d.MD500_SPECS;
+      const skidBottomY = heliCfg.model?.skidBottomY ?? specs?.skidBottomY ?? -1.378;
+      const pos = this.planeGroup ? this.planeGroup.position : new THREE.Vector3(0, this.groundY || 6.84, 0);
+      const groundY = this.groundY || 6.84;
+      const spawn = typeof f3d.computeMD500SpawnState === 'function'
+        ? f3d.computeMD500SpawnState({
+            positionY: pos.y,
+            groundY,
+            skidBottomY,
+            throttle: this.throttle || 0,
+            velocity: this.velocity ? [this.velocity.x, this.velocity.y, this.velocity.z] : [0, 0, 0],
+            isGroundHint: this.isOnGround !== false,
+          })
+        : { isGroundSpawn: true, y: groundY - skidBottomY, agl: 0, onGround: true, velocity: [0, 0, 0], throttle: f3d.MD500_GROUND_IDLE_COLLECTIVE ?? 0.1 };
+
+      const heli = new f3d.HelicopterPhysics(specs);
+      heli.reset({
+        x: pos.x,
+        y: spawn.y,
+        z: pos.z,
+        headingRad: 0,
+        engineOn: !this.isEngineOff,
+      });
+      if (spawn.isGroundSpawn) {
+        heli.velocity = [0, 0, 0];
+        this.throttle = spawn.throttle;
+      } else {
+        heli.velocity = [...spawn.velocity];
+      }
+
+      if (this.planeGroup) {
+        this.planeGroup.position.set(pos.x, spawn.y, pos.z);
+        this.planeGroup.quaternion.set(heli.quaternion[0], heli.quaternion[1], heli.quaternion[2], heli.quaternion[3]);
+      }
+
+      this._helicopterCore = heli;
+      this._helicopterConfig = heliCfg;
+      this._helicopterTelemetry = heli.getTelemetry();
+      this._flight3dCore = null;
+      this._flight3dConfig = heliCfg;
+      this._flight3dPlaneType = this.currentPlaneType;
+      this._flight3dGroundOffset = -skidBottomY;
+      this.isOnGround = spawn.onGround;
+      return heli;
+    }
+
+    this._helicopterCore = null;
+    this._helicopterConfig = null;
+    this._helicopterTelemetry = null;
+    if (!f3d.FlightPhysicsCore) return null;
 
     const config = typeof this.getFlight3dConfig === 'function'
       ? this.getFlight3dConfig(this.currentPlaneType)
@@ -626,6 +679,10 @@
 
   resetFlight3dPhysics() {
     this._flight3dCore = null;
+    this._helicopterCore = null;
+    this._helicopterConfig = null;
+    this._helicopterTelemetry = null;
+    this._md500Visual?.resetCrashVisuals?.();
     this._terrainSurfaceQueries = null;
     this._terrainSurfaceSeaSimY = null;
     this._terrainEnvironment = null;
@@ -1032,9 +1089,60 @@
     const cruiseRate = this.cruiseMultiplier || 1;
     const effectiveDt = dt * cruiseRate;
 
-    if (!this._flight3dCore || this._flight3dPlaneType !== this.currentPlaneType) {
+    if (this._flight3dPlaneType !== this.currentPlaneType || (!this._flight3dCore && !this._helicopterCore)) {
       this.initFlight3dPhysics();
     }
+
+    // ★ 헬리콥터 물리(HelicopterPhysics) 분기 — MD500_CONFIG.controls.axes 매핑 사용
+    if (this._helicopterCore) {
+      const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
+      const heli = this._helicopterCore;
+      const heliCfg = this._helicopterConfig || f3d?.MD500_CONFIG || {};
+      const axes = heliCfg.controls?.axes || {};
+      const inputs = this.collectFlight3dInputs(effectiveDt);
+      const heliInputs = {
+        collective: Math.max(0, Math.min(1, inputs[axes.collective || 'throttle'] ?? this.throttle ?? 0)),
+        elevator: inputs[axes.cyclicPitch || 'elevator'] ?? 0,
+        aileron: inputs[axes.cyclicRoll || 'aileron'] ?? 0,
+        rudder: inputs[axes.antiTorque || 'rudder'] ?? 0,
+      };
+      heli.engineOn = !(this.isEngineOff || this.currentEmergency === 'bird_strike' || this.isDestroyed);
+      const groundAt = (x, z) => {
+        if (typeof this.getGroundHeightAt === 'function') return this.getGroundHeightAt(x, z);
+        return this.groundY || 6.84;
+      };
+      const tel = heli.step(effectiveDt, heliInputs, groundAt);
+      this._helicopterTelemetry = tel;
+
+      if (this.planeGroup) {
+        this.planeGroup.position.set(tel.position[0], tel.position[1], tel.position[2]);
+        this.planeGroup.quaternion.set(tel.quaternion[0], tel.quaternion[1], tel.quaternion[2], tel.quaternion[3]);
+      }
+      if (this.velocity) this.velocity.set(tel.velocity[0], tel.velocity[1], tel.velocity[2]);
+      if (!this.angularVelocity) this.angularVelocity = new THREE.Vector3();
+      this.angularVelocity.set(tel.angularVelocity[0], tel.angularVelocity[1], tel.angularVelocity[2]);
+      this.groundSpeed = Math.hypot(tel.velocity[0], tel.velocity[2]);
+      this.speed = (tel.ias || 0) / 77.777;
+      this.verticalSpeed = tel.vsi ?? tel.velocity[1] ?? 0;
+      this.isOnGround = Boolean(tel.onGround);
+
+      if (this._md500Visual && typeof this._md500Visual.update === 'function') {
+        this._md500Visual.update(effectiveDt, tel);
+      }
+
+      if (!this.isDestroyed && typeof f3d?.detectRotorStrike === 'function') {
+        const strike = f3d.detectRotorStrike(tel, groundAt, f3d.MD500_SPECS);
+        if (strike) {
+          this.isDestroyed = true;
+          this._md500Visual?.triggerCrashVisuals?.(strike);
+          if (typeof this.showPopup === 'function') {
+            this.showPopup(`💥 로터 지상 충돌 (${strike.type}): ${strike.reason}`);
+          }
+        }
+      }
+      return;
+    }
+
     const core = this._flight3dCore;
     if (!core) return;
 

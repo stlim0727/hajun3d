@@ -537,6 +537,10 @@
             <span class="preset-icon">🛩️</span>
             <div><strong>MD-80 매드독</strong><small>후방 쌍발 T-Tail GLB</small></div>
           </button>
+          <button class="glb-preset-btn" type="button" onclick="window.loadGLBPreset('md500')">
+            <span class="preset-icon">🚁</span>
+            <div><strong>MD 500 헬리콥터</strong><small>5엽 로터 + 스키드 GLB</small></div>
+          </button>
           <button class="glb-preset-btn" type="button" onclick="window.loadGLBPreset('concorde')">
             <span class="preset-icon">🚀</span>
             <div><strong>콩코드 초음속기</strong><small>마하 2.0 델타익 GLB</small></div>
@@ -933,6 +937,7 @@
             <option value="concorde">콩코드 초음속기</option>
             <option value="amphibian">CL-215 수륙양용기</option>
             <option value="atr72">ATR 72-600 터보프롭</option>
+            <option value="md500">MD 500 헬리콥터</option>
             <option value="ancestor">1903 조상 비행기</option>
           </select>
         </label>
@@ -1067,6 +1072,10 @@
               <button id="select-atr72" class="plane-choice-btn" type="button" onclick="window.switchPlane('atr72')">
                 <strong>ATR 72-600 터보프롭</strong>
                 <span>고익 + T-Tail + 쌍발 6엽 프로펠러 단거리 여객기</span>
+              </button>
+              <button id="select-md500" class="plane-choice-btn" type="button" onclick="window.switchPlane('md500')">
+                <strong>🚁 MD 500 헬리콥터</strong>
+                <span>5엽 메인 로터 + 스키드 착륙장치 경량 터보샤프트 헬기</span>
               </button>
               <button id="select-ancestor" class="plane-choice-btn ancestor-choice-btn" type="button" onclick="window.switchPlane('ancestor')">
                 <strong>🛩️ 1903 조상 비행기</strong>
@@ -1228,6 +1237,8 @@
   <script src="js/core.js?v=20261226b"></script>
   <script src="js/problem_report.js?v=20261123f"></script>
   <script src="js/config.js?v=20261221z"></script>
+  <script src="js/helicopter_synth.js?v=20261227a"></script>
+  <script src="js/md500.js?v=20261227a"></script>
   <script src="js/audio.js?v=20261223f"></script>
   <script src="js/environment.js?v=20261222e"></script>
   <script src="js/airports.js?v=20261227f"></script>
