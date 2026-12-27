@@ -21,8 +21,8 @@
   const MAX_BACKOFF_MS = 60_000;
   const STALE_REMOVE_MS = 45_000;
   const LABEL_CANVAS_W = 512;
-  const LABEL_CANVAS_H = 116;
-  const LABEL_Y_OFFSET = 22;
+  const LABEL_CANVAS_H = 144;
+  const LABEL_Y_OFFSET = 10;
   const LABEL_REFRESH_SEC = 0.5;
   const MAX_TRAIL_POINTS = 48;
   const TRAIL_SAMPLE_DIST_SQ = 200 * 200;
@@ -347,6 +347,26 @@
     ctx.fillStyle = '#f8fafc';
     ctx.fillText(subtitle, cx, 78, canvas.width - 24);
 
+    // Crisp downward pointer tick pointing directly to the aircraft origin
+    const accent = ac.onGround ? '#fde68a' : '#7dd3fc';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(7, 16, 30, 0.85)';
+    ctx.beginPath();
+    ctx.moveTo(cx, 100);
+    ctx.lineTo(cx, 136);
+    ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(cx, 100);
+    ctx.lineTo(cx, 136);
+    ctx.stroke();
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(cx, 136, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
     texture.needsUpdate = true;
   }
@@ -637,7 +657,8 @@
       const { vx, vz } = headingToWorldVelocity(ac.headingDeg, ac.onGround ? 0 : (ac.speedMs || 0));
       const targetX = track.anchorPos.x + vx * elapsedSec;
       const targetZ = track.anchorPos.z + vz * elapsedSec;
-      const targetY = Math.max(0, track.anchorPos.y + (ac.onGround ? 0 : (ac.verticalRateMs || 0) * elapsedSec));
+      const groundY = getGroundFloorY();
+      const targetY = Math.max(groundY, track.anchorPos.y + (ac.onGround ? 0 : (ac.verticalRateMs || 0) * elapsedSec));
 
       const p = track.node.position;
       p.x += (targetX - p.x) * alpha;
@@ -667,11 +688,11 @@
         const dy = p.y - camPos.y;
         const dz = p.z - camPos.z;
         const dist = Math.hypot(dx, dy, dz);
-        // Keep labels readable across ~150m to 45km without flooding the horizon
-        const scaleW = Math.max(64, Math.min(3100, dist * 0.088));
+        // Anchor the pointer tip tightly above the aircraft so labels stay aligned at all ranges.
+        const scaleW = Math.max(52, Math.min(2200, dist * 0.068));
         const scaleH = scaleW * (LABEL_CANVAS_H / LABEL_CANVAS_W);
         track.label.sprite.scale.set(scaleW, scaleH, 1);
-        track.label.sprite.position.y = Math.max(LABEL_Y_OFFSET, dist * 0.018);
+        track.label.sprite.position.y = Math.max(LABEL_Y_OFFSET, Math.min(90, dist * 0.0025));
         if (track.lights) {
           updateNavLights(track.lights, nowMs / 1000, dist);
         }
