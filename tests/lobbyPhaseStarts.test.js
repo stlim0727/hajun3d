@@ -209,3 +209,67 @@ test('startAtPlace for Gimhae (RKPK) preserves calibrated Gimhae GLB geo frame (
   assert.equal(retargetCalls[0].opts.heightIsMsl, false);
   assert.equal(retargetCalls[0].opts.flatZones, undefined);
 });
+
+test('startAtPlace runway takeoff at Gimpo (RKSS) aligns to GLB runway 14L heading and centerline offset', () => {
+  const { proto, THREE } = loadUiRuntime();
+  const game = makeGame(proto, THREE);
+  const retargetCalls = [];
+  game.defaultGeoAnchor = {
+    lat: 35.165199279785156,
+    lon: 128.93899536132812,
+    headingDeg: 353.9,
+    height: 33.25
+  };
+  game.retargetGeo = (anchor, opts) => {
+    retargetCalls.push({ anchor, opts });
+    return true;
+  };
+
+  game.startAtPlace({
+    id: 'RKSS',
+    name: 'GMP 김포 (RKSS)',
+    lat: 37.5583,
+    lon: 126.791,
+    elevationM: 18,
+    headingDeg: 0,
+    spawnMode: 'runway'
+  });
+
+  assert.equal(game.flightPhase, 'TAKEOFF_RUN');
+  assert.equal(retargetCalls.length, 1);
+  assert.equal(retargetCalls[0].anchor.headingDeg, 134.59);
+  assert.ok(Math.abs((game.planeGroup.position.x - retargetCalls[0].opts.simAnchor.x) - (-179.1)) < 0.01);
+  assert.equal(retargetCalls[0].opts.runwayZone.skipProceduralRunway, true);
+});
+
+test('startAtPlace runway takeoff at Incheon (RKSI) snaps ARP to real runway midpoint and heading', () => {
+  const { proto, THREE } = loadUiRuntime();
+  const game = makeGame(proto, THREE);
+  const retargetCalls = [];
+  game.defaultGeoAnchor = {
+    lat: 35.165199279785156,
+    lon: 128.93899536132812,
+    headingDeg: 353.9,
+    height: 33.25
+  };
+  game.retargetGeo = (anchor, opts) => {
+    retargetCalls.push({ anchor, opts });
+    return true;
+  };
+
+  game.startAtPlace({
+    id: 'RKSI',
+    name: 'ICN 인천 (RKSI)',
+    lat: 37.469,
+    lon: 126.451,
+    elevationM: 7,
+    spawnMode: 'runway'
+  });
+
+  assert.equal(game.flightPhase, 'TAKEOFF_RUN');
+  assert.equal(retargetCalls.length, 1);
+  assert.equal(retargetCalls[0].anchor.lat, 37.45809);
+  assert.equal(retargetCalls[0].anchor.lon, 126.42866);
+  assert.equal(retargetCalls[0].anchor.headingDeg, 145);
+  assert.equal(retargetCalls[0].opts.runwayZone.length, 4000);
+});
