@@ -3895,17 +3895,23 @@
   // ----------------------------------------------------------------
   // 공항 활주로 표준 등화(REL/RCLL/TDZ/Threshold/End/ALSF-2 Rabbit/REIL/Wig-Wag) 구축
   buildRunwayLightingSystem() {
-    if (!this.airportGroup || typeof THREE === 'undefined') return;
+    const parent = this.scene || this.airportGroup;
+    if (!parent || typeof THREE === 'undefined') return;
     if (this.runwayLightsGroup && this.runwayLightsGroup.parent) {
       this.runwayLightsGroup.parent.remove(this.runwayLightsGroup);
     }
 
+    const base = this.geoSimAnchorBase || (typeof window !== 'undefined' && window.GEO_SIM_ANCHOR) || { x: 160, y: 0, z: 0 };
+    const rwyX = Number(base.x) || 160;
+    const baseZ = Number(base.z) || 0;
+    const surfaceY = Number.isFinite(this.groundY) ? Math.max(2.48, this.groundY - 4.35) : 2.48;
+    const halfW = 32;
+    const taxX = rwyX - 240;
+
     const group = new THREE.Group();
     group.name = 'runwayLightingSystem';
-    const rwyX = 160;
-    const halfW = 32;
-    const surfaceY = 2.48;
-    const taxX = -80;
+    group.position.set(0, 0, baseZ);
+    this._rwyLightAnchorKey = `${Math.round(rwyX)}|${Math.round(baseZ)}|${Math.round(surfaceY)}`;
 
     // 공용 경량 소프트 도트 글로우 텍스처 (NormalBlending으로 주간 눈부심 방지)
     let dotTex = this._rwyLightGlowTex || null;
@@ -4087,11 +4093,19 @@
     }
 
     this.runwayLightsGroup = group;
-    this.airportGroup.add(group);
+    parent.add(group);
     this._rwyLightTime = 0;
   },
 
   updateRunwayLightingSystem(dt) {
+    const base = this.geoSimAnchorBase || (typeof window !== 'undefined' && window.GEO_SIM_ANCHOR) || { x: 160, y: 0, z: 0 };
+    const surfaceY = Number.isFinite(this.groundY) ? Math.max(2.48, this.groundY - 4.35) : 2.48;
+    const key = `${Math.round(Number(base.x) || 160)}|${Math.round(Number(base.z) || 0)}|${Math.round(surfaceY)}`;
+    if (!this.runwayLightsGroup || this._rwyLightAnchorKey !== key) {
+      if (typeof this.buildRunwayLightingSystem === 'function') {
+        this.buildRunwayLightingSystem();
+      }
+    }
     if (!this.runwayLightsGroup) return;
     this._rwyLightTime = (this._rwyLightTime || 0) + (dt || 0.016);
     const t = this._rwyLightTime;

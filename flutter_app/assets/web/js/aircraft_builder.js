@@ -3218,8 +3218,8 @@
       a320: { span: 17.8, wingY: 0.2, wingZ: 0.2, tailY: 6.5, tailZ: 15.5, topY: 2.6, topZ: -2, btmY: -2.6, btmZ: -1 },
       b737_200: { span: 14.3, wingY: 0.2, wingZ: 1.7, tailY: 5.8, tailZ: 13.0, topY: 2.35, topZ: -1.8, btmY: -2.3, btmZ: -1 },
       b737_max8: { span: 18.0, wingY: 0.45, wingZ: 2.4, tailY: 6.6, tailZ: 16.5, topY: 2.45, topZ: -2.2, btmY: -2.4, btmZ: -1 },
-      a350: { span: 32.4, wingY: 0.8, wingZ: -1.0, tailY: 8.8, tailZ: 26.5, topY: 4.2, topZ: -4, btmY: -3.8, btmZ: -2 },
-      b747: { span: 32.0, wingY: -0.2, wingZ: 1.0, tailY: 10.5, tailZ: 29.5, topY: 5.2, topZ: -5, btmY: -4.5, btmZ: -2 },
+      a350: { span: 29.5, wingY: 0.5, wingZ: 0.0, tailY: 7.2, tailZ: 23.5, topY: 3.6, topZ: -3, btmY: -3.2, btmZ: -1.5 },
+      b747: { span: 31.2, wingY: -0.2, wingZ: 1.0, tailY: 9.8, tailZ: 28.0, topY: 4.8, topZ: -4.5, btmY: -4.1, btmZ: -2 },
       concorde: { span: 13.5, wingY: -0.2, wingZ: 8.5, tailY: 6.2, tailZ: 26.5, topY: 2.4, topZ: -4, btmY: -2.4, btmZ: -2 },
       amphibian: { span: 16.5, wingY: 3.2, wingZ: 0.5, tailY: 5.8, tailZ: 12.5, topY: 4.2, topZ: -1, btmY: -1.8, btmZ: -1 },
       atr72: { span: 13.5, wingY: 1.55, wingZ: 0.1, tailY: 5.95, tailZ: 14.3, topY: 2.35, topZ: -1.2, btmY: -1.7, btmZ: -0.4 },
@@ -3231,34 +3231,34 @@
 
     // 1. 좌현 적색 항법등 (Port Red Nav Light)
     const redMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-    const redLight = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), redMat);
+    const redLight = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), redMat);
     redLight.position.set(-d.span, d.wingY, d.wingZ);
     this.planeGroup.add(redLight);
     this.aircraftNavLights.push(redLight);
 
     // 2. 우현 녹색 항법등 (Starboard Green Nav Light)
     const greenMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-    const greenLight = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), greenMat);
+    const greenLight = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), greenMat);
     greenLight.position.set(d.span, d.wingY, d.wingZ);
     this.planeGroup.add(greenLight);
     this.aircraftNavLights.push(greenLight);
 
     // 3. 후방 꼬리 백색 항법등 (Tail White Nav Light)
     const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const tailLight = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), whiteMat);
+    const tailLight = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), whiteMat);
     tailLight.position.set(0, d.tailY, d.tailZ);
     this.planeGroup.add(tailLight);
     this.aircraftNavLights.push(tailLight);
 
     // 4. 상부 & 하부 적색 충돌 방지 회전 점멸등 (Anti-Collision Beacon Strobes)
     const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-    const topBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), beaconMat);
+    const topBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), beaconMat);
     topBeacon.position.set(0, d.topY, d.topZ);
     this.planeGroup.add(topBeacon);
     this.aircraftNavLights.push(topBeacon);
     this.beaconStrobes.push(topBeacon);
 
-    const btmBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), beaconMat);
+    const btmBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), beaconMat);
     btmBeacon.position.set(0, d.btmY, d.btmZ);
     this.planeGroup.add(btmBeacon);
     this.aircraftNavLights.push(btmBeacon);

@@ -602,6 +602,39 @@
     pollTimer = setTimeout(pollOnce, delayMs);
   }
 
+  const LOCAL_CACHE_KEY = 'hajun3d.ltCache';
+  const LOCAL_CACHE_TTL_MS = 5 * 60 * 1000;
+
+  function readLocalCache(lat, lon) {
+    try {
+      const raw = root.localStorage && root.localStorage.getItem(LOCAL_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.aircraft)) return null;
+      if (Date.now() - (parsed.savedAt || 0) > LOCAL_CACHE_TTL_MS) return null;
+      if (Math.hypot((parsed.lat || 0) - lat, (parsed.lon || 0) - lon) > 1.2) return null;
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeLocalCache(lat, lon, source, timestamp, aircraft) {
+    try {
+      if (!root.localStorage) return;
+      root.localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify({
+        lat,
+        lon,
+        source,
+        timestamp,
+        savedAt: Date.now(),
+        aircraft: aircraft.slice(0, 60),
+      }));
+    } catch (_) {
+      // ignore storage quota errors
+    }
+  }
+
   async function pollOnce() {
     if (!enabled || pollInFlight) return;
     pollInFlight = true;
@@ -623,16 +656,30 @@
       lastUpdatedAt = Date.now();
       const packetTs = Number.isFinite(data.timestamp) ? data.timestamp : lastUpdatedAt;
       applySnapshot(data.aircraft, packetTs);
+      if (data.aircraft.length > 0) {
+        writeLocalCache(center.lat, center.lon, lastSource, packetTs, data.aircraft);
+      }
       status = lastCount > 0 ? 'live' : 'empty';
       scheduleNextPoll(POLL_INTERVAL_MS);
     } catch (err) {
       consecutiveFailures += 1;
       lastError = err && err.message ? err.message : String(err);
-      // Keep showing existing live planes silently on 1–2 transient 429/502 hiccups.
-      if (consecutiveFailures >= 3 || tracks.size === 0) {
+      if (tracks.size === 0) {
+        const fallback = readLocalCache(center.lat, center.lon);
+        if (fallback && fallback.aircraft.length > 0) {
+          lastSource = `${fallback.source || 'cache'} (캐시)`;
+          applySnapshot(fallback.aircraft, fallback.timestamp || fallback.savedAt);
+          status = lastCount > 0 ? 'live' : 'offline';
+        } else {
+          status = 'offline';
+        }
+      } else if (consecutiveFailures >= 3) {
         status = 'offline';
       }
-      const backoff = Math.min(MAX_BACKOFF_MS, POLL_INTERVAL_MS * Math.pow(1.4, consecutiveFailures));
+      // Fast retry on initial startup failures so transient 429 bursts recover quickly.
+      const backoff = tracks.size === 0
+        ? Math.min(20_000, 4_000 * Math.pow(1.45, consecutiveFailures - 1))
+        : Math.min(MAX_BACKOFF_MS, POLL_INTERVAL_MS * Math.pow(1.4, consecutiveFailures));
       scheduleNextPoll(backoff);
     } finally {
       pollInFlight = false;
