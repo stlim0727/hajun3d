@@ -1992,6 +1992,17 @@
       maxZ: incheonZ + 1400,
       dir: -1
     });
+
+    if (
+      typeof window !== 'undefined' &&
+      window.LiveTraffic &&
+      typeof window.LiveTraffic.isEnabled === 'function' &&
+      window.LiveTraffic.isEnabled()
+    ) {
+      this.aiAircraft.forEach((ai) => {
+        if (ai && ai.mesh) ai.mesh.visible = false;
+      });
+    }
   },
 
   // AI 여객기 경량 고품질 메쉬 생성 헬퍼
@@ -2316,6 +2327,14 @@
 
   // AI 여객기 활주로 이착륙 활주, 고공 순항 및 공역 비행 실시간 업데이트 (진행 방향과 기수 100% 일치)
   ensureDynamicSkyTraffic() {
+    if (
+      typeof window !== 'undefined' &&
+      window.LiveTraffic &&
+      typeof window.LiveTraffic.isEnabled === 'function' &&
+      window.LiveTraffic.isEnabled()
+    ) {
+      return;
+    }
     if (!this.scene || !this.planeGroup || typeof this.createParkedAircraft !== 'function') return;
     const pPos = this.planeGroup.position;
     if (!pPos) return;
@@ -2477,10 +2496,8 @@
     const liveActive = Boolean(
       typeof window !== 'undefined' &&
       window.LiveTraffic &&
-      (
-        (typeof window.LiveTraffic.shouldSuppressSyntheticAI === 'function' && window.LiveTraffic.shouldSuppressSyntheticAI()) ||
-        (typeof window.LiveTraffic.hasLiveAircraft === 'function' && window.LiveTraffic.hasLiveAircraft())
-      )
+      typeof window.LiveTraffic.isEnabled === 'function' &&
+      window.LiveTraffic.isEnabled()
     );
     if (liveActive) {
       if (this.dynamicAITraffic) {
