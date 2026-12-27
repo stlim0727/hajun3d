@@ -58,9 +58,10 @@
     const ctx = canvas.getContext('2d');
     const half = size / 2;
     const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
-    grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-    grad.addColorStop(0.22, 'rgba(255, 255, 255, 0.95)');
-    grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.42)');
+    grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
+    grad.addColorStop(0.12, 'rgba(255, 255, 255, 0.85)');
+    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.2)');
+    grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.0)');
     grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
@@ -77,8 +78,8 @@
       map: tex,
       color: colorHex,
       transparent: true,
-      opacity: 1,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.55,
+      blending: THREE.NormalBlending,
       depthWrite: false,
       depthTest: true,
     });
@@ -97,13 +98,11 @@
 
     // Aircraft local frame: -Z forward, +X right, +Y up
     const portRed = createNavLightSprite(0xff2b2b, -16, 1.5, 1);
-    const stbdGreen = createNavLightSprite(0x22ff66, 16, 1.5, 1);
+    const stbdGreen = createNavLightSprite(0x22e066, 16, 1.5, 1);
     const beaconRed = createNavLightSprite(0xff1e1e, 0, 5.5, -1);
     const strobeWhite = createNavLightSprite(0xffffff, 0, 3.5, 15);
-    const wingStrobeL = createNavLightSprite(0xffffff, -16.8, 1.6, 1.5);
-    const wingStrobeR = createNavLightSprite(0xffffff, 16.8, 1.6, 1.5);
 
-    const list = [portRed, stbdGreen, beaconRed, strobeWhite, wingStrobeL, wingStrobeR].filter(Boolean);
+    const list = [portRed, stbdGreen, beaconRed, strobeWhite].filter(Boolean);
     for (const s of list) lightGroup.add(s);
 
     return {
@@ -112,28 +111,24 @@
       stbdGreen,
       beaconRed,
       strobeWhite,
-      wingStrobeL,
-      wingStrobeR,
       phase: (Math.abs(seed || 0) % 1000) / 1000,
     };
   }
 
   function updateNavLights(lights, nowSec, distToCam) {
     if (!lights) return;
-    // Sublinear distance scaling so lights stay realistic up close and twinkle
-    // subtly at 10–40km without blowing out the sky.
+    // Pinpoint aviation lights: subtle near wingtips, tiny crisp twinkles far away.
     const d = Math.max(50, Number(distToCam) || 1000);
-    const baseScale = Math.max(1.8, Math.min(72, Math.sqrt(d) * 0.36));
+    const baseScale = Math.max(1.2, Math.min(26, Math.sqrt(d) * 0.14));
     const navScale = baseScale * 0.85;
     const flashCycle = (nowSec + lights.phase * 1.3) % 1.3;
     const strobeOn =
-      (flashCycle >= 0.0 && flashCycle < 0.08) ||
-      (flashCycle >= 0.16 && flashCycle < 0.24);
+      (flashCycle >= 0.0 && flashCycle < 0.07) ||
+      (flashCycle >= 0.15 && flashCycle < 0.22);
     const beaconCycle = (nowSec + lights.phase * 1.1) % 1.1;
-    const beaconOn = beaconCycle < 0.14;
+    const beaconOn = beaconCycle < 0.13;
 
-    // Gentle distance fade so close lights aren't harsh and far lights stay crisp
-    const distFade = d < 800 ? 0.62 : Math.max(0.42, 0.72 - d / 160000);
+    const distFade = d < 800 ? 0.55 : Math.max(0.38, 0.58 - d / 200000);
 
     if (lights.portRed) {
       lights.portRed.scale.set(navScale, navScale, 1);
@@ -144,17 +139,19 @@
       lights.stbdGreen.material.opacity = distFade;
     }
     if (lights.beaconRed) {
-      const s = beaconOn ? baseScale * 1.15 : baseScale * 0.15;
-      lights.beaconRed.scale.set(s, s, 1);
-      lights.beaconRed.material.opacity = beaconOn ? Math.min(0.78, distFade + 0.16) : 0.06;
+      lights.beaconRed.visible = beaconOn;
+      if (beaconOn) {
+        const s = baseScale * 1.05;
+        lights.beaconRed.scale.set(s, s, 1);
+        lights.beaconRed.material.opacity = Math.min(0.68, distFade + 0.12);
+      }
     }
-    const strobeScale = strobeOn ? baseScale * 1.2 : 0.01;
-    for (const s of [lights.strobeWhite, lights.wingStrobeL, lights.wingStrobeR]) {
-      if (!s) continue;
-      s.visible = strobeOn;
+    if (lights.strobeWhite) {
+      lights.strobeWhite.visible = strobeOn;
       if (strobeOn) {
-        s.scale.set(strobeScale, strobeScale, 1);
-        s.material.opacity = Math.min(0.72, distFade + 0.12);
+        const strobeScale = baseScale * 1.1;
+        lights.strobeWhite.scale.set(strobeScale, strobeScale, 1);
+        lights.strobeWhite.material.opacity = Math.min(0.62, distFade + 0.08);
       }
     }
   }
