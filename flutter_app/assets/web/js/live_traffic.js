@@ -17,9 +17,9 @@
   const MAX_AIRCRAFT = 20;
   const MAX_RENDER_DIST_M = 68_000;
   const DEFAULT_DIST_NM = 45;
-  const POLL_INTERVAL_MS = 12_000;
+  const POLL_INTERVAL_MS = 20_000;
   const MAX_BACKOFF_MS = 60_000;
-  const STALE_REMOVE_MS = 45_000;
+  const STALE_REMOVE_MS = 90_000;
   const LABEL_CANVAS_W = 512;
   const LABEL_CANVAS_H = 144;
   const LABEL_Y_OFFSET = 10;
@@ -618,8 +618,11 @@
     } catch (err) {
       consecutiveFailures += 1;
       lastError = err && err.message ? err.message : String(err);
-      status = 'offline';
-      const backoff = Math.min(MAX_BACKOFF_MS, POLL_INTERVAL_MS * Math.pow(1.6, consecutiveFailures));
+      // Keep showing existing live planes silently on 1–2 transient 429/502 hiccups.
+      if (consecutiveFailures >= 3 || tracks.size === 0) {
+        status = 'offline';
+      }
+      const backoff = Math.min(MAX_BACKOFF_MS, POLL_INTERVAL_MS * Math.pow(1.4, consecutiveFailures));
       scheduleNextPoll(backoff);
     } finally {
       pollInFlight = false;
