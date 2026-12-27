@@ -59,10 +59,10 @@
     const ctx = canvas.getContext('2d');
     const half = size / 2;
     const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
-    grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
-    grad.addColorStop(0.12, 'rgba(255, 255, 255, 0.85)');
-    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.2)');
-    grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.0)');
+    grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    grad.addColorStop(0.18, 'rgba(255, 255, 255, 0.92)');
+    grad.addColorStop(0.42, 'rgba(255, 255, 255, 0.36)');
+    grad.addColorStop(0.82, 'rgba(255, 255, 255, 0.0)');
     grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
@@ -118,18 +118,19 @@
 
   function updateNavLights(lights, nowSec, distToCam) {
     if (!lights) return;
-    // Pinpoint aviation lights: subtle near wingtips, tiny crisp twinkles far away.
+    // Balanced pinpoint aviation lights: NormalBlending avoids glare while keeping
+    // wingtip nav lights, red beacon, and white strobe clearly visible across 0.2–35km.
     const d = Math.max(50, Number(distToCam) || 1000);
-    const baseScale = Math.max(1.2, Math.min(26, Math.sqrt(d) * 0.14));
-    const navScale = baseScale * 0.85;
+    const baseScale = Math.max(2.6, Math.min(44, Math.sqrt(d) * 0.23));
+    const navScale = baseScale * 0.92;
     const flashCycle = (nowSec + lights.phase * 1.3) % 1.3;
     const strobeOn =
-      (flashCycle >= 0.0 && flashCycle < 0.07) ||
-      (flashCycle >= 0.15 && flashCycle < 0.22);
+      (flashCycle >= 0.0 && flashCycle < 0.09) ||
+      (flashCycle >= 0.16 && flashCycle < 0.25);
     const beaconCycle = (nowSec + lights.phase * 1.1) % 1.1;
-    const beaconOn = beaconCycle < 0.13;
+    const beaconOn = beaconCycle < 0.16;
 
-    const distFade = d < 800 ? 0.55 : Math.max(0.38, 0.58 - d / 200000);
+    const distFade = d < 800 ? 0.82 : Math.max(0.66, 0.84 - d / 260000);
 
     if (lights.portRed) {
       lights.portRed.scale.set(navScale, navScale, 1);
@@ -142,17 +143,17 @@
     if (lights.beaconRed) {
       lights.beaconRed.visible = beaconOn;
       if (beaconOn) {
-        const s = baseScale * 1.05;
+        const s = baseScale * 1.25;
         lights.beaconRed.scale.set(s, s, 1);
-        lights.beaconRed.material.opacity = Math.min(0.68, distFade + 0.12);
+        lights.beaconRed.material.opacity = Math.min(0.92, distFade + 0.12);
       }
     }
     if (lights.strobeWhite) {
       lights.strobeWhite.visible = strobeOn;
       if (strobeOn) {
-        const strobeScale = baseScale * 1.1;
+        const strobeScale = baseScale * 1.3;
         lights.strobeWhite.scale.set(strobeScale, strobeScale, 1);
-        lights.strobeWhite.material.opacity = Math.min(0.62, distFade + 0.08);
+        lights.strobeWhite.material.opacity = Math.min(0.88, distFade + 0.08);
       }
     }
   }
