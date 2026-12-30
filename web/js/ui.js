@@ -260,7 +260,9 @@
     if (descEl) descEl.innerHTML = result.html;
     if (result.primaryLabel && this.startBtn) this.startBtn.textContent = result.primaryLabel;
     if (result.phaseLabel && typeof this.setTakeoffPhaseLabel === 'function') this.setTakeoffPhaseLabel(result.phaseLabel);
-    if (window.ScreenFlow) window.ScreenFlow.go('lobby', { result: true });
+    if (window.ScreenFlow) {
+      window.ScreenFlow.go('lobby', { result: true, crashReport: Boolean(result.crashReport) });
+    }
   },
 
   syncSettingsUI() {

@@ -31,10 +31,25 @@ function showScreenPanel(id, visible) {
   el.style.display = visible ? 'flex' : 'none';
 }
 
+function syncCrashReportUI(flow) {
+  const showWindow = Boolean(flow.crashReportActive && !flow.crashReportDismissed && flow.current === 'lobby');
+  const showReopen = Boolean(flow.crashReportActive && flow.crashReportDismissed && flow.current === 'game');
+  const overlayEl = document.getElementById(SCREEN_PANELS.lobby);
+  if (overlayEl) overlayEl.classList.toggle('crash-report-mode', showWindow);
+  const closeBtn = document.getElementById('crash-report-close-btn');
+  if (closeBtn) closeBtn.classList.toggle('hidden', !showWindow);
+  const reopenBtn = document.getElementById('crash-report-reopen-btn');
+  if (reopenBtn) reopenBtn.classList.toggle('hidden', !showReopen);
+  const isOverview = Boolean(flow.crashReportActive || window.airplaneGame?.isDestroyed);
+  document.body?.classList?.toggle('crash-overview-mode', isOverview);
+}
+
 window.ScreenFlow = {
   current: 'lobby',
   returnTo: 'lobby',
   lobbyDefaults: null,
+  crashReportActive: false,
+  crashReportDismissed: false,
 
   captureLobbyDefaults() {
     if (this.lobbyDefaults) return;
@@ -80,6 +95,8 @@ window.ScreenFlow = {
     const game = window.airplaneGame;
     if (target === 'lobby') {
       if (!opts.result) this.restoreLobby();
+      this.crashReportActive = Boolean(opts.result && opts.crashReport);
+      this.crashReportDismissed = false;
       if (game) {
         game.isPlaying = false;
         if (typeof game.stopJetSound === 'function') game.stopJetSound();
@@ -87,6 +104,10 @@ window.ScreenFlow = {
       if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel();
       this.returnTo = 'lobby';
     } else if (target === 'game') {
+      if (!opts.keepCrashReport) {
+        this.crashReportActive = false;
+        this.crashReportDismissed = false;
+      }
       this.returnTo = 'game';
     }
 
@@ -101,11 +122,28 @@ window.ScreenFlow = {
     if (newFlightBtn) newFlightBtn.classList.toggle('hidden', this.returnTo !== 'game');
     window.syncSettingsUI();
     this.current = target;
+    syncCrashReportUI(this);
   },
 
   beginGame() { this.go('game'); },
   openSettings() { this.go('settings'); },
-  closeSettings() { this.go(this.returnTo); },
+  closeSettings() {
+    if (this.returnTo === 'lobby' && this.crashReportActive) {
+      this.go('lobby', { result: true, crashReport: true });
+      return;
+    }
+    this.go(this.returnTo, this.returnTo === 'game' && this.crashReportDismissed ? { keepCrashReport: true } : undefined);
+  },
+  dismissCrashReport() {
+    if (!this.crashReportActive) return;
+    this.crashReportDismissed = true;
+    this.go('game', { keepCrashReport: true });
+  },
+  reopenCrashReport() {
+    if (!this.crashReportActive) return;
+    this.crashReportDismissed = false;
+    this.go('lobby', { result: true, crashReport: true });
+  },
   endFlight() {
     globalThis.ModelLoadingUI?.hide();
     this.go('lobby');
@@ -492,10 +530,20 @@ window.openLobby = function() {
   window.ScreenFlow.endFlight();
 };
 
+window.dismissCrashReport = function() {
+  window.ScreenFlow.dismissCrashReport();
+};
+
+window.reopenCrashReport = function() {
+  window.ScreenFlow.reopenCrashReport();
+};
+
 document.addEventListener('keydown', function(event) {
   if (event.key !== 'Escape') return;
   if (window.ScreenFlow.current === 'settings') window.ScreenFlow.closeSettings();
-  else if (window.ScreenFlow.current === 'game') window.openSettings();
+  else if (window.ScreenFlow.current === 'lobby' && window.ScreenFlow.crashReportActive && !window.ScreenFlow.crashReportDismissed) {
+    window.ScreenFlow.dismissCrashReport();
+  } else if (window.ScreenFlow.current === 'game') window.openSettings();
 });
 
 

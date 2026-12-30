@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const PANEL_IDS = [
   'overlay-screen', 'settings-screen', 'modal-title', 'modal-desc', 'start-btn',
   'takeoff-direct-btn', 'settings-done-btn', 'settings-new-flight-btn',
+  'crash-report-close-btn', 'crash-report-reopen-btn',
   'mobile-menu-modal', 'cam-mode-menu', 'effect-settings-menu', 'emergency-panel',
   'glb-modal', 'hotas-modal', 'place-picker-panel'
 ];
@@ -141,4 +142,65 @@ test('direct lobby exit from a live flight stops audio and restores setup', () =
   assert.equal(game.jetSoundStopped, true);
   assert.equal(elements.get('overlay-screen').classList.contains('hidden'), false);
   assert.equal(elements.get('modal-title').textContent, 'AIRPORT FLIGHT OPERATIONS');
+});
+
+test('crash report opens as partial window, dismisses via X/Escape back to crash scene, and reopens', () => {
+  const { window, elements, keydown } = loadDispatcher();
+  const flow = window.ScreenFlow;
+  const game = makeGame();
+  game.isDestroyed = true;
+  window.airplaneGame = game;
+
+  const overlay = elements.get('overlay-screen');
+  const closeBtn = elements.get('crash-report-close-btn');
+  const reopenBtn = elements.get('crash-report-reopen-btn');
+  const title = elements.get('modal-title');
+  const desc = elements.get('modal-desc');
+
+  title.textContent = '🚨 CRASH INVESTIGATION REPORT';
+  desc.innerHTML = '<div class="crash-report-card">report</div>';
+  flow.go('lobby', { result: true, crashReport: true });
+
+  assert.equal(flow.current, 'lobby');
+  assert.equal(overlay.classList.contains('hidden'), false);
+  assert.equal(overlay.classList.contains('crash-report-mode'), true, 'Crash report must open in partial window mode');
+  assert.equal(closeBtn.classList.contains('hidden'), false, 'Close (X) button must be visible on crash report');
+  assert.equal(reopenBtn.classList.contains('hidden'), true);
+
+  // Clicking X dismisses report and reveals the live crash scene again
+  window.dismissCrashReport();
+  assert.equal(flow.current, 'game');
+  assert.equal(game.screenPaused, false);
+  assert.equal(overlay.classList.contains('hidden'), true);
+  assert.equal(overlay.classList.contains('crash-report-mode'), false);
+  assert.equal(closeBtn.classList.contains('hidden'), true);
+  assert.equal(reopenBtn.classList.contains('hidden'), false, 'Reopen button must appear while viewing crash scene');
+
+  // Reopening restores the partial crash report window with the same report content
+  window.reopenCrashReport();
+  assert.equal(flow.current, 'lobby');
+  assert.equal(overlay.classList.contains('hidden'), false);
+  assert.equal(overlay.classList.contains('crash-report-mode'), true);
+  assert.equal(title.textContent, '🚨 CRASH INVESTIGATION REPORT');
+  assert.equal(desc.innerHTML, '<div class="crash-report-card">report</div>');
+
+  // Escape also dismisses the partial crash report window
+  keydown('Escape');
+  assert.equal(flow.current, 'game');
+  assert.equal(overlay.classList.contains('hidden'), true);
+  assert.equal(reopenBtn.classList.contains('hidden'), false);
+
+  // Starting a new flight clears crash report UI completely
+  game.isDestroyed = false;
+  flow.beginGame();
+  assert.equal(flow.crashReportActive, false);
+  assert.equal(reopenBtn.classList.contains('hidden'), true);
+  assert.equal(closeBtn.classList.contains('hidden'), true);
+
+  // Verify markup and styles exist in index.html & style.css
+  const html = readFileSync('web/index.html', 'utf8');
+  const css = readFileSync('web/style.css', 'utf8');
+  assert.ok(html.includes('id="crash-report-close-btn"') && html.includes('window.dismissCrashReport()'));
+  assert.ok(html.includes('id="crash-report-reopen-btn"') && html.includes('window.reopenCrashReport()'));
+  assert.ok(css.includes('.overlay.crash-report-mode'));
 });

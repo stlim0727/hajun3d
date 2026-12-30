@@ -20,10 +20,17 @@
       game.cameraState.crashOverviewActive = false;
       game.cameraState.crashElapsed = 0;
     }
+    if (typeof document !== 'undefined') {
+      document.body?.classList?.remove('crash-overview-mode');
+      document.getElementById('crash-report-reopen-btn')?.classList?.add('hidden');
+    }
   }
 
   function beginCrashSiteOverview(game, isWater, modalPayload) {
     clearCrashSiteRuntime(game);
+    if (typeof document !== 'undefined') {
+      document.body?.classList?.add('crash-overview-mode');
+    }
     const pos = game.planeGroup.position.clone();
     const minY = isWater ? 0.5 : (Number.isFinite(game._lastCrashGroundY) ? game._lastCrashGroundY + 0.5 : -Infinity);
     if (pos.y < minY) pos.y = minY;
@@ -31,7 +38,7 @@
     rt.resultTimer = setTimeout(() => {
       rt.resultTimer = null;
       if (!game.isDestroyed) return;
-      game.showLobbyResult(modalPayload);
+      game.showLobbyResult({ ...modalPayload, crashReport: true });
     }, 3200);
     crashSiteRuntime.set(game, rt);
     game.updateCameraFromPhysics?.(0, 0.016);

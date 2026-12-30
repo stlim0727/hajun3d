@@ -944,11 +944,13 @@
   </div>
   <!-- Persistent problem report access: visible on every screen -->
   <button id="problem-report-float-btn" class="problem-report-float glass" type="button" title="문제 보고서 다운로드 (스크린샷 · 위치 · 로그 ZIP)" onclick="window.downloadProblemReport()">🧾 <span>문제 보고</span></button>
+  <button id="crash-report-reopen-btn" class="crash-report-reopen-btn glass hidden" type="button" aria-label="충돌 리포트 다시 보기" onclick="window.reopenCrashReport()">🚨 충돌 리포트 보기</button>
 
   <!-- Selectable spawn-place picker (interim presets in the Gimhae-anchored frame) -->
   <!-- Start / Game Over Modal -->
   <div id="overlay-screen" class="overlay">
     <div class="modal-card glass">
+      <button id="crash-report-close-btn" class="crash-report-close-btn hidden" type="button" aria-label="충돌 리포트 닫고 충돌 현장 보기" title="닫고 충돌 현장 보기" onclick="window.dismissCrashReport()">✕</button>
       <div class="badge">AIRPORT TAXI, TAKEOFF & LANDING SIMULATOR</div>
       <h1 id="modal-title">AIRPORT FLIGHT OPERATIONS</h1>
       <p class="build-info" data-build-info>
