@@ -128,6 +128,17 @@
       panelColor: 0x6b4423,
       trimColor: 0x4a2e16,
       accentLabel: '1903 WRIGHT FLYER'
+    },
+    md500: {
+      manufacturer: 'md',
+      controlType: 'helicopter_cyclic',
+      numEngines: 1,
+      windowStyle: 'native_model_cockpit',
+      usesNativeModelCockpit: true,
+      hasEyebrowWindows: false,
+      panelColor: 0x1f242b,
+      trimColor: 0x111419,
+      accentLabel: 'MD 500 HELICOPTER'
     }
   };
 
@@ -144,7 +155,7 @@
 
     getCockpitGLBKey(planeType) {
       const profile = getCockpitProfile(planeType || this.currentPlaneType);
-      if (profile.windowStyle === 'open_biplane') return null;
+      if (profile.windowStyle === 'open_biplane' || profile.usesNativeModelCockpit) return null;
       // Airbus / ATR(글래스 칵핏) → 실제 A320 CAD 칵핏 GLB
       // Boeing / Douglas / Concorde / CL-215(요크 기반) → 실제 B737 CAD 칵핏 GLB
       if (profile.manufacturer === 'airbus' || profile.manufacturer === 'atr') {
@@ -966,7 +977,17 @@
     },
 
     updateCockpit3D(currentKmh, dt) {
-      const showCockpit = (this.cameraMode === '1st' && !this.isDestroyed && Boolean(this.planeGroup));
+      const profile = getCockpitProfile(this.currentPlaneType);
+      const usesNativeModelCockpit = Boolean(
+        profile.usesNativeModelCockpit
+        || (typeof this.isHelicopterPlane === 'function' && this.isHelicopterPlane(this.currentPlaneType))
+      );
+      const showCockpit = (
+        this.cameraMode === '1st'
+        && !this.isDestroyed
+        && Boolean(this.planeGroup)
+        && !usesNativeModelCockpit
+      );
       if (!showCockpit) {
         if (this.cockpit3dGroup) this.cockpit3dGroup.visible = false;
         return;

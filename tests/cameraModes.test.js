@@ -323,3 +323,67 @@ test('POV reset button appears when dragged off origin and hides on reset or mod
   assert.equal(game.isCameraPovOffset(), false);
   assert.equal(isHidden, true, 'button hides after resetCameraLook');
 });
+
+test('MD500 1st-person cockpit keeps native airframe visible, tightens near clip to 0.18m, and restores 1.2m outside cockpit', () => {
+  const { THREE, proto } = loadCameraRuntime();
+  const game = Object.create(proto);
+  game.currentPlaneType = 'md500';
+  game.cameraMode = '1st';
+  game.isOnGround = false;
+  game.isDestroyed = false;
+  game.groundSpeed = 50;
+  game.verticalSpeed = 0;
+  game.currentG = 1.0;
+  game.isStalling = false;
+  game.buffetVibration = 0;
+  game.camModeText = { textContent: '' };
+  game.showPopup = () => {};
+  let cockpitModeCalls = [];
+  game._md500Visual = {
+    isCockpit: false,
+    setCockpitMode(v) {
+      this.isCockpit = Boolean(v);
+      cockpitModeCalls.push(this.isCockpit);
+    }
+  };
+  let projUpdates = 0;
+  game.camera = {
+    fov: 60,
+    near: 1.2,
+    aspect: 16 / 9,
+    position: new THREE.Vector3(),
+    quaternion: new THREE.Quaternion(),
+    up: new THREE.Vector3(0, 1, 0),
+    lookAt() {},
+    updateProjectionMatrix() { projUpdates++; }
+  };
+  game.planeGroup = {
+    position: new THREE.Vector3(160, 1100, -15000),
+    quaternion: new THREE.Quaternion(),
+    visible: true,
+    updateMatrixWorld() {}
+  };
+
+  game.updateCameraFromPhysics(180, 0.016);
+  assert.equal(game.planeGroup.visible, true, 'MD500 1st-person cockpit must keep MD500 GLB visible');
+  assert.equal(game._md500Visual.isCockpit, true, 'MD500 visual must enable cockpit glass/clutter visibility');
+  assert.equal(game.camera.near, 0.18, 'MD500 1st-person cockpit must tighten near clip so bubble canopy/console do not clip');
+  assert.ok(projUpdates >= 1, 'camera projection matrix must update when near plane changes');
+  assert.deepEqual(cockpitModeCalls, [true]);
+
+  // Leaving 1st-person mode restores near clip to 1.2m and exterior glass
+  game.setCameraMode('3rd');
+  game.updateCameraFromPhysics(180, 0.016);
+  assert.equal(game.planeGroup.visible, true);
+  assert.equal(game._md500Visual.isCockpit, false);
+  assert.equal(game.camera.near, 1.2, 'exterior camera must restore 1.2m near plane');
+  assert.deepEqual(cockpitModeCalls, [true, false]);
+
+  // Switching to A320 1st-person cockpit hides airframe and keeps 1.2m near plane
+  game.currentPlaneType = 'a320';
+  game._md500Visual = null;
+  game.setCameraMode('1st');
+  game.updateCameraFromPhysics(260, 0.016);
+  assert.equal(game.planeGroup.visible, false);
+  assert.equal(game.camera.near, 1.2);
+});

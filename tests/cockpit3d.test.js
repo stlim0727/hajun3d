@@ -189,6 +189,7 @@ test('3D cockpit hides outside 1st-person mode and animates levers & live canvas
   assert.equal(game.getCockpitGLBKey('b737_200'), 'cockpit_boeing');
   assert.equal(game.getCockpitGLBKey('b747'), 'cockpit_boeing');
   assert.equal(game.getCockpitGLBKey('ancestor'), null);
+  assert.equal(game.getCockpitGLBKey('md500'), null);
 
   for (const filename of ['cockpit_airbus.glb', 'cockpit_boeing.glb']) {
     const buf = fs.readFileSync(path.resolve(__dirname, '../web/models', filename));
@@ -196,4 +197,38 @@ test('3D cockpit hides outside 1st-person mode and animates levers & live canvas
     assert.equal(buf.readUInt32LE(4), 2, `${filename} must be glTF version 2`);
     assert.ok(buf.length > 50 * 1024, `${filename} must be a real CAD cockpit mesh (>50KB)`);
   }
+});
+
+test('MD500 uses its native GLB cockpit interior (no airliner cockpit overlay) with Flight3d eye position and near clip', () => {
+  const { game } = createHarness();
+  game.camera = {
+    fov: 60,
+    near: 1.2,
+    aspect: 16 / 9,
+    position: game.planeGroup.position.clone ? game.planeGroup.position.clone() : { x: 0, y: 0, z: 0, copy() {} },
+    up: { x: 0, y: 1, z: 0, copy() {} },
+    lookAt() {},
+    updateProjectionMatrix() { this._projUpdated = (this._projUpdated || 0) + 1; }
+  };
+
+  // First open A320 1st-person cockpit so an airliner cockpit3dGroup exists
+  game.currentPlaneType = 'a320';
+  game.cameraMode = '1st';
+  game.updateCockpit3D(280, 0.05);
+  assert.equal(game.cockpit3dGroup.visible, true);
+
+  // Switch to MD500 in 1st-person mode: airliner cockpit3dGroup must hide and MD500 profile uses native model cockpit
+  game.currentPlaneType = 'md500';
+  const profile = game.getCockpitProfile('md500');
+  assert.equal(profile.usesNativeModelCockpit, true);
+  assert.equal(game.getCockpitGLBKey('md500'), null);
+
+  game.updateCockpit3D(160, 0.05);
+  assert.equal(game.cockpit3dGroup.visible, false, 'MD500 must hide airliner 3D cockpit overlay');
+
+  // Eye offset matches Flight3d latest main (md500Config.js captainEyePos)
+  const eye = game.getCockpitCameraOffset('md500', '1st');
+  assert.equal(eye.x, 0.30);
+  assert.equal(eye.y, 0.36);
+  assert.equal(eye.z, -1.42);
 });

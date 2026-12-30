@@ -1458,10 +1458,13 @@
       amphibian:       [0, 1.45, -7.4],
       atr72:           [0, 1.55, -10.8],
       ancestor:        [0, 0.90, -2.8],
-      md500:           [0.32, 0.25, -0.78]
+      md500:           [0.30, 0.36, -1.42]
     };
     const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(type) : null;
-    const base = (heliCfg?.camera?.cockpitOffset) || offsets[type] || offsets.a320;
+    const heliEye = heliCfg?.cockpit?.captainEyePos;
+    const base = heliEye
+      ? [heliEye.x, heliEye.y, heliEye.z]
+      : (offsets[type] || heliCfg?.camera?.cockpitOffset || offsets.a320);
     const zShift = mode === 'hud' ? -1.5 : 0;
     return new THREE.Vector3(base[0], base[1], base[2] + zShift);
   },
@@ -1469,13 +1472,26 @@
   updateCameraFromPhysics(currentKmh, dt) {
     if (!this.camera || !this.planeGroup) return;
     const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(this.currentPlaneType) : null;
-    const isHeliCockpit = Boolean(this._md500Visual && this.cameraMode === '1st');
+    const isHelicopter = Boolean(
+      heliCfg
+      || this._md500Visual
+      || (typeof this.isHelicopterPlane === 'function' && this.isHelicopterPlane(this.currentPlaneType))
+      || String(this.currentPlaneType || '').toLowerCase() === 'md500'
+    );
+    const isHeliCockpit = Boolean(isHelicopter && this.cameraMode === '1st');
     const hideAirframeForInteriorView = !isHeliCockpit && (this.cameraMode === '1st' || this.cameraMode === 'hud');
     this.planeGroup.visible = !this.isDestroyed && !hideAirframeForInteriorView;
     if (this._md500Visual && typeof this._md500Visual.setCockpitMode === 'function') {
       const wantCockpit = this.cameraMode === '1st';
       if (this._md500Visual.isCockpit !== wantCockpit) {
         this._md500Visual.setCockpitMode(wantCockpit);
+      }
+    }
+    const targetNear = isHeliCockpit ? 0.18 : 1.2;
+    if (Number.isFinite(this.camera.near) && Math.abs(this.camera.near - targetNear) > 0.01) {
+      this.camera.near = targetNear;
+      if (typeof this.camera.updateProjectionMatrix === 'function') {
+        this.camera.updateProjectionMatrix();
       }
     }
     if (this.renderOriginApplied) this.renderOriginApplied.set(0, 0, 0);
@@ -1511,7 +1527,13 @@
     const highSpeedRatio = Math.min(1.0, Math.max(0, (currentKmh - 315) / 525));
     const speedRatio = takeoffRatio * 0.62 + highSpeedRatio * 0.38;
     let targetFov = 60 + speedRatio * 18;
-    if (this.cameraMode === '1st' || this.cameraMode === 'hud') {
+    if (isHeliCockpit) {
+      targetFov = 60;
+      if (Number.isFinite(this.camera.aspect) && this.camera.aspect > 0 && this.camera.aspect < 1.0) {
+        const targetHFov = 76 * (Math.PI / 180);
+        targetFov = Math.min(95, (2 * Math.atan(Math.tan(targetHFov / 2) / this.camera.aspect)) * (180 / Math.PI));
+      }
+    } else if (this.cameraMode === '1st' || this.cameraMode === 'hud') {
       targetFov = 64 + speedRatio * 20;
     } else if (this.cameraMode === 'wing') {
       targetFov = 58 + speedRatio * 10;
