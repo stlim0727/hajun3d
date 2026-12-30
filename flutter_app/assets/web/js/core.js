@@ -41,7 +41,6 @@ class AirplaneGame {
     this._aircraftLoadSeq = 0;
     this._mountedPlaneType = null;
     this._aircraftModelPending = false;
-    this._glbFetchPromises = {};
 
     // 운항 상태 (FLIGHT PHASES)
     this.flightPhase = 'BOARDING'; // BOARDING, TAXI_OUT, TAKEOFF_RUN, CLIMB_CRUISE, APPROACH, TOUCHDOWN, TAXI_IN

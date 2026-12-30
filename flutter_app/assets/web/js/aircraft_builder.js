@@ -983,9 +983,7 @@
     this.scene.add(this.planeGroup);
     this._mountedPlaneType = type;
     this._aircraftModelPending = false;
-    if (typeof this.hideModelLoadingProgress === 'function') {
-      this.hideModelLoadingProgress();
-    }
+    globalThis.ModelLoadingUI?.hide();
     this.landingGears = [];
     this.wheels = [];
     this.turbofans = [];

@@ -107,9 +107,7 @@ window.ScreenFlow = {
   openSettings() { this.go('settings'); },
   closeSettings() { this.go(this.returnTo); },
   endFlight() {
-    if (window.airplaneGame && typeof window.airplaneGame.hideModelLoadingProgress === 'function') {
-      window.airplaneGame.hideModelLoadingProgress();
-    }
+    globalThis.ModelLoadingUI?.hide();
     this.go('lobby');
   }
 };
