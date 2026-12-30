@@ -592,18 +592,29 @@
         : { isGroundSpawn: true, y: groundY - skidBottomY, agl: 0, onGround: true, velocity: [0, 0, 0], throttle: f3d.MD500_GROUND_IDLE_COLLECTIVE ?? 0.1 };
 
       const heli = new f3d.HelicopterPhysics(specs);
+      let headingRad = 0;
+      if (this.planeGroup && this.planeGroup.quaternion) {
+        const euler = this._f3dEuler || (this._f3dEuler = new THREE.Euler(0, 0, 0, 'YXZ'));
+        euler.setFromQuaternion(this.planeGroup.quaternion, 'YXZ');
+        if (Number.isFinite(euler.y)) headingRad = euler.y;
+      }
       heli.reset({
         x: pos.x,
         y: spawn.y,
         z: pos.z,
-        headingRad: 0,
+        headingRad,
         engineOn: !this.isEngineOff,
       });
+      heli.yawAssist = true;
       if (spawn.isGroundSpawn) {
         heli.velocity = [0, 0, 0];
         this.throttle = spawn.throttle;
       } else {
         heli.velocity = [...spawn.velocity];
+        if ((this.throttle ?? 0) >= 0.95 && typeof heli.hoverCollectiveEstimate === 'function') {
+          const hoverCol = heli.hoverCollectiveEstimate(spawn.y, Math.max(0, spawn.agl ?? 50));
+          if (Number.isFinite(hoverCol)) this.throttle = hoverCol;
+        }
       }
 
       if (this.planeGroup) {
@@ -1107,9 +1118,26 @@
         rudder: inputs[axes.antiTorque || 'rudder'] ?? 0,
       };
       heli.engineOn = !(this.isEngineOff || this.currentEmergency === 'bird_strike' || this.isDestroyed);
+      if (this.geoLayer && this._geoTilesGroup && this.planeGroup && typeof this.sampleGeoTilesSurface === 'function') {
+        const p = this.planeGroup.position;
+        this.sampleGeoTilesSurface(p.x, p.y, p.z);
+      }
+      const baseGroundY = this.groundY || 6.84;
       const groundAt = (x, z) => {
         if (typeof this.getGroundHeightAt === 'function') return this.getGroundHeightAt(x, z);
-        return this.groundY || 6.84;
+        if (this.terrainProvider?.isReady?.(x, z)) {
+          const overSea = Boolean(this.terrainProvider.isWater?.(x, z));
+          const simH = this.terrainProvider.getHeight(x, z);
+          if (overSea) return Math.min(baseGroundY, -0.3);
+          if (Number.isFinite(simH)) return baseGroundY + simH;
+        }
+        const tileCache = this._geoTilesSurfaceCache;
+        if (tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY)
+          && Math.hypot(x - tileCache.x, z - tileCache.z) <= 80
+          && !(typeof this.getGeoTilesFlattenFactor === 'function' && this.getGeoTilesFlattenFactor(x, z) > 0.05)) {
+          return tileCache.surfaceY + (baseGroundY - 2.12);
+        }
+        return baseGroundY;
       };
       const tel = heli.step(effectiveDt, heliInputs, groundAt);
       this._helicopterTelemetry = tel;
@@ -1124,7 +1152,17 @@
       this.groundSpeed = Math.hypot(tel.velocity[0], tel.velocity[2]);
       this.speed = (tel.ias || 0) / 77.777;
       this.verticalSpeed = tel.vsi ?? tel.velocity[1] ?? 0;
+      this.agl = tel.agl ?? Math.max(0, tel.position[1] - baseGroundY);
+      this.n1 = tel.rotorRpmPct ?? 100;
       this.isOnGround = Boolean(tel.onGround);
+
+      const euler = this._f3dEuler || (this._f3dEuler = new THREE.Euler(0, 0, 0, 'YXZ'));
+      if (this.planeGroup) {
+        euler.setFromQuaternion(this.planeGroup.quaternion, 'YXZ');
+        this.pitch = euler.x;
+        this.yaw = euler.y;
+        this.roll = euler.z;
+      }
 
       if (this._md500Visual && typeof this._md500Visual.update === 'function') {
         this._md500Visual.update(effectiveDt, tel);
@@ -1139,6 +1177,15 @@
             this.showPopup(`💥 로터 지상 충돌 (${strike.type}): ${strike.reason}`);
           }
         }
+      }
+
+      if (typeof this.checkFlightMovementReactions === 'function') {
+        this.checkFlightMovementReactions(dt);
+      }
+      const currentKmh = (this.speed || 0) * 280;
+      this.updateCameraFromPhysics(currentKmh, dt);
+      if (this.audioCtx && this.soundEnabled && typeof this.updateAudio === 'function') {
+        this.updateAudio(dt);
       }
       return;
     }
@@ -1400,17 +1447,27 @@
       concorde:        [0, 2.20, -22.3],
       amphibian:       [0, 1.45, -7.4],
       atr72:           [0, 1.55, -10.8],
-      ancestor:        [0, 0.90, -2.8]
+      ancestor:        [0, 0.90, -2.8],
+      md500:           [0.32, 0.25, -0.78]
     };
-    const base = offsets[type] || offsets.a320;
+    const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(type) : null;
+    const base = (heliCfg?.camera?.cockpitOffset) || offsets[type] || offsets.a320;
     const zShift = mode === 'hud' ? -1.5 : 0;
     return new THREE.Vector3(base[0], base[1], base[2] + zShift);
   },
 
   updateCameraFromPhysics(currentKmh, dt) {
     if (!this.camera || !this.planeGroup) return;
-    const hideAirframeForInteriorView = (this.cameraMode === '1st' || this.cameraMode === 'hud');
+    const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(this.currentPlaneType) : null;
+    const isHeliCockpit = Boolean(this._md500Visual && this.cameraMode === '1st');
+    const hideAirframeForInteriorView = !isHeliCockpit && (this.cameraMode === '1st' || this.cameraMode === 'hud');
     this.planeGroup.visible = !this.isDestroyed && !hideAirframeForInteriorView;
+    if (this._md500Visual && typeof this._md500Visual.setCockpitMode === 'function') {
+      const wantCockpit = this.cameraMode === '1st';
+      if (this._md500Visual.isCockpit !== wantCockpit) {
+        this._md500Visual.setCockpitMode(wantCockpit);
+      }
+    }
     if (this.renderOriginApplied) this.renderOriginApplied.set(0, 0, 0);
     const cs = this.ensureCameraState();
     const safeDt = Math.max(0, Math.min(0.1, dt || 0.016));
@@ -1664,8 +1721,12 @@
         const onGroundFactor = this.isOnGround
           ? 1.0
           : Math.max(0.0, 1.0 - Math.max(0, planePos.y - (this.groundY || 6.84)) / 18.0);
-        const baseCamDist = isAncestor ? 18.0 : (42.0 - onGroundFactor * 7.5);
-        const baseCamHeight = isAncestor ? 4.5 : (9.5 - onGroundFactor * 2.8);
+        const baseCamDist = heliCfg?.camera?.chaseDistance
+          ? heliCfg.camera.chaseDistance
+          : (isAncestor ? 18.0 : (42.0 - onGroundFactor * 7.5));
+        const baseCamHeight = heliCfg?.camera?.chaseHeight
+          ? heliCfg.camera.chaseHeight
+          : (isAncestor ? 4.5 : (9.5 - onGroundFactor * 2.8));
         const camDistZ = baseCamDist + speedRatio * 9.5;
         const camHeight = baseCamHeight + speedRatio * 1.8;
         const clampedPitch = THREE.MathUtils.clamp(cs.chasePitch, -1.1, 1.0);
