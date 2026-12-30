@@ -10,6 +10,92 @@
   const SPEED_EFFECT_STORAGE_KEY = 'hajun3d_speed_effect_intensity';
   let proxForwardVec = null;
   let proxRightVec = null;
+  const crashSiteRuntime = new WeakMap();
+
+  function clearCrashSiteRuntime(game) {
+    const rt = crashSiteRuntime.get(game);
+    if (rt?.resultTimer) clearTimeout(rt.resultTimer);
+    crashSiteRuntime.delete(game);
+    if (game.cameraState) {
+      game.cameraState.crashOverviewActive = false;
+      game.cameraState.crashElapsed = 0;
+    }
+  }
+
+  function beginCrashSiteOverview(game, isWater, modalPayload) {
+    clearCrashSiteRuntime(game);
+    const pos = game.planeGroup.position.clone();
+    const minY = isWater ? 0.5 : (Number.isFinite(game._lastCrashGroundY) ? game._lastCrashGroundY + 0.5 : -Infinity);
+    if (pos.y < minY) pos.y = minY;
+    const rt = { pos, isWater, elapsed: 0, acc: 0, resultTimer: null };
+    rt.resultTimer = setTimeout(() => {
+      rt.resultTimer = null;
+      if (!game.isDestroyed) return;
+      game.showLobbyResult(modalPayload);
+    }, 3200);
+    crashSiteRuntime.set(game, rt);
+    game.updateCameraFromPhysics?.(0, 0.016);
+  }
+
+  function isCompactCrashAircraft(game) {
+    const reg = game.aircraftRegistry || globalThis.DEFAULT_AIRCRAFT_REGISTRY;
+    const caps = reg?.get?.(game.currentPlaneType)?.capabilities;
+    return Boolean(caps?.isHelicopter || caps?.isVintage || game.isHelicopterPlane?.(game.currentPlaneType));
+  }
+
+  function emitCrashPlumeSprite(game, pos, kind, cfg, spread, vyBase, vyRange) {
+    const sprite = game.createSoftParticleSprite?.(kind, cfg);
+    if (!sprite) return;
+    sprite.position.set(
+      pos.x + (Math.random() - 0.5) * spread,
+      pos.y + (kind === 'fire' ? 0.8 : 1.0),
+      pos.z + (Math.random() - 0.5) * spread
+    );
+    sprite.velocity = new THREE.Vector3(
+      (Math.random() - 0.5) * 1.4,
+      vyBase + Math.random() * vyRange,
+      (Math.random() - 0.5) * 1.4
+    );
+    game.particles.push(sprite);
+    game.scene.add(sprite);
+  }
+
+  function updateCrashSiteEffects(game, dt) {
+    const rt = crashSiteRuntime.get(game);
+    if (!game.isDestroyed || !rt || !game.scene || !Array.isArray(game.particles)) return;
+    const safeDt = Math.max(0, Math.min(0.1, dt || 0.016));
+    rt.elapsed += safeDt;
+    if (rt.elapsed > 20.0) return;
+    rt.acc += safeDt;
+    if (rt.acc < (rt.isWater ? 0.18 : 0.11)) return;
+    rt.acc = 0;
+    if (game.particles.length > 180) return;
+
+    const compact = isCompactCrashAircraft(game);
+    const spread = compact ? 3.5 : 8.5;
+    const scaleMul = compact ? 0.65 : 1.0;
+
+    if (rt.isWater) {
+      emitCrashPlumeSprite(game, rt.pos, 'smoke', {
+        color: 0xe0f2fe, opacity: 0.48, scale: (7 + Math.random() * 6) * scaleMul, growRate: 2.2, life: 1.2 + Math.random() * 0.5
+      }, spread * 1.4, 1.4, 1.6);
+      return;
+    }
+
+    const smokeColors = [0x0f172a, 0x1e293b, 0x334155];
+    emitCrashPlumeSprite(game, rt.pos, 'smoke', {
+      color: smokeColors[Math.floor(Math.random() * smokeColors.length)],
+      opacity: 0.68, scale: (9 + Math.random() * 8) * scaleMul, growRate: 2.8, life: 1.7 + Math.random() * 0.8
+    }, spread, 3.8, 3.2);
+
+    if (rt.elapsed < 12.0 && Math.random() < 0.72) {
+      const fireColors = [0xfbbf24, 0xf97316, 0xef4444];
+      emitCrashPlumeSprite(game, rt.pos, 'fire', {
+        color: fireColors[Math.floor(Math.random() * fireColors.length)],
+        opacity: 0.82, scale: (5.5 + Math.random() * 4.5) * scaleMul, growRate: 1.6, life: 0.55 + Math.random() * 0.35
+      }, spread * 0.7, 2.2, 2.4);
+    }
+  }
 
   Object.assign(AirplaneGame.prototype, {
   // 공용 소프트 연기·화염 텍스처 (1회 생성 캐시, Zero-GC)
@@ -1093,6 +1179,7 @@
     };
     this._partSparkFrame = 0;
     this._partSmokeFrame = 0;
+    clearCrashSiteRuntime(this);
     if (typeof this.clearAirframeDebris === 'function') this.clearAirframeDebris();
   },
 
@@ -1569,14 +1656,12 @@
     this.showPopup(`🚨 [사고 분석] 충격 ${report.estimatedG}G! 사망 ${report.fatalities}명, 부상 ${report.seriousInjuries + report.minorInjuries}명, 무사 ${report.unharmed}명`);
     this.displayPassengerDialogue(`💥 [객실 탑승객 285명] "쿵!! (충격 ${report.estimatedG}G로 기체 대폭발! 사망 ${report.fatalities}명, 부상 ${report.seriousInjuries + report.minorInjuries}명 발생!)"`);
 
-    setTimeout(() => {
-      this.showLobbyResult({
-        title: '🚨 CRASH INVESTIGATION REPORT',
-        html: this.renderCrashReportHTML(report),
-        primaryLabel: '게이트에서 다시 시작 🔄',
-        phaseLabel: '다시 이륙'
-      });
-    }, 2400);
+    beginCrashSiteOverview(this, false, {
+      title: '🚨 CRASH INVESTIGATION REPORT',
+      html: this.renderCrashReportHTML(report),
+      primaryLabel: '게이트에서 다시 시작 🔄',
+      phaseLabel: '다시 이륙'
+    });
   },
 
   // 공항 및 육지 대륙 영역 판정 (바다 vs 육지 지면)
@@ -1632,14 +1717,12 @@
     this.showPopup(`🚨 [해상 사고 분석] 충격 ${report.estimatedG}G! 사망 ${report.fatalities}명, 부상 ${report.seriousInjuries + report.minorInjuries}명, 무사 ${report.unharmed}명`);
     this.displayPassengerDialogue(`🌊 [객실 탑승객 285명] "바다로 격돌!! (충격 ${report.estimatedG}G! 사망 ${report.fatalities}명, 부상 ${report.seriousInjuries + report.minorInjuries}명 발생!)"`);
 
-    setTimeout(() => {
-      this.showLobbyResult({
-        title: '🌊 SEA IMPACT & CASUALTY REPORT',
-        html: this.renderCrashReportHTML(report),
-        primaryLabel: '게이트에서 다시 시작 🔄',
-        phaseLabel: '다시 이륙'
-      });
-    }, 2400);
+    beginCrashSiteOverview(this, true, {
+      title: '🌊 SEA IMPACT & CASUALTY REPORT',
+      html: this.renderCrashReportHTML(report),
+      primaryLabel: '게이트에서 다시 시작 🔄',
+      phaseLabel: '다시 이륙'
+    });
   },
 
   // 바다 비상착수 물보라 스프레이
@@ -1887,7 +1970,7 @@
       a320: 37.6, a320_detailed: 37.6, a320_simplified: 37.6,
       b737_200: 30.5, b737_max8: 39.5,
       a350: 66.8, b747: 70.6, dc10: 55.5, md80: 45.1,
-      concorde: 61.7, amphibian: 19.8, ancestor: 12.3
+      concorde: 61.7, amphibian: 19.8, ancestor: 12.3, md500: 9.4
     };
     const scale = (lengthByType[(this.currentPlaneType || 'a320').toLowerCase()] || 37.6) / 37.6;
 
@@ -1956,7 +2039,8 @@
     );
     shockRing.rotation.x = -Math.PI / 2;
     shockRing.position.copy(pos);
-    shockRing.position.y = Math.max(1.2, pos.y - 2.0);
+    const shockFloorY = Number.isFinite(this._lastCrashGroundY) ? this._lastCrashGroundY + 0.4 : 1.2;
+    shockRing.position.y = Math.max(shockFloorY, pos.y - 2.0);
     shockRing.isShockwave = true;
     shockRing.life = 0.92;
     this.particles.push(shockRing);
@@ -2206,6 +2290,7 @@
 
   // 잔해 조각 물리 (Debris Gravity, Air Drag & Ground Settle)
   updateDebrisPhysics(dt) {
+    if (this.isDestroyed) updateCrashSiteEffects(this, dt);
     const airDrag = Math.max(0.0, 1.0 - dt * 1.1);
     this.debrisPieces.forEach(p => {
       if (p.velocity) {
@@ -2216,7 +2301,7 @@
 
         // 지면 바운스 및 마찰 정착 (과도한 분산 방지)
         const debrisFloorY = Number.isFinite(this._lastCrashGroundY)
-          ? Math.max(-2.0, this._lastCrashGroundY + 0.5)
+          ? this._lastCrashGroundY + 0.4
           : 1.0;
         if (p.position.y <= debrisFloorY) {
           p.position.y = debrisFloorY;

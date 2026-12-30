@@ -234,6 +234,147 @@
     game._md500Visual?.update?.(effectiveDt, tel);
   }
 
+  function isHelicopterOverWater(game, pos) {
+    const tp = game.terrainProvider;
+    return Boolean(pos && tp?.isReady?.(pos.x, pos.z) && tp?.isWater?.(pos.x, pos.z));
+  }
+
+  function triggerHelicopterCrash(game, cause, groundAt) {
+    const p = game.planeGroup?.position;
+    if (typeof game.triggerExplosion !== 'function') {
+      game.isDestroyed = true;
+      return;
+    }
+    if (isHelicopterOverWater(game, p) && typeof game.triggerWaterCrash === 'function') {
+      game.triggerWaterCrash(cause);
+      return;
+    }
+    const crashGroundY = p ? groundAt(p.x, p.z) : undefined;
+    game.triggerExplosion(cause, { crashGroundY });
+  }
+
+  function resolveCrashFloorY(game, planePos) {
+    if (Number.isFinite(game._lastCrashGroundY)) return game._lastCrashGroundY;
+    const tileCache = game._geoTilesSurfaceCache;
+    const hasTileFloor = Boolean(
+      tileCache?.valid && Number.isFinite(tileCache.surfaceY)
+      && Math.hypot(planePos.x - tileCache.x, planePos.z - tileCache.z) <= 80
+      && !(game.getGeoTilesFlattenFactor?.(planePos.x, planePos.z) > 0.05)
+    );
+    if (hasTileFloor) return tileCache.surfaceY;
+    const tp = game.terrainProvider;
+    if (tp?.isReady?.(planePos.x, planePos.z)) {
+      if (tp.isWater?.(planePos.x, planePos.z)) return 0;
+      const simH = tp.getHeight?.(planePos.x, planePos.z);
+      if (Number.isFinite(simH)) return 2.12 + simH;
+    }
+    return NaN;
+  }
+
+  function sampleCrashOrbitTerrainFloor(game, x, z, baseFloorY) {
+    const tp = game.terrainProvider;
+    if (!tp?.isReady?.(x, z) || tp.isWater?.(x, z)) return baseFloorY;
+    const simH = tp.getHeight?.(x, z);
+    return Number.isFinite(simH) ? Math.max(baseFloorY, 2.12 + simH) : baseFloorY;
+  }
+
+  function initCrashOverviewState(game, cs, opts) {
+    const { planePos, planeQuat, prevWorldCamPos, crashFloorY, safeFloorY, overviewDist, overviewHeight, isCompact } = opts;
+    cs.crashCenter.copy(planePos);
+    if (Number.isFinite(crashFloorY) && cs.crashCenter.y < crashFloorY + 0.8) {
+      cs.crashCenter.y = crashFloorY + 0.8;
+    }
+    const dx = prevWorldCamPos.x - cs.crashCenter.x;
+    const dz = prevWorldCamPos.z - cs.crashCenter.z;
+    const horizDist = Math.hypot(dx, dz);
+    const interiorModes = new Set(['1st', 'hud', 'wing', 'gear']);
+    const canReuseExterior = !interiorModes.has(game.cameraMode) && horizDist >= 6.0 && horizDist <= overviewDist * 2.5;
+
+    if (canReuseExterior) {
+      cs.crashOrbitAngle = Math.atan2(dx, dz);
+      cs.crashCamPos.copy(prevWorldCamPos);
+      const minStartY = Math.max(safeFloorY + 8.0, cs.crashCenter.y + (isCompact ? 8.0 : 14.0));
+      if (cs.crashCamPos.y < minStartY) cs.crashCamPos.y = minStartY;
+    } else {
+      const aft = new THREE.Vector3(0, 0, 1).applyQuaternion(planeQuat);
+      const baseAngle = Math.hypot(aft.x, aft.z) > 0.05
+        ? Math.atan2(aft.x, aft.z)
+        : (Number.isFinite(game.yaw) ? game.yaw : 0);
+      cs.crashOrbitAngle = baseAngle + 0.65;
+      cs.crashCamPos.set(
+        cs.crashCenter.x + Math.sin(cs.crashOrbitAngle) * overviewDist * 0.58,
+        Math.max(safeFloorY + 10.0, cs.crashCenter.y + overviewHeight * 0.62),
+        cs.crashCenter.z + Math.cos(cs.crashOrbitAngle) * overviewDist * 0.58
+      );
+    }
+    cs.crashOverviewActive = true;
+    cs.crashElapsed = 0;
+  }
+
+  function updateCrashOverviewCamera(game, safeDt, ctx) {
+    const { cs, planePos, planeQuat, prevWorldCamPos, isCompact } = ctx;
+    const crashFloorY = resolveCrashFloorY(game, planePos);
+    const safeFloorY = Number.isFinite(crashFloorY) ? crashFloorY : Math.min(planePos.y, 0);
+    const aspect = (Number.isFinite(game.camera.aspect) && game.camera.aspect > 0) ? game.camera.aspect : 1.0;
+    const portraitScale = aspect < 0.85 ? THREE.MathUtils.clamp(0.85 / aspect, 1.0, 1.38) : 1.0;
+    const overviewDist = (isCompact ? 34.0 : 68.0) * portraitScale;
+    const overviewHeight = (isCompact ? 22.0 : 42.0) * (1.0 + (portraitScale - 1.0) * 0.55);
+
+    if (!cs.crashOverviewActive) {
+      initCrashOverviewState(game, cs, {
+        planePos, planeQuat, prevWorldCamPos, crashFloorY, safeFloorY, overviewDist, overviewHeight, isCompact
+      });
+    }
+
+    cs.crashElapsed += safeDt;
+    cs.crashOrbitAngle += 0.24 * safeDt;
+    const targetX = cs.crashCenter.x + Math.sin(cs.crashOrbitAngle) * overviewDist;
+    const targetZ = cs.crashCenter.z + Math.cos(cs.crashOrbitAngle) * overviewDist;
+    const camTerrainFloorY = sampleCrashOrbitTerrainFloor(game, targetX, targetZ, safeFloorY);
+    const minOverviewY = Math.max(camTerrainFloorY + 10.0, cs.crashCenter.y + (isCompact ? 12.0 : 22.0));
+    const targetPos = new THREE.Vector3(targetX, Math.max(minOverviewY, cs.crashCenter.y + overviewHeight), targetZ);
+
+    cs.crashCamPos.lerp(targetPos, 1 - Math.exp(-safeDt * 4.2));
+    cs.crashCamPos.y = Math.max(camTerrainFloorY + 6.0, cs.crashCenter.y + (isCompact ? 6.0 : 10.0), cs.crashCamPos.y);
+
+    game.camera.position.copy(cs.crashCamPos);
+    game.camera.up.set(0, 1, 0);
+    game.camera.lookAt(cs.crashCenter.clone().add(new THREE.Vector3(0, isCompact ? 2.0 : 4.0, 0)));
+
+    if (Number.isFinite(game.camera.fov) && Math.abs(game.camera.fov - 62) > 0.06) {
+      game.camera.fov = THREE.MathUtils.lerp(game.camera.fov, 62, 0.12);
+      game.camera.updateProjectionMatrix?.();
+    }
+  }
+
+  function updateDestroyedCameraView(game, dt) {
+    game.planeGroup.visible = false;
+    if (game._md500Visual?.isCockpit) game._md500Visual.setCockpitMode?.(false);
+    if (Number.isFinite(game.camera.near) && Math.abs(game.camera.near - 1.2) > 0.01) {
+      game.camera.near = 1.2;
+      game.camera.updateProjectionMatrix?.();
+    }
+    const prevWorldCamPos = game.camera.position ? game.camera.position.clone() : new THREE.Vector3();
+    if (game.renderOriginApplied) {
+      prevWorldCamPos.add(game.renderOriginApplied);
+      game.renderOriginApplied.set(0, 0, 0);
+    }
+    const cs = game.ensureCameraState();
+    const safeDt = Math.max(0, Math.min(0.1, dt || 0.016));
+    const planePos = game.planeGroup.position;
+    const planeQuat = game.planeGroup.quaternion;
+    game.planeGroup.updateMatrixWorld();
+    const desc = getAircraftDesc(game, game.currentPlaneType);
+    const isCompact = Boolean(
+      desc?.capabilities?.isHelicopter
+      || desc?.capabilities?.isVintage
+      || game._md500Visual
+      || game.isHelicopterPlane?.(game.currentPlaneType)
+    );
+    updateCrashOverviewCamera(game, safeDt, { cs, planePos, planeQuat, prevWorldCamPos, isCompact });
+    game.updateCockpit3D?.(0, safeDt);
+  }
+
   function stepHelicopterFlight(game, effectiveDt, dt) {
     const inputs = game.collectFlight3dInputs(effectiveDt);
     if (game.geoLayer && game._geoTilesGroup && game.planeGroup) {
@@ -274,23 +415,25 @@
     }
     if (realism?.hardLanding && !game.isDestroyed) {
       if (realism.hardLanding.severity === 'crash') {
-        game.isDestroyed = true;
+        const crashCause = `헬기 과강하 격돌 추락 (${realism.hardLanding.sinkRate.toFixed(1)} m/s)`;
         game._md500Visual?.triggerCrashVisuals?.({ mainRotorAngle: stepOut.telemetry.mainRotorAngle, rotorRpmPct: stepOut.n1 });
-        game.showPopup?.(`💥 헬기 과강하 격돌 추락 (${realism.hardLanding.sinkRate.toFixed(1)} m/s)`);
+        triggerHelicopterCrash(game, crashCause, groundAt);
+        if (typeof game.triggerExplosion !== 'function') game.showPopup?.(`💥 ${crashCause}`);
       } else {
         game.playCautionChime?.();
         game.showPopup?.(`⚠️ 헬기 하드 랜딩 (${realism.hardLanding.sinkRate.toFixed(1)} m/s)! 스키드 충격 주의`);
       }
     }
 
-    if (stepOut.rotorStrike) {
-      game.isDestroyed = true;
+    if (stepOut.rotorStrike && !game.isDestroyed) {
+      const strikeCause = `로터 지상 충돌 (${stepOut.rotorStrike.type}): ${stepOut.rotorStrike.reason}`;
       if (game.eventBus?.hasListeners?.('flight:rotorStrike')) {
         game.eventBus.emit('flight:rotorStrike', { strike: stepOut.rotorStrike });
       } else {
         game._md500Visual?.triggerCrashVisuals?.(stepOut.rotorStrike);
-        game.showPopup?.(`💥 로터 지상 충돌 (${stepOut.rotorStrike.type}): ${stepOut.rotorStrike.reason}`);
+        game.showPopup?.(`💥 ${strikeCause}`);
       }
+      triggerHelicopterCrash(game, strikeCause, groundAt);
     }
 
     game.checkFlightMovementReactions?.(dt);
@@ -1453,12 +1596,22 @@
         flybyPos: new THREE.Vector3(),
         flybySet: false,
         flybyRegime: null,
+        crashOverviewActive: false,
+        crashCenter: new THREE.Vector3(),
+        crashCamPos: new THREE.Vector3(),
+        crashOrbitAngle: 0.75,
+        crashElapsed: 0,
         isDraggingLook: false,
         dragPointerId: null,
         dragLastX: 0,
         dragLastY: 0
       };
     }
+    if (!this.cameraState.crashCenter) this.cameraState.crashCenter = new THREE.Vector3();
+    if (!this.cameraState.crashCamPos) this.cameraState.crashCamPos = new THREE.Vector3();
+    if (typeof this.cameraState.crashOverviewActive !== 'boolean') this.cameraState.crashOverviewActive = false;
+    if (!Number.isFinite(this.cameraState.crashOrbitAngle)) this.cameraState.crashOrbitAngle = 0.75;
+    if (!Number.isFinite(this.cameraState.crashElapsed)) this.cameraState.crashElapsed = 0;
     return this.cameraState;
   },
 
@@ -1491,6 +1644,10 @@
 
   updateCameraFromPhysics(currentKmh, dt) {
     if (!this.camera || !this.planeGroup) return;
+    if (this.isDestroyed) {
+      updateDestroyedCameraView(this, dt);
+      return;
+    }
     const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(this.currentPlaneType) : null;
     const isHelicopter = Boolean(
       heliCfg
@@ -1500,7 +1657,7 @@
     );
     const isHeliCockpit = Boolean(isHelicopter && this.cameraMode === '1st');
     const hideAirframeForInteriorView = !isHeliCockpit && (this.cameraMode === '1st' || this.cameraMode === 'hud');
-    this.planeGroup.visible = !this.isDestroyed && !hideAirframeForInteriorView;
+    this.planeGroup.visible = !hideAirframeForInteriorView;
     if (this._md500Visual && typeof this._md500Visual.setCockpitMode === 'function') {
       const wantCockpit = this.cameraMode === '1st';
       if (this._md500Visual.isCockpit !== wantCockpit) {
@@ -1510,16 +1667,17 @@
     const targetNear = isHeliCockpit ? 0.18 : 1.2;
     if (Number.isFinite(this.camera.near) && Math.abs(this.camera.near - targetNear) > 0.01) {
       this.camera.near = targetNear;
-      if (typeof this.camera.updateProjectionMatrix === 'function') {
-        this.camera.updateProjectionMatrix();
-      }
+      this.camera.updateProjectionMatrix?.();
     }
     if (this.renderOriginApplied) this.renderOriginApplied.set(0, 0, 0);
     const cs = this.ensureCameraState();
+    cs.crashOverviewActive = false;
+    cs.crashElapsed = 0;
     const safeDt = Math.max(0, Math.min(0.1, dt || 0.016));
     const planePos = this.planeGroup.position;
     const planeQuat = this.planeGroup.quaternion;
     this.planeGroup.updateMatrixWorld();
+    const isAncestor = Boolean(getAircraftDesc(this, this.currentPlaneType)?.capabilities?.isVintage);
     // Camera offsets use the simulation's world position; planeGroup.matrixWorld
     // carries the render-frame origin translation and is not used here.
     const localToWorld = (local) => local.clone().applyQuaternion(planeQuat).add(planePos);
@@ -1573,7 +1731,6 @@
       this.camera.updateProjectionMatrix();
     }
 
-    const isAncestor = Boolean(getAircraftDesc(this, this.currentPlaneType)?.capabilities?.isVintage);
     const tileCache = this._geoTilesSurfaceCache;
     const hasTileFloor = Boolean(
       tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY)

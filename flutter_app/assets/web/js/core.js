@@ -28,6 +28,17 @@ function bindDomainEventSubscribers(game) {
   });
 }
 
+function stepInactiveOrDestroyedFrame(game, dt) {
+  if (!game.isDestroyed) {
+    game.updateLandingGearAnimation(dt);
+  } else {
+    if (!game.screenPaused) game.updateCameraFromPhysics?.(0, dt);
+    game._md500Visual?.updateRotorDebris?.(dt);
+  }
+  game.updateDebrisPhysics(dt);
+  game.updateParticles(dt);
+}
+
 class AirplaneGame {
   constructor(deps = {}) {
     this.container = document.getElementById('game-container');
@@ -76,6 +87,11 @@ class AirplaneGame {
       flybyPos: new THREE.Vector3(),
       flybySet: false,
       flybyRegime: null,
+      crashOverviewActive: false,
+      crashCenter: new THREE.Vector3(),
+      crashCamPos: new THREE.Vector3(),
+      crashOrbitAngle: 0.75,
+      crashElapsed: 0,
       isDraggingLook: false,
       dragPointerId: null,
       dragLastX: 0,
@@ -1323,9 +1339,7 @@ class AirplaneGame {
         }
       }
     } else {
-      if (!this.isDestroyed) this.updateLandingGearAnimation(dt);
-      this.updateDebrisPhysics(dt);
-      this.updateParticles(dt);
+      stepInactiveOrDestroyedFrame(this, dt);
     }
 
     if (typeof this.updateSunShadowTarget === 'function') {
