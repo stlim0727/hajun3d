@@ -506,7 +506,7 @@ test('getHelicopterGroundSurfaceY uses visual 3D Tiles surfaceY over DEM and run
   };
   assert.equal(game.getHelicopterGroundSurfaceY(528.75, 715.47), -5.09);
 
-  // 4) Water surface returns sea level (-1.5)
+  // 4) Water surface returns sea level (-1.5) when DEM reports 0m without 3D Tiles
   game._geoTilesSurfaceCache = null;
   game.terrainProvider = {
     isReady: () => true,
@@ -514,4 +514,57 @@ test('getHelicopterGroundSurfaceY uses visual 3D Tiles surfaceY over DEM and run
     getHeight: () => 0,
   };
   assert.equal(game.getHelicopterGroundSurfaceY(528.75, 715.47), -1.5);
+
+  // 5) Global 3D Tiles water below -1.5m (e.g. Sydney Harbour at -5.92m) must NOT raise a phantom floor at -1.5m
+  game._geoTilesSurfaceCache = {
+    valid: true,
+    x: -66.12,
+    z: -3098.2,
+    surfaceY: -5.92,
+    isBelowSurface: false,
+  };
+  game.terrainProvider = {
+    isReady: () => true,
+    isWater: () => true,
+    getHeight: () => -5.67,
+  };
+  game.planeGroup = { position: { x: -66.12, y: 0.81, z: -3098.2 } };
+  assert.equal(game.getHelicopterGroundSurfaceY(-66.12, -3098.2), -5.92);
+
+  // Even without a 3D Tiles hit, DEM water below -1.5m uses actual local sea height (-5.67m) instead of -1.5m
+  game._geoTilesSurfaceCache = null;
+  assert.equal(game.getHelicopterGroundSurfaceY(-66.12, -3098.2), -5.67);
+});
+
+test('getSurfaceUnderPlane keeps visual 3D Tiles water elevation (-5.92m) while preserving isWater=true', () => {
+  const { game } = loadProximityHarness();
+  game.planeGroup.position.set(-66.12, 0.81, -3098.2);
+  game._geoTilesSurfaceCache = {
+    valid: true,
+    x: -66.12,
+    z: -3098.2,
+    surfaceY: -5.92,
+    isBelowSurface: false,
+  };
+  game.terrainProvider = {
+    isReady: () => true,
+    isWater: () => true,
+    getHeight: () => -5.67,
+  };
+
+  const sWater = game.getSurfaceUnderPlane(-66.12, -3098.2);
+  assert.equal(sWater.surfaceY, -5.92, 'water spray/wake must sit on visual 3D Tiles sea surface (-5.92m), not float at -1.5m');
+  assert.equal(sWater.isWater, true);
+
+  // Bridge deck over water (surfaceY > 4.0) stays solid non-water
+  game._geoTilesSurfaceCache.surfaceY = 18.0;
+  const sBridge = game.getSurfaceUnderPlane(-66.12, -3098.2);
+  assert.equal(sBridge.surfaceY, 18.0);
+  assert.equal(sBridge.isWater, false);
+
+  // Missing tile cache over depressed global water uses DEM sea height (-5.67m)
+  game._geoTilesSurfaceCache = null;
+  const sDemWater = game.getSurfaceUnderPlane(-66.12, -3098.2);
+  assert.equal(sDemWater.surfaceY, -5.67);
+  assert.equal(sDemWater.isWater, true);
 });

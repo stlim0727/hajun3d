@@ -793,12 +793,14 @@
     const tileUsable = hasValidTile && !(tileCache.isBelowSurface && tileCache.surfaceY > planeY + 6.0);
     const providerReady = Boolean(this.terrainProvider?.isReady?.(x, z));
     const providerWater = providerReady && Boolean(this.terrainProvider.isWater?.(x, z));
-    if (tileUsable && !(providerWater && tileCache.surfaceY <= 4.0)) {
+    if (tileUsable) {
       return tileCache.surfaceY;
     }
     if (providerReady) {
-      if (providerWater) return SEA_SURFACE_Y;
       const simH = this.terrainProvider.getHeight(x, z);
+      if (providerWater) {
+        return Number.isFinite(simH) ? Math.min(SEA_SURFACE_Y, simH) : SEA_SURFACE_Y;
+      }
       if (Number.isFinite(simH)) return RUNWAY_SURFACE_Y + simH;
     }
     return RUNWAY_SURFACE_Y;

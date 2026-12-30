@@ -248,14 +248,15 @@
       ? Boolean(this.terrainProvider.isWater(x, z))
       : false;
 
-    if (tileUsable && !(providerWater && tileCache.surfaceY <= 4.0)) {
-      return { surfaceY: tileCache.surfaceY, isWater: false };
+    if (tileUsable) {
+      const isTileWater = Boolean(providerWater && tileCache.surfaceY <= 4.0);
+      return { surfaceY: tileCache.surfaceY, isWater: isTileWater };
     }
     if (providerReady) {
-      if (providerWater) {
-        return { surfaceY: -1.5, isWater: true };
-      }
       const simH = typeof this.terrainProvider.getHeight === 'function' ? this.terrainProvider.getHeight(x, z) : NaN;
+      if (providerWater) {
+        return { surfaceY: Number.isFinite(simH) ? Math.min(-1.5, simH) : -1.5, isWater: true };
+      }
       if (Number.isFinite(simH)) {
         return { surfaceY: 2.12 + simH, isWater: false };
       }
