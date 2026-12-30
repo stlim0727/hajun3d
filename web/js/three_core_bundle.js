@@ -25,7 +25,7 @@ var HajunGeoTiles = (() => {
     create: () => create
   });
 
-  // ../../hajun3d/node_modules/three/build/three.module.js
+  // node_modules/three/build/three.module.js
   var three_module_exports = {};
   __export(three_module_exports, {
     ACESFilmicToneMapping: () => ACESFilmicToneMapping,
@@ -474,7 +474,7 @@ var HajunGeoTiles = (() => {
     warnOnce: () => warnOnce
   });
 
-  // ../../hajun3d/node_modules/three/build/three.core.js
+  // node_modules/three/build/three.core.js
   var REVISION = "186";
   var MOUSE = { LEFT: 0, MIDDLE: 1, RIGHT: 2, ROTATE: 0, DOLLY: 1, PAN: 2 };
   var TOUCH = { ROTATE: 0, PAN: 1, DOLLY_PAN: 2, DOLLY_ROTATE: 3 };
@@ -32449,7 +32449,7 @@ var HajunGeoTiles = (() => {
     }
   }
 
-  // ../../hajun3d/node_modules/three/build/three.module.js
+  // node_modules/three/build/three.module.js
   function WebGLAnimation() {
     let context = null;
     let isAnimating = false;
@@ -43947,7 +43947,7 @@ void main() {
     }
   };
 
-  // ../../hajun3d/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
+  // node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
   function estimateBytesUsed(geometry) {
     let mem = 0;
     for (const name in geometry.attributes) {
@@ -44012,7 +44012,7 @@ void main() {
     }
   }
 
-  // ../../hajun3d/node_modules/three/examples/jsm/utils/SkeletonUtils.js
+  // node_modules/three/examples/jsm/utils/SkeletonUtils.js
   function clone(source) {
     const sourceLookup = /* @__PURE__ */ new Map();
     const cloneLookup = /* @__PURE__ */ new Map();
@@ -44042,7 +44042,7 @@ void main() {
     }
   }
 
-  // ../../hajun3d/node_modules/three/examples/jsm/loaders/GLTFLoader.js
+  // node_modules/three/examples/jsm/loaders/GLTFLoader.js
   var GLTFLoader = class extends Loader {
     /**
      * Constructs a new glTF loader.
@@ -46615,7 +46615,7 @@ void main() {
     });
   }
 
-  // ../../hajun3d/node_modules/three/examples/jsm/exporters/GLTFExporter.js
+  // node_modules/three/examples/jsm/exporters/GLTFExporter.js
   var KHR_mesh_quantization_ExtraAttrTypes = {
     POSITION: [
       "byte",
@@ -48692,7 +48692,7 @@ void main() {
     }
   };
 
-  // ../../hajun3d/node_modules/3d-tiles-renderer/build/renderer-k6QvS8mu.js
+  // node_modules/3d-tiles-renderer/build/renderer-k6QvS8mu.js
   function n(e) {
     try {
       let t2 = typeof location < "u" ? location.href : void 0;
@@ -49751,7 +49751,7 @@ void main() {
     }
   };
 
-  // ../../hajun3d/node_modules/3d-tiles-renderer/build/renderer-SRMU5zhW.js
+  // node_modules/3d-tiles-renderer/build/renderer-SRMU5zhW.js
   var _e = class extends ce {
     constructor(e = DefaultLoadingManager) {
       super(), this.manager = e, this.adjustmentTransform = new Matrix4();
@@ -50657,7 +50657,7 @@ void main() {
     }
   };
 
-  // ../../hajun3d/node_modules/3d-tiles-renderer/build/plugins-CNRzAo_d.js
+  // node_modules/3d-tiles-renderer/build/plugins-CNRzAo_d.js
   var i2 = class {
     constructor(e = {}) {
       let { apiToken: t2, autoRefreshToken: n2 = false } = e;
@@ -50969,7 +50969,7 @@ void main() {
     return e < 0 ? -1 : 1;
   }
 
-  // ../../hajun3d/node_modules/three/examples/jsm/postprocessing/Pass.js
+  // node_modules/three/examples/jsm/postprocessing/Pass.js
   var _camera2 = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   var FullscreenTriangleGeometry = class extends BufferGeometry {
     constructor() {
@@ -51016,7 +51016,7 @@ void main() {
     }
   };
 
-  // ../../hajun3d/node_modules/3d-tiles-renderer/build/plugins-CxolAqBM.js
+  // node_modules/3d-tiles-renderer/build/plugins-CxolAqBM.js
   var Be2 = /* @__PURE__ */ new Vector3();
   var Ve2 = /* @__PURE__ */ new Vector3();
   function He2(e, t2, n2) {
@@ -52789,6 +52789,13 @@ void main() {
     scene.add(tiles.group);
     tiles.setCamera(camera);
     tiles.setResolutionFromRenderer(camera, renderer);
+    const nadirCamera = new PerspectiveCamera(24, 1, 1, 2500);
+    nadirCamera.up.set(0, 0, -1);
+    nadirCamera.position.set(0, 220, 0);
+    nadirCamera.lookAt(0, 0, 0);
+    nadirCamera.updateMatrixWorld();
+    nadirCamera.updateProjectionMatrix();
+    let nadirProbeActive = false;
     const maxAnisotropy = renderer && renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === "function" ? Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1) : 4;
     const stats = { tiles: 0, errors: 0, source: "ion" };
     tiles.addEventListener("load-model", (event) => {
@@ -52861,8 +52868,26 @@ void main() {
       credit.innerHTML = '<a href="https://cesium.com" target="_blank"><img src="https://assets.ion.cesium.com/ion-credit.png" alt="Cesium ion" style="height:20px;background:#fff;border-radius:3px"></a><img src="https://assets.ion.cesium.com/google-credit.png" alt="Google" style="height:20px;background:#fff;border-radius:3px">';
       container.appendChild(credit);
     }
-    function update() {
+    function update(updateOpts) {
       tiles.errorTarget = activeErrorTarget;
+      const wantNadir = Boolean(updateOpts && updateOpts.enableNadirProbe);
+      if (wantNadir) {
+        const rp = updateOpts.probeRenderPos;
+        const px2 = rp && Number.isFinite(rp.x) ? rp.x : 0;
+        const py2 = rp && Number.isFinite(rp.y) ? rp.y : 0;
+        const pz2 = rp && Number.isFinite(rp.z) ? rp.z : 0;
+        nadirCamera.position.set(px2, py2 + 220, pz2);
+        nadirCamera.lookAt(px2, py2, pz2);
+        nadirCamera.updateMatrixWorld();
+        if (!nadirProbeActive) {
+          tiles.setCamera(nadirCamera);
+          tiles.setResolution(nadirCamera, 64, 64);
+          nadirProbeActive = true;
+        }
+      } else if (nadirProbeActive) {
+        tiles.deleteCamera(nadirCamera);
+        nadirProbeActive = false;
+      }
       const activeAnchor = simAnchorRender || (scene && scene.position ? {
         x: worldAnchor.x + scene.position.x,
         y: worldAnchor.y + scene.position.y,
@@ -52894,6 +52919,10 @@ void main() {
       tiles.update();
     }
     function dispose() {
+      if (nadirProbeActive) {
+        tiles.deleteCamera(nadirCamera);
+        nadirProbeActive = false;
+      }
       tiles.dispose();
       scene.remove(tiles.group);
       if (fallbackGround) {
@@ -52963,6 +52992,7 @@ void main() {
         errorTarget: tiles.errorTarget,
         tilesStats: trStats,
         cameraInfoPos: camInfoPos,
+        nadirProbeActive,
         tangentAnchor: { ...currentGeo, worldAnchor: { ...currentWorldAnchor } }
       };
     }

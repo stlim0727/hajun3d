@@ -13,13 +13,16 @@
   const GEO_SURFACE_RING_RADII = Object.freeze([12, 28]);
 
   function updateGeoDemBias(game, cache, simX, simZ, surfaceY, normalY, isBelowSurface) {
+    if (globalThis.GroundSurface?.updateDemBias) {
+      globalThis.GroundSurface.updateDemBias(game, cache, { simX, simZ, surfaceY, normalY, isBelowSurface });
+      return;
+    }
     if (isBelowSurface || normalY < 0.75) return;
     const tp = game.terrainProvider;
     if (!tp?.isReady?.(simX, simZ) || tp.isWater?.(simX, simZ)) return;
     const simH = tp.getHeight?.(simX, simZ);
     if (!Number.isFinite(simH)) return;
     const delta = surfaceY - (2.12 + simH);
-    // Ignore positive spikes (building rooftops/bridges above bare-earth DEM) so DEM fallback never floats upward.
     if (delta > 4.0) return;
     const clamped = Math.min(0, Math.max(-80, delta));
     cache.demBias = Number.isFinite(cache.demBias) ? (cache.demBias * 0.8 + clamped * 0.2) : clamped;
@@ -1351,22 +1354,17 @@
   getTerrainColliderHit(worldX, worldY, worldZ, clearance = 6.0) {
     // 제주 및 선택 지점 상공 비행 모두 3D 타일과 terrainProvider가 같은 로컬 프레임에 정렬되어 있다.
     if (this.geoLayer) {
-      if (!this.terrainProvider?.isReady?.(worldX, worldZ) || this.terrainProvider.isWater?.(worldX, worldZ)) {
-        return null;
+      let terrainY = null;
+      if (globalThis.GroundSurface?.resolveTerrainColliderY) {
+        terrainY = globalThis.GroundSurface.resolveTerrainColliderY(this, worldX, worldZ);
+      } else if (this.terrainProvider?.isReady?.(worldX, worldZ) && !this.terrainProvider.isWater?.(worldX, worldZ)) {
+        const simH = this.terrainProvider.getHeight(worldX, worldZ);
+        const bias = Number.isFinite(this._geoTilesSurfaceCache?.demBias) ? this._geoTilesSurfaceCache.demBias : 0;
+        if (Number.isFinite(simH) && (simH + bias) > 10.0) {
+          terrainY = 2.12 + simH + bias;
+        }
       }
-      const simH = this.terrainProvider.getHeight(worldX, worldZ);
-      if (!Number.isFinite(simH)) return null;
-      const tileCache = this._geoTilesSurfaceCache;
-      const demBias = Number.isFinite(tileCache?.demBias) ? tileCache.demBias : 0;
-      const adjustedSimH = simH + demBias;
-      if (adjustedSimH <= 10.0) return null;
-      const hasTileGround = Boolean(
-        tileCache?.valid && !tileCache.isBelowSurface && Number.isFinite(tileCache.surfaceY)
-        && Math.hypot(worldX - tileCache.x, worldZ - tileCache.z) <= 80
-        && !(this.getGeoTilesFlattenFactor(worldX, worldZ) > 0.05)
-      );
-      const terrainY = hasTileGround ? Math.min(2.12 + adjustedSimH, tileCache.surfaceY) : (2.12 + adjustedSimH);
-      if (worldY <= terrainY) {
+      if (terrainY !== null && worldY <= terrainY) {
         return { collider: { name: '산악 지형' }, terrainY };
       }
       return null;
@@ -1685,7 +1683,10 @@
       let bareTerrainY = NaN;
       if (this.terrainProvider && typeof this.terrainProvider.isReady === 'function' && this.terrainProvider.isReady(hitSimX, hitSimZ)) {
         const simH = this.terrainProvider.getHeight(hitSimX, hitSimZ);
-        if (Number.isFinite(simH)) bareTerrainY = 2.12 + simH;
+        const gs = globalThis.GroundSurface;
+        const baseY = gs ? gs.resolveLandBaseY(this) : 2.12;
+        const bias = gs ? gs.getDemBias(this) : (Number.isFinite(this._geoTilesSurfaceCache?.demBias) ? this._geoTilesSurfaceCache.demBias : 0);
+        if (Number.isFinite(simH)) bareTerrainY = baseY + simH + bias;
       }
       const isBuilding = normalY < 0.65 || (Number.isFinite(bareTerrainY) && hitSimY > bareTerrainY + 8.0);
       return {

@@ -5,6 +5,7 @@ const STRICT_MODULAR_FILES = [
   'web/js/domain_events.js',
   'web/js/flight_dynamics.js',
   'web/js/spawn_resolver.js',
+  'web/js/ground_surface.js',
   'web/js/floating_origin.js',
   'web/js/route_model.js',
   'web/js/terrain_provider.js',

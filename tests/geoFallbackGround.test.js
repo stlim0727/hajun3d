@@ -346,3 +346,36 @@ test('patchGeoTileObject upgrades unlit MeshBasicMaterial tiles to shadow-receiv
   game.syncGeoFallbackLighting();
   assert.equal(shader.uniforms.uGeoShadowStrength.value, 0);
 });
+
+test('HajunGeoTiles activates lightweight nadir ground probe camera at low altitude and removes it in cruise or on dispose', () => {
+  const { HajunGeoTiles, THREE } = loadTiles();
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  const renderer = {
+    getPixelRatio: () => 1,
+    getDrawingBufferSize: (v) => v.set(384, 646),
+    getSize: (v) => v.set(384, 646),
+  };
+
+  const layer = HajunGeoTiles.create({
+    ionToken: 'test-token',
+    lat: 35.5528,
+    lon: 139.79584,
+    height: 45.48,
+    azimuth: 330,
+    simAnchor: { x: 0, y: 0, z: 0 },
+    scene,
+    camera,
+    renderer,
+  });
+
+  assert.equal(layer.debug().nadirProbeActive, false);
+  layer.update({ enableNadirProbe: true });
+  assert.equal(layer.debug().nadirProbeActive, true);
+  layer.update({ enableNadirProbe: false });
+  assert.equal(layer.debug().nadirProbeActive, false);
+  layer.update({ enableNadirProbe: true });
+  assert.equal(layer.debug().nadirProbeActive, true);
+  layer.dispose();
+  assert.equal(layer.debug().nadirProbeActive, false);
+});

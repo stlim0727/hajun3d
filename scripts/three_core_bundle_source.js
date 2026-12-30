@@ -107,6 +107,17 @@ export function create(options = {}) {
   tiles.setCamera(camera);
   tiles.setResolutionFromRenderer(camera, renderer);
 
+  // Lightweight downward nadir probe camera: keeps 1-2 moderate-LOD tiles directly beneath the
+  // aircraft mounted in tiles.group during low-altitude flight even when the main camera pitches up
+  // or is in narrow-FOV / 1st-person cockpit view.
+  const nadirCamera = new THREE.PerspectiveCamera(24, 1, 1, 2500);
+  nadirCamera.up.set(0, 0, -1);
+  nadirCamera.position.set(0, 220, 0);
+  nadirCamera.lookAt(0, 0, 0);
+  nadirCamera.updateMatrixWorld();
+  nadirCamera.updateProjectionMatrix();
+  let nadirProbeActive = false;
+
   const maxAnisotropy = renderer && renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function'
     ? Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1)
     : 4;
@@ -189,9 +200,28 @@ export function create(options = {}) {
     container.appendChild(credit);
   }
 
-  function update() {
+  function update(updateOpts) {
     // Keep active errorTarget applied across plugin resets.
     tiles.errorTarget = activeErrorTarget;
+
+    const wantNadir = Boolean(updateOpts && updateOpts.enableNadirProbe);
+    if (wantNadir) {
+      const rp = updateOpts.probeRenderPos;
+      const px = rp && Number.isFinite(rp.x) ? rp.x : 0;
+      const py = rp && Number.isFinite(rp.y) ? rp.y : 0;
+      const pz = rp && Number.isFinite(rp.z) ? rp.z : 0;
+      nadirCamera.position.set(px, py + 220, pz);
+      nadirCamera.lookAt(px, py, pz);
+      nadirCamera.updateMatrixWorld();
+      if (!nadirProbeActive) {
+        tiles.setCamera(nadirCamera);
+        tiles.setResolution(nadirCamera, 64, 64);
+        nadirProbeActive = true;
+      }
+    } else if (nadirProbeActive) {
+      tiles.deleteCamera(nadirCamera);
+      nadirProbeActive = false;
+    }
 
     // Both camera.position and simAnchorRender/focusAnchorsRender are in render-space.
     // Fall back to scene-offset compensation if explicit render anchors are omitted.
@@ -233,6 +263,10 @@ export function create(options = {}) {
   }
 
   function dispose() {
+    if (nadirProbeActive) {
+      tiles.deleteCamera(nadirCamera);
+      nadirProbeActive = false;
+    }
     tiles.dispose();
     scene.remove(tiles.group);
     if (fallbackGround) {
@@ -310,6 +344,7 @@ export function create(options = {}) {
       errorTarget: tiles.errorTarget,
       tilesStats: trStats,
       cameraInfoPos: camInfoPos,
+      nadirProbeActive,
       tangentAnchor: { ...currentGeo, worldAnchor: { ...currentWorldAnchor } },
     };
   }

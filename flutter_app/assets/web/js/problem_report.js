@@ -438,7 +438,14 @@
         tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY) &&
         pos && Math.hypot(pos.x - tileCache.x, pos.z - tileCache.z) <= 80
       ) ? round2(tileCache.surfaceY) : null;
-      const refGroundY = geoTilesSurfaceY != null ? geoTilesSurfaceY : groundYM;
+      const resolvedSurface = (pos && globalThis.GroundSurface?.resolveSurface)
+        ? globalThis.GroundSurface.resolveSurface(this, pos.x, pos.z, { ignoreCustomHook: true, fallbackMode: 'none' })
+        : null;
+      const resolvedGroundYM = resolvedSurface && Number.isFinite(resolvedSurface.worldY)
+        ? round2(resolvedSurface.worldY)
+        : null;
+      const demBiasM = Number.isFinite(tileCache?.demBias) ? round2(tileCache.demBias) : null;
+      const refGroundY = geoTilesSurfaceY != null ? geoTilesSurfaceY : (resolvedGroundYM != null ? resolvedGroundYM : groundYM);
 
       return {
         generatedAt: new Date().toISOString(),
@@ -464,6 +471,9 @@
           terrainProviderReady: providerReady,
           terrainProviderHeightM: providerHeight,
           geoTilesSurfaceY,
+          resolvedGroundYM,
+          groundSurfaceSource: resolvedSurface ? resolvedSurface.source : null,
+          demBiasM,
           terrainProviderWater: providerReady && typeof this.terrainProvider.isWater === 'function'
             ? this.terrainProvider.isWater(pos.x, pos.z)
             : null

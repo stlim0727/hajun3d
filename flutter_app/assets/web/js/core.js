@@ -28,6 +28,15 @@ function bindDomainEventSubscribers(game) {
   });
 }
 
+function shouldEnableNadirProbe(game) {
+  const planePos = game.planeGroup?.position;
+  if (!planePos || game.isDestroyed) return false;
+  const groundRefY = globalThis.GroundSurface
+    ? globalThis.GroundSurface.resolveSurface(game, planePos.x, planePos.z).worldY
+    : (game.groundY || 0);
+  return (planePos.y - groundRefY) < 1500;
+}
+
 function stepInactiveOrDestroyedFrame(game, dt) {
   if (!game.isDestroyed) {
     game.updateLandingGearAnimation(dt);
@@ -1491,7 +1500,7 @@ class AirplaneGame {
     this.syncGeoTilesTangentPlane();
     this.applyFloatingOrigin();
     if (this.geoLayer) {
-      this.geoLayer.update();
+      this.geoLayer.update({ enableNadirProbe: shouldEnableNadirProbe(this) });
       this.applyGeoTilesFlattenZones();
       this.syncGeoTerrainFallbackVisibility(false);
     }

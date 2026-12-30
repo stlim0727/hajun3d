@@ -310,6 +310,7 @@ test('frustum-culled tile beneath aircraft never teleports ground upward to unca
     'web/js/flightsim_core_bundle.js',
     'web/js/tile_engine.js',
     'web/js/terrain_provider.js',
+    'web/js/ground_surface.js',
     'web/js/core.js',
     'web/js/environment.js',
     'web/js/physics.js',

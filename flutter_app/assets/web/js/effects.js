@@ -104,9 +104,37 @@
     }
   }
 
-  function getCalibratedDemBias(game) {
-    const bias = game?._geoTilesSurfaceCache?.demBias;
-    return Number.isFinite(bias) ? bias : 0;
+  function resolveEffectSurface(game, x, z, opts) {
+    if (globalThis.GroundSurface?.resolveSurface) {
+      return globalThis.GroundSurface.resolveSurface(game, x, z, opts);
+    }
+    const tileCache = game?._geoTilesSurfaceCache;
+    const planeY = game?.planeGroup?.position?.y ?? Infinity;
+    const tileUsable = Boolean(
+      tileCache?.valid && Number.isFinite(tileCache.surfaceY)
+      && Math.hypot(x - tileCache.x, z - tileCache.z) <= 80
+      && !(game?.getGeoTilesFlattenFactor?.(x, z) > 0.05)
+      && !(tileCache.isBelowSurface && tileCache.surfaceY > planeY + 6.0)
+    );
+    const tp = game?.terrainProvider;
+    const providerReady = Boolean(tp?.isReady?.(x, z));
+    const providerWater = providerReady && Boolean(tp.isWater?.(x, z));
+    if (tileUsable) {
+      return { worldY: tileCache.surfaceY, isWater: Boolean(providerWater && tileCache.surfaceY <= 4.0) };
+    }
+    if (providerReady) {
+      const simH = tp.getHeight?.(x, z);
+      if (providerWater) return { worldY: Number.isFinite(simH) ? Math.min(-1.5, simH) : -1.5, isWater: true };
+      if (Number.isFinite(simH)) {
+        const bias = Number.isFinite(tileCache?.demBias) ? tileCache.demBias : 0;
+        return { worldY: 2.12 + simH + bias, isWater: false };
+      }
+    }
+    if (opts?.fallbackMode === 'none') return null;
+    if (x >= -700 && x <= 700 && z >= -2200 && z <= 2200) return { worldY: 2.0, isWater: false };
+    if (z <= -42800 && z >= -47200 && x >= -700 && x <= 700) return { worldY: 2.0, isWater: false };
+    if (z <= -28000 && x >= -25000 && x <= 25000) return { worldY: 0.0, isWater: false };
+    return { worldY: -1.5, isWater: true };
   }
 
   Object.assign(AirplaneGame.prototype, {
@@ -333,42 +361,11 @@
    * Returns local surface elevation and whether the aircraft is over water.
    */
   getSurfaceUnderPlane(x, z) {
-    const tileCache = this._geoTilesSurfaceCache;
-    const hasValidTile = Boolean(
-      tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY)
-      && Math.hypot(x - tileCache.x, z - tileCache.z) <= 80
-      && !(typeof this.getGeoTilesFlattenFactor === 'function' && this.getGeoTilesFlattenFactor(x, z) > 0.05)
-    );
-    const planeY = this.planeGroup && this.planeGroup.position ? this.planeGroup.position.y : Infinity;
-    const tileUsable = hasValidTile && !(tileCache.isBelowSurface && tileCache.surfaceY > planeY + 6.0);
-    const providerReady = Boolean(this.terrainProvider && typeof this.terrainProvider.isReady === 'function' && this.terrainProvider.isReady(x, z));
-    const providerWater = providerReady && typeof this.terrainProvider.isWater === 'function'
-      ? Boolean(this.terrainProvider.isWater(x, z))
-      : false;
-
-    if (tileUsable) {
-      const isTileWater = Boolean(providerWater && tileCache.surfaceY <= 4.0);
-      return { surfaceY: tileCache.surfaceY, isWater: isTileWater };
-    }
-    if (providerReady) {
-      const simH = typeof this.terrainProvider.getHeight === 'function' ? this.terrainProvider.getHeight(x, z) : NaN;
-      if (providerWater) {
-        return { surfaceY: Number.isFinite(simH) ? Math.min(-1.5, simH) : -1.5, isWater: true };
-      }
-      if (Number.isFinite(simH)) {
-        return { surfaceY: 2.12 + simH + getCalibratedDemBias(this), isWater: false };
-      }
-    }
-    if (x >= -700 && x <= 700 && z >= -2200 && z <= 2200) {
-      return { surfaceY: 2.0, isWater: false };
-    }
-    if (z <= -42800 && z >= -47200 && x >= -700 && x <= 700) {
-      return { surfaceY: 2.0, isWater: false };
-    }
-    if (z <= -28000 && x >= -25000 && x <= 25000) {
-      return { surfaceY: 0.0, isWater: false };
-    }
-    return { surfaceY: -1.5, isWater: true };
+    const resolved = resolveEffectSurface(this, x, z, {
+      ignoreCustomHook: true,
+      fallbackMode: 'legacy-world',
+    });
+    return { surfaceY: resolved.worldY, isWater: resolved.isWater };
   },
 
   initProximityEffects() {
@@ -1632,13 +1629,14 @@
     this.isPlaying = false;
     if (options && Number.isFinite(options.crashGroundY)) {
       this._lastCrashGroundY = options.crashGroundY;
-    } else if (this._geoTilesSurfaceCache && this._geoTilesSurfaceCache.valid && Number.isFinite(this._geoTilesSurfaceCache.surfaceY)) {
-      this._lastCrashGroundY = this._geoTilesSurfaceCache.surfaceY;
-    } else if (this.planeGroup && this.terrainProvider && typeof this.terrainProvider.isReady === 'function'
-      && this.terrainProvider.isReady(this.planeGroup.position.x, this.planeGroup.position.z)
-      && !(typeof this.terrainProvider.isWater === 'function' && this.terrainProvider.isWater(this.planeGroup.position.x, this.planeGroup.position.z))) {
-      const simH = this.terrainProvider.getHeight(this.planeGroup.position.x, this.planeGroup.position.z);
-      if (Number.isFinite(simH)) this._lastCrashGroundY = 2.12 + simH + getCalibratedDemBias(this);
+    } else if (this.planeGroup) {
+      const surf = resolveEffectSurface(this, this.planeGroup.position.x, this.planeGroup.position.z, {
+        ignoreCustomHook: true,
+        fallbackMode: 'none',
+      });
+      if (surf && !surf.isWater && Number.isFinite(surf.worldY)) {
+        this._lastCrashGroundY = surf.worldY;
+      }
     }
     this.clearGPWS();
     this.stopJetSound();
