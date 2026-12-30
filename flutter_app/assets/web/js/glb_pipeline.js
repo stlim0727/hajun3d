@@ -1461,19 +1461,24 @@
       tryFetch(0);
     };
 
-    // 1. 비행기 로드 (현재 기종 또는 기본 A320 — atr72 등은 절대 저익 제트기로 폴백하지 않음)
+    // 1. 비행기 로드 (세대 토큰 + 기종 일치 검증으로 이전 기체 비동기 레이스 차단)
     const planeName = this.currentPlaneType || 'a320';
-    const planePaths = planeName === 'atr72'
-      ? [`models/${planeName}.glb`, `assets/models/${planeName}.glb`]
-      : [`models/${planeName}.glb`, `assets/models/${planeName}.glb`, 'models/airplane.glb'];
+    const planeLoadSeq = (this._aircraftLoadSeq = (this._aircraftLoadSeq || 0) + 1);
+    const planePaths = this.getAircraftGLBCandidatePaths(planeName);
     parseAndMountGLB(planeName, planePaths, (scene, buf, animations) => {
-      this.applyGLBScene(scene, `${planeName}.glb`, animations);
+      if (planeLoadSeq !== this._aircraftLoadSeq || planeName !== this.currentPlaneType) return;
+      this.applyGLBScene(scene, `${planeName}.glb`, animations, { loadSeq: planeLoadSeq, planeType: planeName });
       this.glbPlaneBuffer = buf;
     });
 
-    // 모든 기종 및 실제 3D CAD 칵핏 백그라운드 프리페치 유지 (기종·시점 변경 즉시 반응)
-    ['a320', 'a350', 'b737_max8', 'b737_200', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'atr72', 'ancestor', 'cockpit_airbus', 'cockpit_boeing'].forEach(m => {
+    // 모든 기종 및 실제 3D CAD 칵핏 백그라운드 프리페치 유지 (기종·시점 변경 즉시 반응, in-flight 중복 다운로드 방지)
+    ['a320', 'a350', 'b737_max8', 'b737_200', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'atr72', 'ancestor', 'md500'].forEach(m => {
       if (!this.glbBuffers[m]) {
+        this.prefetchAircraftGLB(m);
+      }
+    });
+    ['cockpit_airbus', 'cockpit_boeing'].forEach(m => {
+      if (!this.glbBuffers[m] && typeof fetch === 'function') {
         fetch(`models/${m}.glb`)
           .then(r => r.ok ? r.arrayBuffer() : null)
           .then(b => {
@@ -1614,8 +1619,105 @@
     });
   },
 
-  loadGLBFile(fileOrBuffer, customName, targetType = 'plane') {
+  getAircraftGLBCandidatePaths(type) {
+    const t = String(type || this.currentPlaneType || 'a320').toLowerCase();
+    const isHeli = typeof this.isHelicopterPlane === 'function'
+      ? this.isHelicopterPlane(t)
+      : (t === 'md500');
+    if (isHeli || t === 'atr72' || t === 'amphibian' || t === 'ancestor') {
+      return [`models/${t}.glb`, `assets/models/${t}.glb`];
+    }
+    return [`models/${t}.glb`, `assets/models/${t}.glb`, 'models/airplane.glb'];
+  },
+
+  clearMountedAircraft() {
+    if (this.glbMovingPartsController) {
+      this.glbMovingPartsController.dispose();
+      this.glbMovingPartsController = null;
+    }
+    this._md500Visual = null;
+    this.customGLBModel = null;
+    this.glbMovingParts = null;
+    this.glbShaderUniforms = null;
+    this.glbGearNodes = null;
+    this.glbGearMaterials = null;
+    this.glbMixer = null;
+    this.glbGearAction = null;
+    this.landingGears = [];
+    this.wheels = [];
+    this.turbofans = [];
+    this.propellerBlades = [];
+    this.propellerDisks = [];
+    this.aircraftNavLights = [];
+    this.beaconStrobes = [];
+    if (this.planeGroup && Array.isArray(this.planeGroup.children)) {
+      while (this.planeGroup.children.length > 0) {
+        this.planeGroup.remove(this.planeGroup.children[0]);
+      }
+    }
+    this._mountedPlaneType = null;
+  },
+
+  fetchAircraftGLBBuffer(type) {
+    const t = String(type || this.currentPlaneType || 'a320').toLowerCase();
+    this.glbBuffers = this.glbBuffers || {};
+    if (typeof this.unpackGLBBundle === 'function') this.unpackGLBBundle();
+    if (this.glbBuffers[t]) {
+      return Promise.resolve(this.glbBuffers[t]);
+    }
+    this._glbFetchPromises = this._glbFetchPromises || {};
+    if (this._glbFetchPromises[t]) {
+      return this._glbFetchPromises[t];
+    }
+    if (typeof fetch !== 'function') {
+      return Promise.resolve(null);
+    }
+
+    const candidatePaths = this.getAircraftGLBCandidatePaths(t);
+    const tryFetch = (idx) => {
+      if (idx >= candidatePaths.length) return Promise.resolve(null);
+      return fetch(candidatePaths[idx])
+        .then((res) => {
+          if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'unknown'));
+          return res.arrayBuffer();
+        })
+        .then((buffer) => {
+          if (!buffer) throw new Error('Empty GLB buffer');
+          this.glbBuffers[t] = buffer;
+          return buffer;
+        })
+        .catch(() => tryFetch(idx + 1));
+    };
+
+    const promise = tryFetch(0).finally(() => {
+      if (this._glbFetchPromises && this._glbFetchPromises[t] === promise) {
+        delete this._glbFetchPromises[t];
+      }
+    });
+    this._glbFetchPromises[t] = promise;
+    return promise;
+  },
+
+  prefetchAircraftGLB(type) {
+    if (!type || typeof fetch !== 'function') return null;
+    return this.fetchAircraftGLBBuffer(type).catch(() => null);
+  },
+
+  loadGLBFile(fileOrBuffer, customName, targetType = 'plane', loadOptions = null) {
+    const isPlaneTarget = targetType !== 'background';
+    const loadSeq = isPlaneTarget
+      ? (loadOptions && Number.isFinite(loadOptions.loadSeq)
+          ? loadOptions.loadSeq
+          : (this._aircraftLoadSeq = (this._aircraftLoadSeq || 0) + 1))
+      : null;
+    const expectedPlaneType = isPlaneTarget && loadOptions && loadOptions.planeType
+      ? loadOptions.planeType
+      : null;
+
     if (typeof THREE.GLTFLoader === 'undefined') {
+      if (isPlaneTarget && loadSeq === this._aircraftLoadSeq) {
+        this._aircraftModelPending = false;
+      }
       this.showPopup('⚠️ GLTFLoader 모듈이 준비되지 않았습니다.');
       return;
     }
@@ -1626,6 +1728,9 @@
     const fileName = customName || (fileOrBuffer.name ? fileOrBuffer.name : 'model.glb');
 
     const parseBuffer = (buffer) => {
+      if (isPlaneTarget && (loadSeq !== this._aircraftLoadSeq || (expectedPlaneType && expectedPlaneType !== this.currentPlaneType))) {
+        return;
+      }
       this.glbLoader.parse(
         buffer,
         '',
@@ -1633,22 +1738,38 @@
           if (targetType === 'background') {
             this.applyGLBBackground(gltf.scene, fileName);
           } else {
-            this.applyGLBScene(gltf.scene, fileName, gltf.animations);
+            if (loadSeq !== this._aircraftLoadSeq || (expectedPlaneType && expectedPlaneType !== this.currentPlaneType)) {
+              return;
+            }
+            this.applyGLBScene(gltf.scene, fileName, gltf.animations, {
+              loadSeq,
+              planeType: expectedPlaneType || this.currentPlaneType
+            });
           }
         },
         (error) => {
           console.error('GLB parse error:', error);
+          if (isPlaneTarget && loadSeq === this._aircraftLoadSeq) {
+            this._aircraftModelPending = false;
+          }
           this.showPopup('❌ GLB 파일을 읽는 중 오류가 발생했습니다.');
         }
       );
     };
 
-    if (fileOrBuffer instanceof ArrayBuffer) {
+    const isArrayBuffer = (fileOrBuffer instanceof ArrayBuffer)
+      || Object.prototype.toString.call(fileOrBuffer) === '[object ArrayBuffer]';
+    if (isArrayBuffer) {
       parseBuffer(fileOrBuffer);
-    } else if (fileOrBuffer instanceof Blob || fileOrBuffer instanceof File) {
+    } else if ((typeof Blob !== 'undefined' && fileOrBuffer instanceof Blob) || (typeof File !== 'undefined' && fileOrBuffer instanceof File)) {
       const reader = new FileReader();
       reader.onload = (e) => parseBuffer(e.target.result);
-      reader.onerror = () => this.showPopup('❌ GLB 파일을 읽는 데 실패했습니다.');
+      reader.onerror = () => {
+        if (isPlaneTarget && loadSeq === this._aircraftLoadSeq) {
+          this._aircraftModelPending = false;
+        }
+        this.showPopup('❌ GLB 파일을 읽는 데 실패했습니다.');
+      };
       reader.readAsArrayBuffer(fileOrBuffer);
     }
   },
@@ -2005,25 +2126,25 @@
     addGearLeg(bodyCenterX + 1.95, mainGearZ, false);
   },
 
-  applyGLBScene(scene, fileName, animations) {
+  applyGLBScene(scene, fileName, animations, options) {
     if (!scene) return;
+    const expectedLoadSeq = options && Number.isFinite(options.loadSeq) ? options.loadSeq : null;
+    const expectedPlaneType = options && options.planeType ? options.planeType : null;
+    if (expectedLoadSeq !== null && expectedLoadSeq !== this._aircraftLoadSeq) return;
+    if (expectedPlaneType && expectedPlaneType !== this.currentPlaneType) return;
+
     if (!this.planeGroup) {
       this.planeGroup = new THREE.Group();
       this.scene.add(this.planeGroup);
     }
 
     // 기존 비행기 자식 오브젝트 및 이전 컨트롤러 정리
-    if (this.glbMovingPartsController) {
-      this.glbMovingPartsController.dispose();
-      this.glbMovingPartsController = null;
-    }
-    this._md500Visual = null;
-    while (this.planeGroup.children.length > 0) {
-      this.planeGroup.remove(this.planeGroup.children[0]);
-    }
+    this.clearMountedAircraft();
+
+    const activePlaneType = expectedPlaneType || this.currentPlaneType;
 
     // ★ 헬리콥터(MD500 등): flight3d PR #1615 디커플링 비주얼 모델 사용 (Draco 불필요, KHR_materials_clearcoat만 사용)
-    const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(this.currentPlaneType) : null;
+    const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(activePlaneType) : null;
     if (heliCfg && typeof window !== 'undefined' && typeof window.MD500 === 'function') {
       const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
       const heli = new window.MD500({
@@ -2032,18 +2153,25 @@
         specs: f3d?.MD500_SPECS,
       });
       this._md500Visual = heli;
+      this._mountedPlaneType = activePlaneType;
+      this._aircraftModelPending = false;
       this.planeGroup.add(heli.group);
       if (this.cameraMode === '1st') {
         heli.setCockpitMode(true);
       }
-      if (typeof this.resetFlight3dPhysics === 'function') {
+      const needsHeliPhysicsInit = !this._helicopterCore || this._flight3dPlaneType !== activePlaneType;
+      if (needsHeliPhysicsInit && typeof this.resetFlight3dPhysics === 'function') {
         this.resetFlight3dPhysics();
+      }
+      const planeNameText = document.getElementById('plane-name-text');
+      if (planeNameText && heliCfg.name) {
+        planeNameText.textContent = `${heliCfg.name} 헬리콥터`;
       }
       return;
     }
 
     // ★ 실물 스케일 정규화 및 기우뚱 방지 중심점 정렬 (GLBMovingPartsController 공유 메서드)
-    GLBMovingPartsController.normalizeAircraftScene(scene, this.currentPlaneType, { isViewer: false });
+    GLBMovingPartsController.normalizeAircraftScene(scene, activePlaneType, { isViewer: false });
 
     // PBR 머티리얼 최적화 및 창문/데칼 z-fighting 방지
     scene.traverse((node) => {
@@ -2077,13 +2205,15 @@
     }
 
     this.customGLBModel = scene;
+    this._mountedPlaneType = activePlaneType;
+    this._aircraftModelPending = false;
     this.planeGroup.add(scene);
     this.planeGroup.updateMatrixWorld(true);
 
     // ★ 통합 무빙 파츠 컨트롤러 장착 (제어평면 셰이더, 기어 수납/전개, 터보팬 팬 회전)
     this.glbMovingPartsController = new GLBMovingPartsController({
       scene: scene,
-      planeType: this.currentPlaneType,
+      planeType: activePlaneType,
       planeGroup: this.planeGroup,
       demoLoop: false,
       animations: animations
@@ -2188,6 +2318,13 @@
     this.currentPlaneType = type;
     this.groundY = (type === 'ancestor') ? 1.65 : 6.84;
 
+    const loadSeq = (this._aircraftLoadSeq = (this._aircraftLoadSeq || 0) + 1);
+    const switchingType = this._mountedPlaneType !== type;
+    if (switchingType) {
+      this.clearMountedAircraft();
+      this._aircraftModelPending = true;
+    }
+
     const names = {
       dc10: 'DC-10 삼발기',
       md80: 'MD-80 쌍발기',
@@ -2218,40 +2355,36 @@
     this.glbBuffers = this.glbBuffers || {};
     this.unpackGLBBundle();
     if (this.glbBuffers[type]) {
-      this.loadGLBFile(this.glbBuffers[type], `${type.toUpperCase()}.glb`, 'plane');
+      this.loadGLBFile(this.glbBuffers[type], `${type.toUpperCase()}.glb`, 'plane', { loadSeq, planeType: type });
       this.showPopup(`✈️ [${planeName}] 100% 바이너리 GLB 모델 장착!`);
       return;
     }
 
-    const candidatePaths = [
-      `models/${type}.glb`,
-      `assets/models/${type}.glb`,
-      `models/airplane.glb`
-    ];
+    if (this.isPlaying && typeof this.showPopup === 'function') {
+      this.showPopup(`⏳ [${planeName}] 3D 기체 모델 불러오는 중...`);
+    }
 
-    const tryFetchGLB = (idx) => {
-      if (idx >= candidatePaths.length) {
-        if (typeof this.buildProceduralAircraft === 'function') {
-          this.buildProceduralAircraft(type);
-        }
+    const isHeli = typeof this.isHelicopterPlane === 'function'
+      ? this.isHelicopterPlane(type)
+      : (type === 'md500');
+
+    this.fetchAircraftGLBBuffer(type).then((buffer) => {
+      if (loadSeq !== this._aircraftLoadSeq || type !== this.currentPlaneType) return;
+      if (buffer) {
+        this.loadGLBFile(buffer, `${type.toUpperCase()}.glb`, 'plane', { loadSeq, planeType: type });
+        this.showPopup(`✈️ [${planeName}] 100% 바이너리 GLB 모델 로드 완료!`);
+        return;
+      }
+      if (!isHeli && typeof this.buildProceduralAircraft === 'function') {
+        this.buildProceduralAircraft(type);
         this.showPopup(`✈️ [${planeName}] 3D 비행기로 전환되었습니다!`);
         return;
       }
-      const p = candidatePaths[idx];
-      fetch(p)
-        .then(res => {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.arrayBuffer();
-        })
-        .then(buffer => {
-          this.glbBuffers[type] = buffer;
-          this.loadGLBFile(buffer, `${type.toUpperCase()}.glb`, 'plane');
-          this.showPopup(`✈️ [${planeName}] 100% 바이너리 GLB 모델 로드 완료!`);
-        })
-        .catch(() => tryFetchGLB(idx + 1));
-    };
-
-    tryFetchGLB(0);
+      this._aircraftModelPending = false;
+      if (typeof this.showPopup === 'function') {
+        this.showPopup(`⚠️ [${planeName}] 3D 모델 파일을 불러오지 못했습니다.`);
+      }
+    });
   },
 
   exportCurrentPlaneToGLB() {

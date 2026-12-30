@@ -9,6 +9,10 @@ class AirplaneGame {
 
     // 비행기 기본 기종 ('a320' 현대 최신 제트 여객기)
     this.currentPlaneType = 'a320';
+    this._aircraftLoadSeq = 0;
+    this._mountedPlaneType = null;
+    this._aircraftModelPending = false;
+    this._glbFetchPromises = {};
 
     // 운항 상태 (FLIGHT PHASES)
     this.flightPhase = 'BOARDING'; // BOARDING, TAXI_OUT, TAKEOFF_RUN, CLIMB_CRUISE, APPROACH, TOUCHDOWN, TAXI_IN
@@ -329,7 +333,7 @@ class AirplaneGame {
       const allowedPlanes = [
         'dc10', 'md80', 'a320', 'a320_detailed', 'a320_simplified',
         'b737_200', 'b737_max8', 'a350', 'b747', 'concorde',
-        'amphibian', 'atr72', 'ancestor'
+        'amphibian', 'atr72', 'ancestor', 'md500'
       ];
       if (savedPlane && allowedPlanes.includes(savedPlane)) {
         this.currentPlaneType = savedPlane;
@@ -1261,22 +1265,27 @@ class AirplaneGame {
       this.updateHUD();
       this.updateCameraFromPhysics(0, dt);
     } else if (this.isPlaying && !this.isDestroyed && !this.screenPaused) {
-      if (this.currentEmergency) this.updateEmergency(dt);
-      this.updateFlightPhysics(dt);
-      this.updateControlSurfaces(dt);
-      this.updateLandingGearAnimation(dt);
-      const currentKmh = this.speed * 280;
-      this.updateSpeedEffects(dt, currentKmh);
-      if (typeof this.updateProximitySurfaceEffects === 'function') {
-        this.updateProximitySurfaceEffects(dt, currentKmh);
-      }
-      this.checkObstacleCollisions();
-      this.updateHUD();
-      this.updateParticles(dt);
-      this.createJetExhaustParticles();
-      this.createBellySparks();
-      if (typeof this.updatePartialDamageEffects === 'function') {
-        this.updatePartialDamageEffects(dt);
+      if (this._aircraftModelPending) {
+        this.updateHUD();
+        this.updateCameraFromPhysics((this.speed || 0) * 280, dt);
+      } else {
+        if (this.currentEmergency) this.updateEmergency(dt);
+        this.updateFlightPhysics(dt);
+        this.updateControlSurfaces(dt);
+        this.updateLandingGearAnimation(dt);
+        const currentKmh = this.speed * 280;
+        this.updateSpeedEffects(dt, currentKmh);
+        if (typeof this.updateProximitySurfaceEffects === 'function') {
+          this.updateProximitySurfaceEffects(dt, currentKmh);
+        }
+        this.checkObstacleCollisions();
+        this.updateHUD();
+        this.updateParticles(dt);
+        this.createJetExhaustParticles();
+        this.createBellySparks();
+        if (typeof this.updatePartialDamageEffects === 'function') {
+          this.updatePartialDamageEffects(dt);
+        }
       }
     } else {
       if (!this.isDestroyed) this.updateLandingGearAnimation(dt);

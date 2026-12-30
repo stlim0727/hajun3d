@@ -113,6 +113,13 @@ test('selected aircraft persists and restores on a fresh game instance', () => {
   restored.currentPlaneType = 'a320';
   restored.restoreUserSettings();
   assert.equal(restored.currentPlaneType, 'b747', 'saved aircraft must survive a reload');
+
+  game.switchAircraft('md500', { deferLoad: true });
+  assert.equal(storage.get('hajun3d_plane_type'), 'md500');
+  const restoredHeli = Object.create(AirplaneGame.prototype);
+  restoredHeli.currentPlaneType = 'a320';
+  restoredHeli.restoreUserSettings();
+  assert.equal(restoredHeli.currentPlaneType, 'md500', 'saved MD500 helicopter must survive a reload');
 });
 
 test('invalid saved aircraft id falls back to default', () => {

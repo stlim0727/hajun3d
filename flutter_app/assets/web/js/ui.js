@@ -73,7 +73,8 @@
       concorde: '콩코드 초음속기',
       amphibian: 'CL-215 수륙양용기',
       atr72: 'ATR 72-600 터보프롭',
-      ancestor: '1903 조상 비행기'
+      ancestor: '1903 조상 비행기',
+      md500: 'MD 500 헬리콥터'
     };
     const nameText = names[type] || type.toUpperCase();
 
@@ -82,6 +83,7 @@
     const activeBtn = document.getElementById(`select-${type}`);
     if (activeBtn) activeBtn.classList.add('active');
 
+    const prevPlaneType = this.currentPlaneType;
     this.currentPlaneType = type;
     if (!(options && options.skipPersist) && typeof this.persistPlaneType === 'function') {
       this.persistPlaneType();
@@ -101,8 +103,21 @@
     this.gearPhaseTimer = 0.0;
     this.updateGearUI('DOWN', 'gear-down');
 
-    // 로비 선택은 상태만 갱신하고, GLB 로드는 비행 시작 시 buildAircraft에서 수행
-    if (!(options && options.deferLoad)) this.loadGLBPreset(type);
+    // 로비 선택은 상태만 갱신하고 GLB 마운트는 비행 시작 시 buildAircraft에서 수행하되,
+    // 이전 기종 비동기 로드 레이스를 무효화하고 구기체 메시를 비우며 선택 기종 GLB를 미리 받아둔다.
+    if (options && options.deferLoad) {
+      if (prevPlaneType !== type) {
+        this._aircraftLoadSeq = (this._aircraftLoadSeq || 0) + 1;
+      }
+      if (this._mountedPlaneType && this._mountedPlaneType !== type && typeof this.clearMountedAircraft === 'function') {
+        this.clearMountedAircraft();
+      }
+      if (typeof this.prefetchAircraftGLB === 'function') {
+        this.prefetchAircraftGLB(type);
+      }
+    } else {
+      this.loadGLBPreset(type);
+    }
 
     const planeNameEl = document.getElementById('plane-name-text');
     if (planeNameEl) planeNameEl.textContent = nameText;
@@ -257,7 +272,8 @@
           concorde: '콩코드 초음속기',
           amphibian: 'CL-215 수륙양용기',
           atr72: 'ATR 72-600 터보프롭',
-          ancestor: '1903 조상 비행기'
+          ancestor: '1903 조상 비행기',
+          md500: 'MD 500 헬리콥터'
         };
         planeNameEl.textContent = names[this.currentPlaneType] || this.currentPlaneType.toUpperCase();
       }
@@ -871,13 +887,16 @@
 
   setupAirborneCruiseState(posX, posY, posZ) {
     const type = (this.currentPlaneType || 'a320').toLowerCase();
+    const isHelicopter = typeof this.isHelicopterPlane === 'function'
+      ? this.isHelicopterPlane(type)
+      : (type === 'md500');
     const isSmallProp = (type === 'ancestor' || type === 'c172');
     const isAmphibian = (type === 'amphibian' || type === 'cl215');
-    const cruiseSpeedMs = isSmallProp ? 55 : (isAmphibian ? 75 : 118);
-    const cruisePitchRad = isSmallProp ? 0.05 : (isAmphibian ? 0.09 : 0.078);
-    const cruiseTrimDeg = isSmallProp ? 2.0 : (isAmphibian ? 6.0 : 4.0);
-    const cruiseThrottle = isSmallProp ? 0.70 : (isAmphibian ? 0.65 : 0.58);
-    const cruiseN1 = isSmallProp ? 75.0 : (isAmphibian ? 72.0 : 70.0);
+    const cruiseSpeedMs = isHelicopter ? 50 : (isSmallProp ? 55 : (isAmphibian ? 75 : 118));
+    const cruisePitchRad = isHelicopter ? 0.0 : (isSmallProp ? 0.05 : (isAmphibian ? 0.09 : 0.078));
+    const cruiseTrimDeg = isHelicopter ? 0.0 : (isSmallProp ? 2.0 : (isAmphibian ? 6.0 : 4.0));
+    const cruiseThrottle = isHelicopter ? 0.56 : (isSmallProp ? 0.70 : (isAmphibian ? 0.65 : 0.58));
+    const cruiseN1 = isHelicopter ? 100.0 : (isSmallProp ? 75.0 : (isAmphibian ? 72.0 : 70.0));
 
     this.throttle = cruiseThrottle;
     this.n1 = cruiseN1;
@@ -2500,7 +2519,8 @@
       concorde: '콩코드 초음속기',
       amphibian: 'CL-215 수륙양용기',
       atr72: 'ATR 72-600 터보프롭',
-      ancestor: '1903 조상 비행기'
+      ancestor: '1903 조상 비행기',
+      md500: 'MD 500 헬리콥터'
     };
     const planeName = names[this.currentPlaneType] || '항공기';
 

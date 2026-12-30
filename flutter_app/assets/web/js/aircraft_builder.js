@@ -977,6 +977,12 @@
   buildProceduralAircraft(type) {
     if (type) this.currentPlaneType = type;
     type = type || this.currentPlaneType || 'a320';
+    if (this.glbMovingPartsController) {
+      this.glbMovingPartsController.dispose();
+      this.glbMovingPartsController = null;
+    }
+    this._md500Visual = null;
+    this.customGLBModel = null;
     let savedPos = null;
     let savedQuat = null;
     if (this.planeGroup) {
@@ -989,6 +995,8 @@
     if (savedPos) this.planeGroup.position.copy(savedPos);
     if (savedQuat) this.planeGroup.quaternion.copy(savedQuat);
     this.scene.add(this.planeGroup);
+    this._mountedPlaneType = type;
+    this._aircraftModelPending = false;
     this.landingGears = [];
     this.wheels = [];
     this.turbofans = [];
