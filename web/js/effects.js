@@ -8,6 +8,8 @@
 
   const DEFAULT_SPEED_EFFECT_INTENSITY = 0.35;
   const SPEED_EFFECT_STORAGE_KEY = 'hajun3d_speed_effect_intensity';
+  let proxForwardVec = null;
+  let proxRightVec = null;
 
   Object.assign(AirplaneGame.prototype, {
   // 공용 소프트 연기·화염 텍스처 (1회 생성 캐시, Zero-GC)
@@ -593,8 +595,8 @@
       Boolean(this._flight3dCore?.telemetry?.onWater) ||
       pos.y <= surfaceY + 2.4
     );
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.planeGroup.quaternion);
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.planeGroup.quaternion);
+    const forward = (proxForwardVec || (proxForwardVec = new THREE.Vector3())).set(0, 0, -1).applyQuaternion(this.planeGroup.quaternion);
+    const right = (proxRightVec || (proxRightVec = new THREE.Vector3())).set(1, 0, 0).applyQuaternion(this.planeGroup.quaternion);
     const heading = typeof this.yaw === 'number'
       ? this.yaw
       : (this.planeGroup.rotation ? this.planeGroup.rotation.y : Math.atan2(-forward.x, -forward.z));
@@ -606,7 +608,9 @@
     if (this.proximityShadowMesh) {
       if (isWater && clearance < 180) {
         const prox = 1.0 - clearance / 180;
-        const span = isHeli ? 9.5 : (this.currentPlaneType === 'dc10' ? 48 : (this.currentPlaneType === 'a380' ? 68 : (this.currentPlaneType === 'amphibian' ? 29 : 34)));
+        const registry = this.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+        const descriptor = registry ? registry.get(this.currentPlaneType) : null;
+        const span = descriptor?.geometry?.waterShadowSpanM ?? (isHeli ? 9.5 : 34);
         const spread = span * (0.85 + (clearance / 180) * 1.45);
         this.proximityShadowMesh.visible = true;
         this.proximityShadowMesh.position.set(pos.x, surfaceY + 0.08, pos.z);

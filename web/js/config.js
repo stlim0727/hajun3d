@@ -6,12 +6,10 @@
 (function() {
   'use strict';
 
-  Object.assign(AirplaneGame.prototype, {
   // ----------------------------------------------------------------
-  // 공기역학 및 기체 제원 데이터베이스 (Real-World Airliner Aerodynamics DB)
+  // 공기역학 및 기체 제원 데이터베이스 (Module-scope singleton — Zero-GC lookup)
   // ----------------------------------------------------------------
-  getAircraftSpecs(type) {
-    const specs = {
+  const AIRCRAFT_SPECS_DB = {
       a320: {
         name: 'Airbus A320-200',
         emptyWeightKg: 42600, // OEW (kg)
@@ -94,36 +92,6 @@
         maxThrust: 242000,    // N (2 × CFM56-7B26 @ 121 kN / 27,000 lbf)
         vRotateKmh: 270,      // ~146 kt
         vStallCleanKmh: 220,  // ~119 kt
-        pitchAuthority: 0.55,
-        rollAuthority: 0.70,
-        pitchDamping: 1.8,
-        rollDamping: 2.2,
-        yawAuthority: 0.45,
-        yawDamping: 2.0,
-        transonicMachBuffet: 0.78
-      },
-      b738: {
-        name: 'Boeing 737-800',
-        emptyWeightKg: 41413,
-        mtowKg: 79010,
-        mass: 66000,
-        fuelCapacityKg: 14200,
-        wingArea: 124.6,
-        wingSpan: 35.80,
-        meanChord: 3.99,
-        wingLoadingKgM2: 529.7,
-        aspectRatio: 10.29,
-        oswaldEff: 0.82,
-        cd0: 0.0185,
-        cl0: 0.22,
-        clAlpha: 5.65,
-        clMaxClean: 1.55,
-        clFlapBoostMax: 0.95,
-        stallAlphaClean: 0.27,
-        numEngines: 2,
-        maxThrust: 242000,
-        vRotateKmh: 270,
-        vStallCleanKmh: 220,
         pitchAuthority: 0.55,
         rollAuthority: 0.70,
         pitchDamping: 1.8,
@@ -436,32 +404,57 @@
         yawDamping: 2.0,
         transonicMachBuffet: 0.30
       }
-    };
-    return specs[type] || specs.a320;
+  };
+  AIRCRAFT_SPECS_DB.b738 = AIRCRAFT_SPECS_DB.b737;
+
+  function calibrateB738Config(config) {
+    config.aerodynamics.cmDe = -1.45;
+    if (config.landingGear?.contacts) {
+      for (const c of config.landingGear.contacts) {
+        if (c.id === 'mainLeft' || c.id === 'mainRight') {
+          c.localPos.z = 0.9;
+        }
+      }
+    }
+    return config;
+  }
+
+  function resolveRegistry(game) {
+    return game?.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+  }
+
+  Object.assign(AirplaneGame.prototype, {
+  getAircraftSpecs(type) {
+    return AIRCRAFT_SPECS_DB[type] || AIRCRAFT_SPECS_DB.a320;
   },
 
   /**
-   * Returns true if the given aircraft type is a helicopter based on FlightSimCore metadata.
+   * Returns true if the given aircraft type is a helicopter based on AircraftRegistry / FlightSimCore metadata.
    */
   isHelicopterPlane(type) {
     const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
     const t = type ?? this.currentPlaneType;
+    const registry = resolveRegistry(this);
+    const descriptor = registry ? registry.get(t) : null;
+    if (descriptor?.capabilities?.isHelicopter) return true;
     const key = String(t || '').toLowerCase();
-    const mappedId = key === 'md500' ? 'MD500' : String(t || '').toUpperCase();
+    const mappedId = descriptor?.flight3dId || String(t || '').toUpperCase();
     const spec = this.getAircraftSpecs ? this.getAircraftSpecs(key) : null;
     if (typeof f3d?.isHelicopterAircraft === 'function') {
       return f3d.isHelicopterAircraft(mappedId, spec);
     }
-    return f3d?.MD500_CONFIG?.controls?.type === 'helicopter' && mappedId === 'MD500';
+    return Boolean(spec?.isHelicopter);
   },
 
   /**
-   * Returns the helicopter descriptor config (e.g. MD500_CONFIG) when active, otherwise null.
+   * Returns the helicopter descriptor config resolved via AircraftRegistry for the active helicopter type.
    */
   getHelicopterConfig(type) {
     if (!this.isHelicopterPlane(type)) return null;
     const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
-    return f3d?.MD500_CONFIG || null;
+    const registry = resolveRegistry(this);
+    const resolved = registry ? registry.resolveHelicopterConfig(type ?? this.currentPlaneType, f3d) : null;
+    return resolved || f3d?.MD500_CONFIG || null;
   },
 
   /**
@@ -471,60 +464,31 @@
   getFlight3dConfig(type) {
     const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
     const key = (type || 'b738').toLowerCase();
-    const typeMap = {
-      b737: 'B738',
-      b737_200: 'B738',
-      b737_max8: 'B738',
-      b738: 'B738',
-      a320: 'A320',
-      a350: 'A350',
-      b747: 'B747',
-      dc10: 'DC10',
-      md80: 'MD80',
-      concorde: 'CONCORDE',
-      amphibian: 'CL215',
-      cl215: 'CL215',
-      md500: 'MD500',
-    };
-    const mappedId = typeMap[key] || (type || 'b738').toUpperCase();
+    const registry = resolveRegistry(this);
+    const descriptor = registry ? registry.get(key) : null;
+    const mappedId = descriptor?.flight3dId || (type || 'b738').toUpperCase();
 
-    if (mappedId === 'MD500' && f3d?.MD500_CONFIG) {
+    if (descriptor?.capabilities?.isHelicopter) {
+      const heliCfg = registry.resolveHelicopterConfig(key, f3d);
+      if (heliCfg) return heliCfg;
+    } else if (mappedId === 'MD500' && f3d?.MD500_CONFIG) {
       return f3d.MD500_CONFIG;
     }
 
     // 1순위: FlightSimCore.AIRCRAFT_REGISTRY에 사전 등록된 6-DOF 기체 모델 반환
     if (f3d?.AIRCRAFT_REGISTRY?.[mappedId]) {
       const config = f3d.AIRCRAFT_REGISTRY[mappedId];
-      if (mappedId === 'B738') {
-        // Hajun3d takeoff rotation calibration: ensure adequate elevator authority and main gear lever arm
-        config.aerodynamics.cmDe = -1.45;
-        if (config.landingGear?.contacts) {
-          for (const c of config.landingGear.contacts) {
-            if (c.id === 'mainLeft' || c.id === 'mainRight') {
-              c.localPos.z = 0.9;
-            }
-          }
-        }
-      }
-      return config;
+      return mappedId === 'B738' ? calibrateB738Config(config) : config;
     }
 
-    if ((type === 'b737' || type === 'b738') && f3d && f3d.BOEING_737_800) {
-      const b738 = f3d.BOEING_737_800;
-      // Hajun3d takeoff rotation calibration: ensure adequate elevator authority and main gear lever arm
-      b738.aerodynamics.cmDe = -1.45;
-      if (b738.landingGear?.contacts) {
-        for (const c of b738.landingGear.contacts) {
-          if (c.id === 'mainLeft' || c.id === 'mainRight') {
-            c.localPos.z = 0.9;
-          }
-        }
-      }
-      return b738;
+    if ((key === 'b737' || key === 'b738') && f3d && f3d.BOEING_737_800) {
+      return calibrateB738Config(f3d.BOEING_737_800);
     }
 
     const s = this.getAircraftSpecs(type);
     const refB738 = f3d && f3d.BOEING_737_800;
+    const ov = descriptor?.flight3dOverrides || {};
+    const caps = descriptor?.capabilities || {};
     const mass = s.mass || 66000;
     const emptyWeight = s.emptyWeightKg || Math.round(mass * 0.625);
     const maxTakeoffWeight = s.mtowKg || Math.round(mass * 1.2);
@@ -556,23 +520,17 @@
 
     const baseGear = refB738?.landingGear;
     const gearScale = Math.max(0.32, Math.min(1.6, spanRatio));
-    const gearY = (type === 'ancestor') ? -1.45 : -3.27;
-    const mainGearY = (type === 'ancestor') ? -1.48 : -3.30;
-
-    const defaultConfigurationLimits = {
-      A320: { flap: [0, 230, 200, 177], gearOperating: 250, gearExtended: 280 },
-      B747: { flap: [0, 250, 205, 180], gearOperating: 235, gearExtended: 320 },
-      DC10: { flap: [0, 250, 205, 180], gearOperating: 235, gearExtended: 270 },
-      MD80: { flap: [0, 240, 195, 180], gearOperating: 210, gearExtended: 250 },
-      CONCORDE: { flap: [], gearOperating: 270, gearExtended: 270 },
-      CL215: { flap: [0, 140, 120, 105] },
-    };
+    const isVintageFallback = !descriptor && key === 'ancestor';
+    const isAmphibFallback = !descriptor && (key === 'amphibian' || key === 'cl215');
+    const isConcordeFallback = !descriptor && key === 'concorde';
+    const gearY = ov.gearY ?? (isVintageFallback ? -1.45 : -3.27);
+    const mainGearY = ov.mainGearY ?? (isVintageFallback ? -1.48 : -3.30);
 
     return {
       id: (type || 'a320').toUpperCase(),
       name: s.name,
-      configurationLimits: defaultConfigurationLimits[mappedId],
-      isAmphibious: type === 'amphibian',
+      configurationLimits: ov.configurationLimits,
+      isAmphibious: descriptor ? Boolean(caps.isAmphibious) : isAmphibFallback,
       massProperties: {
         emptyWeightKg: emptyWeight,
         maxTakeoffWeightKg: maxTakeoffWeight,
@@ -606,7 +564,7 @@
         clFlapBoostMax: s.clFlapBoostMax ?? 0.95,
         spoilerLiftDump: 0.38,
         cd0Clean: s.cd0 ?? 0.0185,
-        gearDrag: type === 'ancestor' ? 0.01 : 0.024,
+        gearDrag: ov.gearDrag ?? (isVintageFallback ? 0.01 : 0.024),
         spoilerDrag: 0.075,
         transonicMachBuffet: s.transonicMachBuffet ?? 0.78,
         cm0: -0.02,
@@ -622,37 +580,27 @@
         cnDr: -0.12 * (s.yawAuthority ? s.yawAuthority / 0.45 : 1.0),
         cnR: -0.32 * (s.yawDamping ? s.yawDamping / 2.0 : 1.0),
         adverseYaw: -0.025,
-        flapAngles: (type === 'ancestor' || type === 'concorde') ? [0, 0, 0, 0] : [0, 10, 25, 40],
+        flapAngles: ov.flapAngles ? [...ov.flapAngles] : ((isVintageFallback || isConcordeFallback) ? [0, 0, 0, 0] : [0, 10, 25, 40]),
       },
       stallWarning: { type: 'stickShaker', marginDeg: 2.0 },
       propulsion: {
         numEngines,
         engineName: s.name + ' Propulsion',
         maxStaticThrustPerEngineN: maxThrustPerEngine,
-        idleN1Percent: type === 'ancestor' ? 15.0 : 22.0,
+        idleN1Percent: ov.idleN1Percent ?? (isVintageFallback ? 15.0 : 22.0),
         togaN1Percent: 100.0,
-        spoolUpTimeSec: type === 'ancestor' ? 1.2 : 3.2,
-        spoolDownTimeSec: type === 'ancestor' ? 1.0 : 2.4,
-        reverseThrustEfficiency: (type === 'ancestor' || type === 'concorde') ? 0.25 : 0.45,
+        spoolUpTimeSec: ov.spoolUpTimeSec ?? (isVintageFallback ? 1.2 : 3.2),
+        spoolDownTimeSec: ov.spoolDownTimeSec ?? (isVintageFallback ? 1.0 : 2.4),
+        reverseThrustEfficiency: ov.reverseThrustEfficiency ?? ((isVintageFallback || isConcordeFallback) ? 0.25 : 0.45),
         baseFuelFlowKgPerHour: 350.0 * massRatio,
         maxFuelFlowKgPerHour: 2500.0 * massRatio,
         fuelCapacityKg: fuelCapacity,
       },
       landingGear: {
-        isFixed: type === 'ancestor' || type === 'amphibian',
-        cgGroundHeightM: type === 'ancestor' ? 1.65 : 3.5,
+        isFixed: descriptor ? Boolean(caps.isFixedGear) : (isVintageFallback || isAmphibFallback),
+        cgGroundHeightM: ov.cgGroundHeightM ?? (isVintageFallback ? 1.65 : 3.5),
         gearTransitTimeSec: baseGear?.gearTransitTimeSec ?? 8.0,
-        bodySupportPoints: type === 'amphibian'
-          ? [
-              ['belly', [0, -1.8, -4.8], 1 / 3],
-              ['belly', [0, -1.8, 0.0], 1 / 3],
-              ['belly', [0, -1.6, 4.8], 1 / 3],
-              ['nose', [0, -1.5, -8.8], 1],
-              ['tail', [0, -0.8, 10.5], 1],
-              ['wingL', [-13.5, -1.0, 0.5], 1],
-              ['wingR', [13.5, -1.0, 0.5], 1],
-            ].map(([id, position, weight], index) => ({ id, key: `${id}:${index}`, position, weight }))
-          : undefined,
+        bodySupportPoints: ov.bodySupportPoints,
         contacts: [
           {
             id: 'nose',

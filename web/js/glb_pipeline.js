@@ -172,8 +172,10 @@
     static normalizeAircraftScene(scene, planeType, options = {}) {
       if (!scene || typeof THREE === 'undefined') return { scale: 1, size: new THREE.Vector3() };
       const type = (planeType || 'a320').toLowerCase();
+      const registry = options.registry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+      const norm = registry ? registry.get(type).glbNormalize : null;
       const targetLengths = GLBMovingPartsController.TARGET_LENGTHS;
-      const targetLength = targetLengths[type] || (type === 'ancestor' ? 14.0 : 38.0);
+      const targetLength = targetLengths[type] || norm?.targetLengthM || 38.0;
 
       const box = new THREE.Box3().setFromObject(scene);
       const size = box.getSize(new THREE.Vector3());
@@ -183,27 +185,18 @@
       scene.scale.set(scale, scale, scale);
 
       scene.position.x = 0;
-      if (type === 'amphibian') {
-        scene.position.y = -box.min.y * scale - 4.72;
-      } else if (type === 'atr72') {
-        scene.position.y = -box.min.y * scale - 6.84;
-      } else if (type.startsWith('a320')) {
-        scene.position.y = -center.y * scale + 1.83;
-      } else if (type === 'a350') {
-        scene.position.y = -center.y * scale + 5.26;
-      } else if (type === 'dc10') {
-        scene.position.y = -center.y * scale + 3.69;
-      } else if (type === 'ancestor') {
-        scene.position.y = -center.y * scale + 0.35;
-      } else {
-        scene.position.y = -center.y * scale + 1.2;
-      }
+      const alignMode = norm?.alignMode || 'center';
+      const yOffset = norm?.yOffset ?? 1.2;
+      scene.position.y = alignMode === 'bottom'
+        ? (-box.min.y * scale + yOffset)
+        : (-center.y * scale + yOffset);
       scene.position.z = -center.z * scale;
 
-      if (type.startsWith('a320') || type === 'a350' || type === 'atr72') {
+      const yawRad = norm ? norm.yawRad : (type.startsWith('a320') ? Math.PI : 0);
+      if (Math.abs(yawRad - Math.PI) < 1e-6) {
         scene.rotation.set(0, Math.PI, 0);
       } else {
-        scene.rotation.set(0, 0, 0);
+        scene.rotation.set(0, yawRad, 0);
       }
 
       scene.updateMatrixWorld(true);
@@ -1471,8 +1464,12 @@
       this.glbPlaneBuffer = buf;
     });
 
-    // 모든 기종 및 실제 3D CAD 칵핏 백그라운드 프리페치 유지 (기종·시점 변경 즉시 반응, in-flight 중복 다운로드 방지)
-    ['a320', 'a350', 'b737_max8', 'b737_200', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'atr72', 'ancestor', 'md500'].forEach(m => {
+    // 모든 기종 및 실제 3D CAD 칵핏 백그라운드 프리페치 유지 (AircraftRegistry 기반)
+    const registry = this.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+    const prefetchList = registry
+      ? registry.listIds().filter((id) => id !== 'b737')
+      : ['a320', 'a350', 'b737_max8', 'b737_200', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'atr72', 'ancestor', 'md500'];
+    prefetchList.forEach(m => {
       if (!this.glbBuffers[m]) {
         this.prefetchAircraftGLB(m);
       }
@@ -2143,14 +2140,16 @@
 
     const activePlaneType = expectedPlaneType || this.currentPlaneType;
 
-    // ★ 헬리콥터(MD500 등): flight3d PR #1615 디커플링 비주얼 모델 사용 (Draco 불필요, KHR_materials_clearcoat만 사용)
+    // ★ 헬리콥터: flight3d 디커플링 비주얼 모델 사용 (AircraftRegistry를 통해 스펙 주입)
     const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(activePlaneType) : null;
     if (heliCfg && typeof window !== 'undefined' && typeof window.MD500 === 'function') {
       const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
+      const registry = this.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+      const heliSpecs = (registry && registry.resolveHelicopterSpecs(activePlaneType, f3d)) || f3d?.MD500_SPECS;
       const heli = new window.MD500({
         gltf: { scene, animations },
         config: heliCfg,
-        specs: f3d?.MD500_SPECS,
+        specs: heliSpecs,
       });
       this._md500Visual = heli;
       this._mountedPlaneType = activePlaneType;

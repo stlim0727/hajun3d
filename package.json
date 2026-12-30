@@ -4,7 +4,11 @@
   "description": "Realistic Jet Airliner 3D Flight Simulator for Web and Flutter WebView",
   "type": "module",
   "scripts": {
-    "check": "node scripts/check-syntax.mjs && node scripts/check-workflow-actions.mjs",
+    "check": "node scripts/check-syntax.mjs && node scripts/check-workflow-actions.mjs && node scripts/check-arch-metrics.mjs && eslint web/js web/game.js --quiet",
+    "check:arch": "node scripts/check-arch-metrics.mjs",
+    "check:arch:report": "node scripts/check-arch-metrics.mjs --report",
+    "check:lint": "eslint web/js web/game.js",
+    "check:dup": "jscpd --min-lines 10 --min-tokens 70 --silent --reporters console --ignore '**/node_modules/**,**/flutter_app/**,web/js/*_bundle.js,web/glb_bundle.js' web/js web/game.js",
     "test": "node --test tests/**/*.test.js",
     "build:core": "node scripts/build_flightsim_core_bundle.mjs",
     "sync:flutter": "node scripts/sync-flutter-web.mjs",
@@ -25,12 +29,16 @@
     "build:a320": "node scripts/build_a320_models.mjs"
   },
   "devDependencies": {
+    "acorn": "^8.19.2",
     "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "jscpd": "^5.5.0",
     "yaml": "2.8.1"
   },
   "dependencies": {
     "@stlim0727/flightsim-core": "git+https://github.com/stlim0727/flightsim-core.git#c992809ad7df624c0a8adbae210a9e677c56e417",
-    "three": "^0.186.1",
-    "3d-tiles-renderer": "^0.5.4"
+    "3d-tiles-renderer": "^0.5.4",
+    "three": "^0.186.1"
   }
 }

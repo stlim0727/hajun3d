@@ -1522,21 +1522,30 @@
     const startZ = isTeleport ? planePos.z : prevPos.z;
     const moveDist = isTeleport ? 0 : Math.sqrt(moveDistSq);
 
-    const isHeli = typeof this.isHelicopterPlane === 'function' && this.isHelicopterPlane(this.currentPlaneType);
-    const geom = this._flight3dConfig && this._flight3dConfig.geometry;
-    const heliSpecs = this._flight3dConfig && this._flight3dConfig.specs;
-    const halfSpan = isHeli
-      ? Math.min(4.2, ((heliSpecs && heliSpecs.wingSpanM) || 8.0) * 0.45)
-      : Math.min(28, Math.max(5, ((geom && geom.wingspanM) || 34) * 0.45));
-    const noseReach = isHeli
-      ? Math.min(4.8, ((heliSpecs && heliSpecs.lengthM) || 9.4) * 0.45)
-      : Math.min(24, Math.max(5, ((geom && geom.lengthM) || 36) * 0.45));
-    const heliSkidClearance = Math.abs(this._helicopterConfig?.model?.skidBottomY ?? 1.378);
-    const bellyOffset = isHeli
-      ? Math.max(0.85, heliSkidClearance - 0.12)
-      : ((this.currentPlaneType === 'ancestor')
-        ? 1.0
-        : (this.gearExtended ? 4.35 : 2.55));
+    const registry = this.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+    const isHeli = registry
+      ? registry.get(this.currentPlaneType).capabilities.isHelicopter
+      : (typeof this.isHelicopterPlane === 'function' && this.isHelicopterPlane(this.currentPlaneType));
+    let halfSpan;
+    let noseReach;
+    let bellyOffset;
+    if (registry) {
+      const env = registry.getCollisionEnvelope(this.currentPlaneType, Boolean(this.gearExtended));
+      halfSpan = env.halfSpan;
+      noseReach = env.noseReach;
+      bellyOffset = env.bellyOffset;
+    } else {
+      const geom = this._flight3dConfig && this._flight3dConfig.geometry;
+      const heliSpecs = this._flight3dConfig && this._flight3dConfig.specs;
+      halfSpan = isHeli
+        ? Math.min(4.2, ((heliSpecs && heliSpecs.wingSpanM) || 8.0) * 0.45)
+        : Math.min(28, Math.max(5, ((geom && geom.wingspanM) || 34) * 0.45));
+      noseReach = isHeli
+        ? Math.min(4.8, ((heliSpecs && heliSpecs.lengthM) || 9.4) * 0.45)
+        : Math.min(24, Math.max(5, ((geom && geom.lengthM) || 36) * 0.45));
+      const heliSkidClearance = Math.abs(this._helicopterConfig?.model?.skidBottomY ?? 1.378);
+      bellyOffset = isHeli ? Math.max(0.85, heliSkidClearance - 0.12) : (this.gearExtended ? 4.35 : 2.55);
+    }
 
     const scenePos = (this.scene && this.scene.position) ? this.scene.position : null;
     const offX = scenePos ? scenePos.x : 0;

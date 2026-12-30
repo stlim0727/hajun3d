@@ -30,6 +30,8 @@ function loadUiAndAirportsEnv() {
   vm.createContext(sandbox);
   for (const file of [
     'flightsim_core_bundle.js',
+    'aircraft_registry.js',
+    'spawn_resolver.js',
     'geodesy.js',
     'geo_config.js',
     'airport_indicators.js',

@@ -72,6 +72,215 @@
   if (typeof globalThis !== 'undefined') globalThis.Atmosphere = Atmosphere;
   if (typeof window !== 'undefined') window.Atmosphere = Atmosphere;
 
+  const helicopterStrategies = new WeakMap();
+
+  function getAircraftDesc(game, type) {
+    const registry = game?.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+    return registry ? registry.get(type ?? game?.currentPlaneType) : null;
+  }
+
+  function handleLiftoffEvent(game) {
+    if (game.isJejuFlyover) return;
+    game.isOnGround = false;
+    game.flightPhase = 'CLIMB_CRUISE';
+    const aircraftName = game._flight3dConfig?.name || '항공기';
+    if (game.eventBus?.hasListeners?.('flight:liftoff')) {
+      game.eventBus.emit('flight:liftoff', { aircraftName });
+      return;
+    }
+    if (game.phaseDisplay) game.phaseDisplay.textContent = '상승 및 순항 비행';
+    game.score += 500;
+    game.triggerPassengerReaction?.('takeoff');
+    game.showPopup?.(`🛫 Rotate! ${aircraftName} 이륙! G 키를 눌러 기어를 접으세요.`);
+  }
+
+  function handleTouchdownEvent(game, ev, result) {
+    game.clearGPWS?.();
+    if (!game.spoilerExtended) game.spoilerExtended = true;
+
+    const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
+    const sinkRate = ev.sinkRate || 0;
+    const contactG = result?.telemetry?.gForce ?? (sinkRate ? 1.0 + (sinkRate / 4.0) : 1.0);
+    const descriptor = getAircraftDesc(game, game.currentPlaneType);
+    const planeId = descriptor?.flight3dId || (game.currentPlaneType || 'b738').toUpperCase();
+    const landingRating = f3d?.classifyLanding
+      ? f3d.classifyLanding(planeId, contactG, sinkRate * 196.85)
+      : { rating: sinkRate <= 1.8 ? 'butter' : 'normal', isHard: false, isCrash: false };
+
+    const evaluate = globalThis.FlightDynamics?.evaluateTouchdownOutcome;
+    const outcome = evaluate
+      ? evaluate({
+          rating: landingRating.rating,
+          sinkRate,
+          contactG,
+          gearPhase: game.gearPhase,
+          currentEmergency: game.currentEmergency,
+          pitch: game.pitch,
+          roll: game.roll,
+          tolerance: descriptor?.landingTolerance,
+        })
+      : { kind: 'none', scoreDelta: 0, popup: null };
+
+    if (outcome.kind === 'explosion' && game.triggerExplosion) {
+      game.triggerExplosion(outcome.cause);
+      return true;
+    }
+
+    game.checkEmergencyLandingSuccess?.('runway_landing');
+    const destIcao = game.selectedDestinationIcao || 'RKSI';
+    const atDestination = (typeof window !== 'undefined' && window.RouteModel && game.planeGroup)
+      ? window.RouteModel.isDestinationLanding(destIcao, game.planeGroup.position.x, game.planeGroup.position.z, !game.geoLayer)
+      : Boolean(game.planeGroup && game.planeGroup.position.z < -30000);
+    if (atDestination) game.flightPhase = 'TAXI_IN';
+
+    if (game.eventBus?.hasListeners?.('flight:touchdown')) {
+      game.eventBus.emit('flight:touchdown', { outcome, atDestination, rating: landingRating.rating });
+      return false;
+    }
+    game.playTouchdownScreech?.();
+    game.triggerPassengerReaction?.('touchdown');
+    game.updateSpoilerUI?.();
+    if (outcome.scoreDelta) game.score += outcome.scoreDelta;
+    if (outcome.popup) game.showPopup?.(outcome.popup);
+    if (atDestination) {
+      if (game.phaseDisplay) game.phaseDisplay.textContent = '대륙 육지 공항 착륙 성공 (게이트 1번으로 주행)';
+      game.score += 1500;
+    }
+    return false;
+  }
+
+  function handleBodyEvent(game, ev) {
+    const isDamage = ev.type === 'bodyDamage';
+    if (ev.id === 'tail' && (game.flightPhase === 'TAKEOFF_RUN' || game.isOnGround) && game.recordTakeoffTailstrike) {
+      game.recordTakeoffTailstrike();
+    } else if (isDamage) {
+      game.applyBodyDamageEvent?.(ev.id, ev.state);
+    }
+
+    const evalBody = globalThis.FlightDynamics?.evaluateBodyImpactExplosion;
+    const explosionCause = evalBody?.(ev, (game.speed || 0) * 280, game.verticalSpeed || 0, game.pitch, game.roll) || null;
+    if (explosionCause && game.triggerExplosion) {
+      game.triggerExplosion(explosionCause);
+      return true;
+    }
+    if (!isDamage) game.applyBodyContactSparks?.(ev.id, ev.speed);
+    if (ev.id === 'belly' || (!isDamage && game.isGearCollapsed)) game.isBellySliding = true;
+    game.checkEmergencyLandingSuccess?.('belly_landing');
+    return false;
+  }
+
+  function handleWaterEvent(game, ev) {
+    if (ev.type === 'waterCrash') {
+      game.clearGPWS?.();
+      const cause = globalThis.FlightDynamics?.classifyWaterCrashCause?.(ev) || '해상 기수 급강하 격돌 추락';
+      game.triggerWaterCrash?.(cause);
+      return;
+    }
+    if (ev.type === 'amphibianWaterTouchdown' || ev.type === 'waterDitching') {
+      const isAmphib = ev.type === 'amphibianWaterTouchdown';
+      if (isAmphib) game.clearGPWS?.();
+      else game.isWaterLanding = true;
+      game.triggerWaterTouchdownSplash?.(ev.sinkRate || 2.0);
+      game.playWaterSplashSound?.(game.groundSpeed || 35, ev.sinkRate || 2.0);
+      game.flightPhase = 'TOUCHDOWN';
+      if (game.phaseDisplay) {
+        game.phaseDisplay.textContent = isAmphib ? '수상 착수 완료 (수상 활주 / 이수 가능)' : '해상 비상착수 안전 부유 중';
+      }
+      game.showPopup?.(isAmphib
+        ? '🌊 [수륙양용기 착수] 안정적인 수상 착수! 스로틀을 올리면 수면에서 다시 이륙할 수 있습니다.'
+        : '🌊 [비상착수 성공] 수면 비상착수 완료! (허드슨강의 기적)');
+      game.score += isAmphib ? 1500 : 2000;
+      game.checkEmergencyLandingSuccess?.(isAmphib ? 'amphibian_water' : 'water_landing');
+      return;
+    }
+    if (ev.type === 'landingStopped' && game.isWaterLanding && !game.waterSuccessShown) {
+      game.waterSuccessShown = true;
+      setTimeout(() => {
+        game.showLobbyResult?.({
+          title: '🌊 MIRACLE DITCHING SUCCESS!',
+          html: `
+            <span style="color:#0284c7; font-weight:800; font-size:16px;">🌊 성공적인 해상 비상착수 (Water Ditching)</span><br>
+            완벽한 강하율과 기수 각도로 수면에 부드럽게 안착했습니다.<br>
+            285명의 승객 전원이 구명정으로 안전하게 구조되었습니다!
+          `,
+          primaryLabel: '게이트에서 다시 시작 🔄',
+          phaseLabel: '다시 이륙'
+        });
+      }, 1800);
+    }
+  }
+
+  function applyHelicopterTelemetry(game, stepOut, effectiveDt) {
+    const tel = stepOut.telemetry;
+    game._helicopterTelemetry = tel;
+    if (game.planeGroup) {
+      game.planeGroup.position.set(tel.position[0], tel.position[1], tel.position[2]);
+      game.planeGroup.quaternion.set(tel.quaternion[0], tel.quaternion[1], tel.quaternion[2], tel.quaternion[3]);
+      const euler = game._f3dEuler || (game._f3dEuler = new THREE.Euler(0, 0, 0, 'YXZ'));
+      euler.setFromQuaternion(game.planeGroup.quaternion, 'YXZ');
+      game.pitch = euler.x;
+      game.yaw = euler.y;
+      game.roll = euler.z;
+    }
+    game.velocity?.set(tel.velocity[0], tel.velocity[1], tel.velocity[2]);
+    if (!game.angularVelocity) game.angularVelocity = new THREE.Vector3();
+    game.angularVelocity.set(tel.angularVelocity[0], tel.angularVelocity[1], tel.angularVelocity[2]);
+    game.groundSpeed = stepOut.groundSpeed;
+    game.speed = stepOut.speed;
+    game.verticalSpeed = stepOut.verticalSpeed;
+    game.agl = stepOut.agl;
+    game.n1 = stepOut.n1;
+    game.isOnGround = stepOut.isOnGround;
+    game._md500Visual?.update?.(effectiveDt, tel);
+  }
+
+  function stepHelicopterFlight(game, effectiveDt, dt) {
+    const inputs = game.collectFlight3dInputs(effectiveDt);
+    if (game.geoLayer && game._geoTilesGroup && game.planeGroup) {
+      const p = game.planeGroup.position;
+      game.sampleGeoTilesSurface?.(p.x, p.y, p.z);
+    }
+    const groundAt = (x, z) => game.getHelicopterGroundSurfaceY(x, z);
+    const engineOn = !(game.isEngineOff || game.currentEmergency === 'bird_strike' || game.isDestroyed);
+    let strategy = helicopterStrategies.get(game);
+    if (!strategy) {
+      const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
+      const StratClass = globalThis.FlightDynamics?.HelicopterDynamicsStrategy;
+      if (StratClass) {
+        strategy = new StratClass({
+          core: game._helicopterCore,
+          config: game._helicopterConfig || {},
+          specs: game._helicopterCore.specs,
+          detectRotorStrike: f3d?.detectRotorStrike,
+        });
+        helicopterStrategies.set(game, strategy);
+      }
+    }
+    if (!strategy) return;
+
+    const stepOut = strategy.step(effectiveDt, inputs, {
+      throttle: game.throttle,
+      engineOn,
+      groundAt,
+      isDestroyed: game.isDestroyed,
+    });
+    applyHelicopterTelemetry(game, stepOut, effectiveDt);
+
+    if (stepOut.rotorStrike) {
+      game.isDestroyed = true;
+      if (game.eventBus?.hasListeners?.('flight:rotorStrike')) {
+        game.eventBus.emit('flight:rotorStrike', { strike: stepOut.rotorStrike });
+      } else {
+        game._md500Visual?.triggerCrashVisuals?.(stepOut.rotorStrike);
+        game.showPopup?.(`💥 로터 지상 충돌 (${stepOut.rotorStrike.type}): ${stepOut.rotorStrike.reason}`);
+      }
+    }
+
+    game.checkFlightMovementReactions?.(dt);
+    game.updateCameraFromPhysics((game.speed || 0) * 280, dt);
+    if (game.audioCtx && game.soundEnabled) game.updateAudio?.(dt);
+  }
+
   Object.assign(AirplaneGame.prototype, {
   Atmosphere,
   // ----------------------------------------------------------------
@@ -650,6 +859,10 @@
       this._helicopterCore = heli;
       this._helicopterConfig = heliCfg;
       this._helicopterTelemetry = heli.getTelemetry();
+      const HeliStrat = typeof globalThis !== 'undefined' && globalThis.FlightDynamics?.HelicopterDynamicsStrategy;
+      if (HeliStrat) {
+        helicopterStrategies.set(this, new HeliStrat({ core: heli, config: heliCfg, specs, detectRotorStrike: f3d?.detectRotorStrike }));
+      }
       this._flight3dCore = null;
       this._flight3dConfig = heliCfg;
       this._flight3dPlaneType = this.currentPlaneType;
@@ -659,6 +872,7 @@
     }
 
     this._helicopterCore = null;
+    helicopterStrategies.delete(this);
     this._helicopterConfig = null;
     this._helicopterTelemetry = null;
     if (!f3d.FlightPhysicsCore) return null;
@@ -945,177 +1159,16 @@
     if (!events || !events.length) return;
     for (const ev of events) {
       if (ev.type === 'liftoff') {
-        if (this.isJejuFlyover) continue; // 공중에서 시작하는 상공 비행은 이륙 콜아웃 없음
-        this.isOnGround = false;
-        this.flightPhase = 'CLIMB_CRUISE';
-        if (this.phaseDisplay) this.phaseDisplay.textContent = '상승 및 순항 비행';
-        this.score += 500;
-        if (typeof this.triggerPassengerReaction === 'function') this.triggerPassengerReaction('takeoff');
-        this.showPopup(`🛫 Rotate! ${this._flight3dConfig?.name || '항공기'} 이륙! G 키를 눌러 기어를 접으세요.`);
+        handleLiftoffEvent(this);
       } else if (ev.type === 'touchdown') {
-        this.clearGPWS();
-        if (typeof this.playTouchdownScreech === 'function') this.playTouchdownScreech();
-        if (typeof this.triggerPassengerReaction === 'function') this.triggerPassengerReaction('touchdown');
-        if (!this.spoilerExtended) {
-          this.spoilerExtended = true;
-          if (typeof this.updateSpoilerUI === 'function') this.updateSpoilerUI();
-        }
-
-        const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
-        const sinkRateFpm = (ev.sinkRate || 0) * 196.85;
-        const contactG = result?.telemetry?.gForce ?? (ev.sinkRate ? 1.0 + (ev.sinkRate / 4.0) : 1.0);
-        const planeId = (this.currentPlaneType || 'b738').toUpperCase();
-        const landingRating = f3d?.classifyLanding
-          ? f3d.classifyLanding(planeId, contactG, sinkRateFpm)
-          : { rating: (ev.sinkRate || 0) <= 1.8 ? 'butter' : 'normal', isHard: false, isCrash: false };
-
-        if (landingRating.rating === 'butter') {
-          this.showPopup('🧈 [BUTTER LANDING] 환상적인 소프트 터치다운! 승객들이 기립 박수를 보냅니다!');
-          this.score += 2000;
-        } else if (landingRating.rating === 'normal' || landingRating.rating === 'smooth' || landingRating.rating === 'soft') {
-          this.showPopup('🛬 정상 착륙 성공! 스포일러가 자동 전개되었습니다. S 또는 R 키로 역추진 제동하세요.');
-          this.score += 1000;
-        } else if (landingRating.rating === 'firm') {
-          this.showPopup('⚠️ 다소 강한 접지 (FIRM TOUCHDOWN)! 안전하게 감속하십시오.');
-          this.score += 500;
-        } else if (landingRating.rating === 'severeHard') {
-          this.showPopup('🚨 하드 랜딩 경고 (HARD LANDING)! 기체 및 랜딩 기어 점검이 필요합니다.');
-          this.score += 200;
-        } else if (landingRating.rating === 'crash') {
-          const isGravelKit = this.currentPlaneType === 'b737_200';
-          const maxSafeSink = isGravelKit ? 6.2 : 4.5;
-          const maxSafeG = isGravelKit ? 4.2 : 3.2;
-          const isCatastrophic = (ev.sinkRate || 0) > maxSafeSink || contactG >= maxSafeG
-            || (this.gearPhase === 'UP' && this.currentEmergency !== 'gear_failure' && (ev.sinkRate || 0) > 2.8)
-            || this.pitch < -0.15 || Math.abs(this.roll) > 0.55;
-          if (isCatastrophic && typeof this.triggerExplosion === 'function') {
-            this.triggerExplosion((ev.sinkRate || 0) > maxSafeSink ? '과도한 강하율 지면 격돌 추락' : '지면 과충격 파쇄 추락');
-            return;
-          }
-          this.showPopup(isGravelKit
-            ? '🪨 비포장 그래블킷 강화 착륙장치로 거친 충격을 버텨냈습니다!'
-            : '💥 과도한 충격 접지 (CRASH LANDING)!');
-        }
-
-        if (typeof this.checkEmergencyLandingSuccess === 'function') {
-          this.checkEmergencyLandingSuccess('runway_landing');
-        }
-        const destIcao = this.selectedDestinationIcao || 'RKSI';
-        const atDestination = (typeof window !== 'undefined' && window.RouteModel && this.planeGroup)
-          ? window.RouteModel.isDestinationLanding(destIcao, this.planeGroup.position.x, this.planeGroup.position.z, !this.geoLayer)
-          : Boolean(this.planeGroup && this.planeGroup.position.z < -30000);
-        if (atDestination) {
-          this.flightPhase = 'TAXI_IN';
-          if (this.phaseDisplay) this.phaseDisplay.textContent = '대륙 육지 공항 착륙 성공 (게이트 1번으로 주행)';
-          this.score += 1500;
-        }
+        if (handleTouchdownEvent(this, ev, result)) return;
       } else if (ev.type === 'gearDamage') {
-        if (typeof this.applyGearDamageEvent === 'function') {
-          this.applyGearDamageEvent(ev.id, ev.state);
-        } else if (ev.state === 'collapsed' && !this.isGearCollapsed && typeof this.collapseLandingGears === 'function') {
-          this.collapseLandingGears();
-        }
-      } else if (ev.type === 'bodyDamage') {
-        if (ev.id === 'tail' && (this.flightPhase === 'TAKEOFF_RUN' || this.isOnGround) && typeof this.recordTakeoffTailstrike === 'function') {
-          this.recordTakeoffTailstrike();
-        } else if (typeof this.applyBodyDamageEvent === 'function') {
-          this.applyBodyDamageEvent(ev.id, ev.state);
-        }
-        if (ev.id === 'nose') {
-          const currentKmh = (this.speed || 0) * 280;
-          if (currentKmh > 55 || Math.abs(this.verticalSpeed || 0) > 3.0 || this.pitch < -0.15) {
-            if (typeof this.triggerExplosion === 'function') {
-              this.triggerExplosion('기수 지면 급강하 격돌 추락');
-              return;
-            }
-          }
-        }
-        if (ev.id === 'wingL' || ev.id === 'wingR') {
-          const currentKmh = (this.speed || 0) * 280;
-          if (currentKmh > 100 && Math.abs(this.roll) > 0.45) {
-            if (typeof this.triggerExplosion === 'function') {
-              this.triggerExplosion('주익 지면 접촉 전복 추락');
-              return;
-            }
-          }
-        }
-        if (ev.id === 'belly') this.isBellySliding = true;
-        if (typeof this.checkEmergencyLandingSuccess === 'function') {
-          this.checkEmergencyLandingSuccess('belly_landing');
-        }
-      } else if (ev.type === 'bodyContact') {
-        if (ev.id === 'nose') {
-          const currentKmh = (this.speed || 0) * 280;
-          if (currentKmh > 70 || Math.abs(this.verticalSpeed || 0) > 4.0 || this.pitch < -0.20) {
-            if (typeof this.triggerExplosion === 'function') {
-              this.triggerExplosion('기수 지면 급강하 격돌 추락');
-              return;
-            }
-          }
-        }
-        if (ev.id === 'tail' && (this.flightPhase === 'TAKEOFF_RUN' || this.isOnGround) && typeof this.recordTakeoffTailstrike === 'function') {
-          this.recordTakeoffTailstrike();
-        }
-        if (typeof this.applyBodyContactSparks === 'function') {
-          this.applyBodyContactSparks(ev.id, ev.speed);
-        }
-        if (ev.id === 'belly' || this.isGearCollapsed) {
-          this.isBellySliding = true;
-        }
-        if (typeof this.checkEmergencyLandingSuccess === 'function') {
-          this.checkEmergencyLandingSuccess('belly_landing');
-        }
-      } else if (ev.type === 'waterCrash') {
-        if (typeof this.clearGPWS === 'function') this.clearGPWS();
-        const maxSink = ev.isAmphibious ? 5.5 : 4.5;
-        const maxSpeed = ev.isAmphibious ? 85 : 115;
-        const maxRoll = ev.isAmphibious ? 18 : 16;
-        const cause = (ev.sinkRate || 0) > maxSink
-          ? '해상 과속 강하 격돌 추락'
-          : (ev.speedMs || 0) > maxSpeed
-            ? '해상 고속 격돌 추락'
-            : Math.abs(ev.rollDeg || 0) > maxRoll
-              ? '해상 주익 접촉 전복 추락'
-              : '해상 기수 급강하 격돌 추락';
-        if (typeof this.triggerWaterCrash === 'function') {
-          this.triggerWaterCrash(cause);
-        }
-      } else if (ev.type === 'amphibianWaterTouchdown') {
-        if (typeof this.clearGPWS === 'function') this.clearGPWS();
-        if (typeof this.triggerWaterTouchdownSplash === 'function') this.triggerWaterTouchdownSplash(ev.sinkRate || 2.0);
-        if (typeof this.playWaterSplashSound === 'function') this.playWaterSplashSound(this.groundSpeed || 35, ev.sinkRate || 2.0);
-        this.flightPhase = 'TOUCHDOWN';
-        if (this.phaseDisplay) this.phaseDisplay.textContent = '수상 착수 완료 (수상 활주 / 이수 가능)';
-        this.showPopup('🌊 [수륙양용기 착수] 안정적인 수상 착수! 스로틀을 올리면 수면에서 다시 이륙할 수 있습니다.');
-        this.score += 1500;
-        if (typeof this.checkEmergencyLandingSuccess === 'function') {
-          this.checkEmergencyLandingSuccess('amphibian_water');
-        }
-      } else if (ev.type === 'waterDitching') {
-        if (typeof this.triggerWaterTouchdownSplash === 'function') this.triggerWaterTouchdownSplash(ev.sinkRate || 2.0);
-        if (typeof this.playWaterSplashSound === 'function') this.playWaterSplashSound(this.groundSpeed || 35, ev.sinkRate || 2.0);
-        this.isWaterLanding = true;
-        this.flightPhase = 'TOUCHDOWN';
-        if (this.phaseDisplay) this.phaseDisplay.textContent = '해상 비상착수 안전 부유 중';
-        this.showPopup('🌊 [비상착수 성공] 수면 비상착수 완료! (허드슨강의 기적)');
-        this.score += 2000;
-        if (typeof this.checkEmergencyLandingSuccess === 'function') {
-          this.checkEmergencyLandingSuccess('water_landing');
-        }
-      } else if (ev.type === 'landingStopped' && this.isWaterLanding && !this.waterSuccessShown) {
-        this.waterSuccessShown = true;
-        setTimeout(() => {
-          this.showLobbyResult({
-            title: '🌊 MIRACLE DITCHING SUCCESS!',
-            html: `
-              <span style="color:#0284c7; font-weight:800; font-size:16px;">🌊 성공적인 해상 비상착수 (Water Ditching)</span><br>
-              완벽한 강하율과 기수 각도로 수면에 부드럽게 안착했습니다.<br>
-              285명의 승객 전원이 구명정으로 안전하게 구조되었습니다!
-            `,
-            primaryLabel: '게이트에서 다시 시작 🔄',
-            phaseLabel: '다시 이륙'
-          });
-        }, 1800);
+        if (this.applyGearDamageEvent) this.applyGearDamageEvent(ev.id, ev.state);
+        else if (ev.state === 'collapsed' && !this.isGearCollapsed) this.collapseLandingGears?.();
+      } else if (ev.type === 'bodyDamage' || ev.type === 'bodyContact') {
+        if (handleBodyEvent(this, ev)) return;
+      } else {
+        handleWaterEvent(this, ev);
       }
     }
   },
@@ -1129,74 +1182,9 @@
       this.initFlight3dPhysics();
     }
 
-    // ★ 헬리콥터 물리(HelicopterPhysics) 분기 — MD500_CONFIG.controls.axes 매핑 사용
+    // ★ 헬리콥터 물리 전략 위임 (DI: HelicopterDynamicsStrategy)
     if (this._helicopterCore) {
-      const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
-      const heli = this._helicopterCore;
-      const heliCfg = this._helicopterConfig || f3d?.MD500_CONFIG || {};
-      const axes = heliCfg.controls?.axes || {};
-      const inputs = this.collectFlight3dInputs(effectiveDt);
-      const heliInputs = {
-        collective: Math.max(0, Math.min(1, inputs[axes.collective || 'throttle'] ?? this.throttle ?? 0)),
-        elevator: inputs[axes.cyclicPitch || 'elevator'] ?? 0,
-        aileron: inputs[axes.cyclicRoll || 'aileron'] ?? 0,
-        rudder: inputs[axes.antiTorque || 'rudder'] ?? 0,
-      };
-      heli.engineOn = !(this.isEngineOff || this.currentEmergency === 'bird_strike' || this.isDestroyed);
-      if (this.geoLayer && this._geoTilesGroup && this.planeGroup && typeof this.sampleGeoTilesSurface === 'function') {
-        const p = this.planeGroup.position;
-        this.sampleGeoTilesSurface(p.x, p.y, p.z);
-      }
-      const groundAt = (x, z) => this.getHelicopterGroundSurfaceY(x, z);
-      const tel = heli.step(effectiveDt, heliInputs, groundAt);
-      this._helicopterTelemetry = tel;
-
-      if (this.planeGroup) {
-        this.planeGroup.position.set(tel.position[0], tel.position[1], tel.position[2]);
-        this.planeGroup.quaternion.set(tel.quaternion[0], tel.quaternion[1], tel.quaternion[2], tel.quaternion[3]);
-      }
-      if (this.velocity) this.velocity.set(tel.velocity[0], tel.velocity[1], tel.velocity[2]);
-      if (!this.angularVelocity) this.angularVelocity = new THREE.Vector3();
-      this.angularVelocity.set(tel.angularVelocity[0], tel.angularVelocity[1], tel.angularVelocity[2]);
-      this.groundSpeed = Math.hypot(tel.velocity[0], tel.velocity[2]);
-      this.speed = (tel.ias || 0) / 77.777;
-      this.verticalSpeed = tel.vsi ?? tel.velocity[1] ?? 0;
-      const fallbackGroundY = groundAt(tel.position[0], tel.position[2]);
-      this.agl = tel.agl ?? Math.max(0, tel.position[1] + (heli.specs?.skidBottomY ?? -1.378) - fallbackGroundY);
-      this.n1 = tel.rotorRpmPct ?? 100;
-      this.isOnGround = Boolean(tel.onGround);
-
-      const euler = this._f3dEuler || (this._f3dEuler = new THREE.Euler(0, 0, 0, 'YXZ'));
-      if (this.planeGroup) {
-        euler.setFromQuaternion(this.planeGroup.quaternion, 'YXZ');
-        this.pitch = euler.x;
-        this.yaw = euler.y;
-        this.roll = euler.z;
-      }
-
-      if (this._md500Visual && typeof this._md500Visual.update === 'function') {
-        this._md500Visual.update(effectiveDt, tel);
-      }
-
-      if (!this.isDestroyed && typeof f3d?.detectRotorStrike === 'function') {
-        const strike = f3d.detectRotorStrike(tel, groundAt, f3d.MD500_SPECS);
-        if (strike) {
-          this.isDestroyed = true;
-          this._md500Visual?.triggerCrashVisuals?.(strike);
-          if (typeof this.showPopup === 'function') {
-            this.showPopup(`💥 로터 지상 충돌 (${strike.type}): ${strike.reason}`);
-          }
-        }
-      }
-
-      if (typeof this.checkFlightMovementReactions === 'function') {
-        this.checkFlightMovementReactions(dt);
-      }
-      const currentKmh = (this.speed || 0) * 280;
-      this.updateCameraFromPhysics(currentKmh, dt);
-      if (this.audioCtx && this.soundEnabled && typeof this.updateAudio === 'function') {
-        this.updateAudio(dt);
-      }
+      stepHelicopterFlight(this, effectiveDt, dt);
       return;
     }
 
@@ -1553,7 +1541,7 @@
       this.camera.updateProjectionMatrix();
     }
 
-    const isAncestor = this.currentPlaneType === 'ancestor';
+    const isAncestor = Boolean(getAircraftDesc(this, this.currentPlaneType)?.capabilities?.isVintage);
     const tileCache = this._geoTilesSurfaceCache;
     const hasTileFloor = Boolean(
       tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY)
@@ -1845,7 +1833,7 @@
     let isOverWater = typeof this.isOverAirport === 'function'
       ? !this.isOverAirport(pos.x, pos.z)
       : Boolean(this._isOverWaterSurface);
-    const isAmphibian = this.currentPlaneType === 'amphibian';
+    const isAmphibian = Boolean(getAircraftDesc(this, this.currentPlaneType)?.capabilities?.isAmphibious || this._flight3dConfig?.isAmphibious);
     const baseGroundY = this.groundY ?? 6.84;
     let surfaceRefY = isOverWater ? Math.min(baseGroundY, -0.3) : baseGroundY;
     const providerReady = Boolean(this.terrainProvider?.isReady?.(pos.x, pos.z));

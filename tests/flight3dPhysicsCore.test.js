@@ -189,6 +189,9 @@ function loadPhysicsSandbox() {
   vm.createContext(sandbox);
 
   vm.runInContext(readFileSync('web/js/flightsim_core_bundle.js', 'utf8'), sandbox);
+  vm.runInContext(readFileSync('web/js/aircraft_registry.js', 'utf8'), sandbox);
+  vm.runInContext(readFileSync('web/js/domain_events.js', 'utf8'), sandbox);
+  vm.runInContext(readFileSync('web/js/flight_dynamics.js', 'utf8'), sandbox);
   vm.runInContext(readFileSync('web/js/config.js', 'utf8'), sandbox);
   vm.runInContext(readFileSync('web/js/input.js', 'utf8'), sandbox);
   vm.runInContext(readFileSync('web/js/physics.js', 'utf8'), sandbox);

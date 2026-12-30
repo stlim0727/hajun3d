@@ -45,7 +45,8 @@ function loadUiRuntime() {
     }
   };
   vm.createContext(sandbox);
-  for (const file of ['flightsim_core_bundle.js', 'geodesy.js', 'geo_config.js', 'airport_indicators.js', 'route_model.js', 'ui.js']) {
+  sandbox.globalThis = sandbox;
+  for (const file of ['flightsim_core_bundle.js', 'aircraft_registry.js', 'spawn_resolver.js', 'geodesy.js', 'geo_config.js', 'airport_indicators.js', 'route_model.js', 'ui.js']) {
     vm.runInContext(readFileSync(`web/js/${file}`, 'utf8'), sandbox);
   }
   return { THREE, proto: sandbox.AirplaneGame.prototype };

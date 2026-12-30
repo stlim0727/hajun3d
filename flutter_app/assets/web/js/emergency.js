@@ -253,7 +253,8 @@
     // Plane-local vertical stabilizer clip box (+Z = tail, +Y = up, X = 0 centerline).
     // Slices off the entire vertical fin (like JAL 123) while keeping fuselage & horizontal stabilizers intact.
     const type = (this.currentPlaneType || 'a320').toLowerCase();
-    const yRatio = type === 'b747' ? 0.46 : (type === 'dc10' ? 0.56 : 0.52);
+    const registry = this.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+    const yRatio = registry ? registry.get(type).damageProfile.tailClipYRatio : 0.52;
     const zMin = localBox.max.z - length * 0.28;
     const yBase = localBox.max.y - height * yRatio;
     const xMax = Math.max(1.6, span * 0.05);

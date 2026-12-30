@@ -19,6 +19,13 @@
     tower: 0.3
   };
 
+  const audioRouters = new WeakMap();
+
+  function getDescriptor(game, type) {
+    const registry = game?.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+    return registry ? registry.get(type ?? game?.currentPlaneType) : null;
+  }
+
   Object.assign(AirplaneGame.prototype, {
   // ----------------------------------------------------------------
   // 6. 사운드 시스템 (합성 Web Audio & DynamicsCompressor 마스터링 리미터)
@@ -484,9 +491,12 @@
     if (!this.audioCtx || this.audioCtx.state !== 'running') return;
 
     const now = this.audioCtx.currentTime;
-    const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(this.currentPlaneType) : null;
-    const isHelicopter = heliCfg?.audio?.synth === 'helicopter' && typeof window !== 'undefined' && typeof window.HelicopterSynthesizer === 'function';
-    const isPiston = this.currentPlaneType === 'ancestor' || this.currentPlaneType === 'amphibian' || this.currentPlaneType === 'atr72';
+    const descriptor = getDescriptor(this, this.currentPlaneType);
+    const heliCfg = this.getHelicopterConfig?.(this.currentPlaneType) || null;
+    const canHeliSynth = Boolean(heliCfg?.audio?.synth === 'helicopter' && typeof window !== 'undefined' && typeof window.HelicopterSynthesizer === 'function');
+    const propulsionMode = canHeliSynth
+      ? 'helicopter'
+      : (descriptor?.audio?.propulsionType || (this.isPropellerAircraft?.(this.currentPlaneType) ? 'piston' : 'jet'));
     const isRunning = this.jetSoundActive && !this.isEngineOff && !this.isDestroyed;
 
     // 엔진음은 카메라 시점에 따라 감쇠: 조종석/날개는 가깝고, 드론·플라이바이·관제탑은 원거리
@@ -502,44 +512,44 @@
       this.packGain.gain.setTargetAtTime(targetPack, now, 0.08);
     }
 
-    // 2. 헬리콥터 vs 피스톤 vs 제트 엔진 선택적 변조
-    if (isHelicopter) {
+    // 2. 추진계 오디오 전략 라우터 (DI 기반 — 헬리콥터 / 피스톤·터보프롭 / 제트)
+    const RouterClass = typeof globalThis !== 'undefined' && globalThis.FlightDynamics?.PropulsionAudioRouter;
+    if (RouterClass) {
+      let router = audioRouters.get(this);
+      if (!router) {
+        router = new RouterClass({
+          createHelicopterSynth: (ctx, bus, buf) => (
+            bus && buf && typeof window !== 'undefined' && typeof window.HelicopterSynthesizer === 'function'
+              ? new window.HelicopterSynthesizer(ctx, bus, buf)
+              : null
+          ),
+        });
+        audioRouters.set(this, router);
+      }
+      router.update(propulsionMode, {
+        now,
+        isRunning,
+        soundEnabled: this.soundEnabled,
+        isDestroyed: this.isDestroyed,
+        throttle: this.throttle,
+        audioCtx: this.audioCtx,
+        engineBus: this.engineBus,
+        engineNoiseBuffer: this.engineNoiseBuffer,
+        helicopterConfig: heliCfg,
+        helicopterTelemetry: this._helicopterTelemetry,
+        pistonVariant: descriptor?.audio?.pistonVariant || null,
+        silenceJet: (t) => this.silenceJetEngines(t),
+        silencePiston: (t) => this.silencePistonEngines(t),
+        updateJet: (t, r) => this.updateJetSynth(t, r),
+        updatePiston: (t, r, v) => this.updatePistonSynth(t, r, v),
+      });
+      this._helicopterSynth = router.getHelicopterSynth();
+    } else if (propulsionMode === 'piston') {
       this.silenceJetEngines(now);
-      this.silencePistonEngines(now);
-      if (!this._helicopterSynth && this.engineBus && this.engineNoiseBuffer) {
-        this._helicopterSynth = new window.HelicopterSynthesizer(this.audioCtx, this.engineBus, this.engineNoiseBuffer);
-      }
-      if (this._helicopterSynth) {
-        if (!this.soundEnabled || this.isDestroyed) {
-          this._helicopterSynth.silence(now, 0.08);
-        } else {
-          const tel = this._helicopterTelemetry || {};
-          this._helicopterSynth.update(
-            {
-              rotorRpmPct: tel.rotorRpmPct ?? 100,
-              torquePct: tel.torquePct ?? (40 + (this.throttle || 0) * 50),
-              engineOn: isRunning,
-            },
-            now,
-            {
-              rotorBlades: heliCfg.audio?.rotorBlades ?? 5,
-              nominalRpm: heliCfg.audio?.nominalRpm ?? 492,
-            },
-            1
-          );
-        }
-      }
+      this.updatePistonSynth(now, isRunning, descriptor?.audio?.pistonVariant || null);
     } else {
-      if (this._helicopterSynth) {
-        this._helicopterSynth.silence(now, 0.06);
-      }
-      if (isPiston) {
-        this.silenceJetEngines(now);
-        this.updatePistonSynth(now, isRunning);
-      } else {
-        this.silencePistonEngines(now);
-        this.updateJetSynth(now, isRunning);
-      }
+      this.silencePistonEngines(now);
+      this.updateJetSynth(now, isRunning);
     }
 
     // 3. 고속 공기역학 풍절음 (IAS 비속도 및 스포일러 난류 연동 — 엔진 정지/활공 중에도 유지)
@@ -650,13 +660,16 @@
     }
   },
 
-  updatePistonSynth(now, isRunning) {
+  updatePistonSynth(now, isRunning, variant) {
     if (!isRunning || !this.soundEnabled) {
       this.silencePistonEngines(now);
       return;
     }
 
-    if (this.currentPlaneType === 'atr72') {
+    const descriptor = getDescriptor(this, this.currentPlaneType);
+    const pistonVariant = variant || descriptor?.audio?.pistonVariant || 'vintage';
+
+    if (pistonVariant === 'turboprop') {
       // ATR 72-600: 2x P&WC PW127XT-M 터보프롭 + 6엽 프로펠러 특유의 선명하고 우렁찬 '두두두두' 블레이드 패스 사운드
       const featL = Boolean(this.isPropFeatheredL || this.isPropFeathered);
       const featR = Boolean(this.isPropFeatheredR || this.isPropFeathered);
@@ -687,7 +700,7 @@
       return;
     }
 
-    if (this.currentPlaneType === 'amphibian') {
+    if (pistonVariant === 'radial') {
       // Canadair CL-215: 2x Pratt & Whitney R-2800 18-cylinder twin-row radial + 3-blade reversible propellers
       const n1Ratio = Math.max(0.0, Math.min(1.0, ((this.n1 ?? 22) - 22) / 78.0));
       const power = Math.max(n1Ratio, Math.max(0.0, Math.min(1.0, this.throttle || 0)) * 0.85);
@@ -1137,79 +1150,11 @@
     });
   },
 
-  // 제조사·기종별 고유 조종석 경고음 프로파일 (실제 여객기 Avionics 음색 구분)
+  // 제조사·기종별 고유 조종석 경고음 프로파일 (AircraftRegistry 선언적 프로파일 위임)
   getAvionicsAlertProfile(type) {
-    const t = String(type || this.currentPlaneType || 'a320').toLowerCase();
-    if (t === 'atr72') {
-      return {
-        cautionFreqs: [880, 1320, 880],
-        cautionStep: 0.11,
-        cautionWave: 'triangle',
-        cautionVol: 0.24,
-        whoopStart: 500, whoopEnd: 920, whoopStep: 0.25, whoopWave: 'triangle',
-        stallFreq: 720, stallWave: 'triangle', stallCount: 3, stallStep: 0.065, stallVol: 0.22
-      };
-    }
-    if (t.startsWith('a320') || t === 'a350') {
-      return {
-        cautionFreqs: [960],
-        cautionStep: 0.14,
-        cautionWave: 'sine',
-        cautionVol: 0.28,
-        whoopStart: 480, whoopEnd: 960, whoopStep: 0.23, whoopWave: 'sawtooth',
-        stallFreq: 1200, stallWave: 'square', stallCount: 3, stallStep: 0.055, stallVol: 0.16
-      };
-    }
-    if (t.startsWith('b737') || t === 'b738' || t === 'b747') {
-      return {
-        cautionFreqs: [660, 440],
-        cautionStep: 0.18,
-        cautionWave: 'triangle',
-        cautionVol: 0.26,
-        whoopStart: 380, whoopEnd: 790, whoopStep: 0.28, whoopWave: 'sawtooth',
-        stallFreq: 135, stallWave: 'square', stallCount: 4, stallStep: 0.04, stallVol: 0.22, stallJitter: 35
-      };
-    }
-    if (t === 'dc10' || t === 'md80') {
-      return {
-        cautionFreqs: [520, 390],
-        cautionStep: 0.20,
-        cautionWave: 'sine',
-        cautionVol: 0.27,
-        whoopStart: 330, whoopEnd: 660, whoopStep: 0.30, whoopWave: 'sawtooth',
-        stallFreq: 340, stallWave: 'triangle', stallCount: 3, stallStep: 0.07, stallVol: 0.24
-      };
-    }
-    if (t === 'concorde') {
-      return {
-        cautionFreqs: [1480, 1480],
-        cautionStep: 0.10,
-        cautionWave: 'square',
-        cautionVol: 0.16,
-        whoopStart: 620, whoopEnd: 1240, whoopStep: 0.20, whoopWave: 'sawtooth',
-        stallFreq: 1620, stallWave: 'square', stallCount: 4, stallStep: 0.045, stallVol: 0.15
-      };
-    }
-    if (t === 'amphibian' || t === 'cl215') {
-      return {
-        cautionFreqs: [340, 260],
-        cautionStep: 0.19,
-        cautionWave: 'sawtooth',
-        cautionVol: 0.18,
-        whoopStart: 280, whoopEnd: 560, whoopStep: 0.30, whoopWave: 'sawtooth',
-        stallFreq: 220, stallWave: 'sawtooth', stallCount: 2, stallStep: 0.09, stallVol: 0.18
-      };
-    }
-    if (t === 'ancestor') {
-      // 1903년 비행기에는 현대 전자 경보기가 없으므로 부드러운 저주파 목재/풍압 떨림만 재생
-      return {
-        cautionFreqs: [240],
-        cautionStep: 0.22,
-        cautionWave: 'sine',
-        cautionVol: 0.08,
-        whoopStart: 180, whoopEnd: 240, whoopStep: 0.32, whoopWave: 'sine',
-        stallFreq: 140, stallWave: 'sine', stallCount: 2, stallStep: 0.10, stallVol: 0.09
-      };
+    const descriptor = getDescriptor(this, type || this.currentPlaneType || 'a320');
+    if (descriptor?.audio?.avionicsProfile) {
+      return descriptor.audio.avionicsProfile;
     }
     return {
       cautionFreqs: [750, 560],

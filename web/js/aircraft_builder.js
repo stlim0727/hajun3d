@@ -613,25 +613,11 @@
       ctx.fill();
     });
 
-    // 4. 항공사 정식 브랜드 레터링 & 등록 부호 (Airline Titles & Tail Number)
-    const regCode = (type === 'b747') ? 'HL7472'
-      : (type === 'dc10' ? 'HL7310'
-      : (type === 'md80' ? 'HL7204'
-      : (type === 'b737_200' ? 'HL7237'
-      : (type === 'atr72' ? 'HL5210'
-      : (type === 'b737_max8' ? 'HL8378'
-      : (type === 'a320' ? 'HL8031'
-      : (type === 'a350' ? 'HL8500'
-      : (type === 'concorde' ? 'F-BTSC' : 'RESCUE-01'))))))));
-    const modelTitle = (type === 'b747') ? 'BOEING 747-400'
-      : (type === 'dc10' ? 'McDONNELL DOUGLAS DC-10'
-      : (type === 'md80' ? 'MD-80 TWIN JET'
-      : (type === 'b737_200' ? 'BOEING 737-200 ADV'
-      : (type === 'atr72' ? 'ATR 72-600'
-      : (type === 'b737_max8' ? 'BOEING 737 MAX 8'
-      : (type === 'a320' ? 'AIRBUS A320'
-      : (type === 'a350' ? 'AIRBUS A350-900 XWB'
-      : (type === 'concorde' ? 'CONCORDE SST' : 'CANADAIR CL-215'))))))));
+    // 4. 항공사 정식 브랜드 레터링 & 등록 부호 (Airline Titles & Tail Number — AircraftRegistry 기반)
+    const registry = this.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+    const descriptor = registry ? registry.get(type) : null;
+    const regCode = descriptor?.metadata?.defaultRegCode || 'RESCUE-01';
+    const modelTitle = descriptor?.metadata?.displayTitle || String(type || 'a320').toUpperCase();
 
     // 좌현(Port, X=1536) 텍스트
     ctx.save();

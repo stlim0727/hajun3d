@@ -3,9 +3,38 @@
  * Manages main loop, class definition, Three.js instance, and core properties.
  */
 
+function bindDomainEventSubscribers(game) {
+  if (!game?.eventBus) return;
+  game.eventBus.on('flight:liftoff', ({ aircraftName }) => {
+    if (game.phaseDisplay) game.phaseDisplay.textContent = '상승 및 순항 비행';
+    game.score += 500;
+    game.triggerPassengerReaction?.('takeoff');
+    game.showPopup?.(`🛫 Rotate! ${aircraftName || '항공기'} 이륙! G 키를 눌러 기어를 접으세요.`);
+  });
+  game.eventBus.on('flight:touchdown', ({ outcome, atDestination }) => {
+    game.playTouchdownScreech?.();
+    game.triggerPassengerReaction?.('touchdown');
+    game.updateSpoilerUI?.();
+    if (outcome?.scoreDelta) game.score += outcome.scoreDelta;
+    if (outcome?.popup) game.showPopup?.(outcome.popup);
+    if (atDestination) {
+      if (game.phaseDisplay) game.phaseDisplay.textContent = '대륙 육지 공항 착륙 성공 (게이트 1번으로 주행)';
+      game.score += 1500;
+    }
+  });
+  game.eventBus.on('flight:rotorStrike', ({ strike }) => {
+    game._md500Visual?.triggerCrashVisuals?.(strike);
+    game.showPopup?.(`💥 로터 지상 충돌 (${strike.type}): ${strike.reason}`);
+  });
+}
+
 class AirplaneGame {
-  constructor() {
+  constructor(deps = {}) {
     this.container = document.getElementById('game-container');
+    this.aircraftRegistry = deps.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+    this.eventBus = deps.eventBus || (typeof globalThis !== 'undefined' && typeof globalThis.DomainEventBus === 'function'
+      ? new globalThis.DomainEventBus()
+      : null);
 
     // 비행기 기본 기종 ('a320' 현대 최신 제트 여객기)
     this.currentPlaneType = 'a320';
@@ -313,6 +342,7 @@ class AirplaneGame {
       this.initSpeedEffects();
       this.initAudio();
       this.initHOTAS();
+      bindDomainEventSubscribers(this);
     } catch (e) {
       console.error('Audio/SpeedFX/HOTAS init error:', e);
     }

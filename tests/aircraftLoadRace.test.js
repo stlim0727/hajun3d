@@ -91,7 +91,7 @@ function createRuntime({ fetchImpl, parseImpl } = {}) {
   sandbox.window.FlightSimCore = sandbox.FlightSimCore;
 
   vm.createContext(sandbox);
-  for (const file of ['config.js', 'md500.js', 'glb_pipeline.js', 'aircraft_builder.js', 'ui.js']) {
+  for (const file of ['aircraft_registry.js', 'config.js', 'md500.js', 'glb_pipeline.js', 'aircraft_builder.js', 'ui.js']) {
     vm.runInContext(readFileSync(new URL(`../web/js/${file}`, import.meta.url), 'utf8'), sandbox);
   }
 

@@ -130,6 +130,8 @@ test('isOverAirport gates Korea boxes outside default anchor and honors activeRu
 test('startAtPlace spawns global places at local origin with safe altitude buffer', () => {
   const sandbox = loadModules([
     'web/js/flightsim_core_bundle.js',
+    'web/js/aircraft_registry.js',
+    'web/js/spawn_resolver.js',
     'web/js/geodesy.js',
     'web/js/core.js',
     'web/js/ui.js',

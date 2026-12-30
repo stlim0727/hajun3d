@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "description": "Ratchet upper-bound thresholds for Hajun Plane 3D architecture metrics. Lower is better.",
+  "thresholds": {
+    "airplaneGameProtoMethods": 403,
+    "airplaneGameDistinctThisProps": 617,
+    "propsWrittenByMultiFiles": 157,
+    "sccMaxSize": 13,
+    "typeofThisGuards": 187,
+    "aircraftLiteralBranchesInLogic": 38,
+    "aircraftLiteralBranchesTotal": 47,
+    "airportLiteralBranchesInLogic": 9,
+    "maxCyclomaticComplexity": 135,
+    "maxCognitiveComplexity": 207,
+    "functionsWithCC_GE_25": 60,
+    "functionsWithLoc_GE_200": 24
+  }
+}

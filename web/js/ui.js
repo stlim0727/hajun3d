@@ -6,6 +6,105 @@
 (function() {
   'use strict';
 
+  let hudRightVec = null;
+  let hudFwdVec = null;
+
+  function getUiAircraftDesc(game, type) {
+    const registry = game?.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+    return registry ? registry.get(type ?? game?.currentPlaneType) : null;
+  }
+
+  function resetFlightSessionForPlace(game) {
+    game.placePickerPanel?.classList.add('hidden');
+    game.overlay?.classList.add('hidden');
+    game.showGateActionPrompt(false);
+    game.isJejuFlyover = false;
+    game.isPlaying = true;
+    game.isDestroyed = false;
+    game.isBellySliding = false;
+    game.resetPartialDamageState?.();
+    game.isWaterLanding = false;
+    game.waterSuccessShown = false;
+    game.currentEmergency = null;
+    game.resetTailstrikeState?.();
+    game.emergencyBonusGiven = false;
+    game.isEngineOff = false;
+    game.isJetwayDocked = false;
+    const engBtnText = document.getElementById('engine-status-text');
+    const engBtn = document.getElementById('engine-shutdown-btn');
+    if (engBtnText) engBtnText.textContent = '엔진 ON';
+    if (engBtn) engBtn.classList.remove('engine-off-btn');
+    game.hullIntegrity = 100;
+    game.passengers = 285;
+    game.gearExtended = false;
+    game.gearPhase = 'UP';
+    game.gearPhaseTimer = 0.0;
+    game.updateGearUI?.('UP', 'gear-up');
+    game.flapIndex = 0;
+    game.spoilerExtended = false;
+    game.reverseThrustActive = false;
+  }
+
+  function applyRunwayTakeoffSpawn(game, place, plan) {
+    const descriptor = getUiAircraftDesc(game, game.currentPlaneType);
+    game.groundY = descriptor?.capabilities?.isVintage ? 1.65 : 6.84;
+    game.gearExtended = true;
+    game.gearPhase = 'DOWN';
+    game.gearPhaseTimer = 0.0;
+    game.updateGearUI?.('DOWN', 'gear-down');
+    game.planeGroup?.position?.set(plan.startTakeoffX, game.groundY, plan.startTakeoffZ);
+    game.yaw = 0.0;
+    game.pitch = 0.0;
+    game.roll = 0.0;
+    if (typeof THREE !== 'undefined' && THREE.Vector3 && game.planeGroup?.quaternion?.setFromAxisAngle) {
+      game.planeGroup.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.0);
+    }
+    if (game.planeGroup) game.planeGroup.visible = true;
+    game.throttle = 1.0;
+    game.n1 = 92.0;
+    game.targetN1 = 100.0;
+    game.syncTouchThrottleUI?.(1.0);
+    game.flapIndex = 1;
+    game.spoilerExtended = false;
+    game.reverseThrustActive = false;
+    game.groundSpeed = 0.0;
+    game.speed = 0.0;
+    game.verticalSpeed = 0.0;
+    game.isOnGround = true;
+    game.velocity?.set?.(0, 0, 0);
+    game.flightPhase = 'TAKEOFF_RUN';
+    if (game.phaseDisplay) game.phaseDisplay.textContent = `${place.name} 활주로 이륙 활주 (Takeoff)`;
+  }
+
+  function syncGeoQueryParams(game, anchorNext) {
+    if (typeof window === 'undefined' || !window.history?.replaceState || !window.location) return;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('geoLat', anchorNext.lat.toFixed(5));
+      url.searchParams.set('geoLon', anchorNext.lon.toFixed(5));
+      if (Number.isFinite(anchorNext.headingDeg)) url.searchParams.set('geoHeading', anchorNext.headingDeg.toFixed(1));
+      else url.searchParams.delete('geoHeading');
+      const h = (game.geoAnchor && Number.isFinite(game.geoAnchor.height)) ? game.geoAnchor.height : NaN;
+      if (Number.isFinite(h)) url.searchParams.set('geoHeight', h.toFixed(1));
+      else url.searchParams.delete('geoHeight');
+      window.history.replaceState(null, '', url.toString());
+    } catch (_) { /* file:// or sandboxed iframe */ }
+  }
+
+  function scheduleSpawnElevationRefinement(game, plan) {
+    if (!plan.needsElevationCheck || !game.sampleSpawnElevationM) return;
+    const { anchorNext, retargetOptions } = plan;
+    const targetLat = anchorNext.lat;
+    const targetLon = anchorNext.lon;
+    game.sampleSpawnElevationM(targetLat, targetLon, 0).then((res) => {
+      if (!res?.sampled || !Number.isFinite(res.elevationM) || res.elevationM < 15) return;
+      if (!game.geoAnchor || Math.abs(game.geoAnchor.lat - targetLat) > 1e-4 || Math.abs(game.geoAnchor.lon - targetLon) > 1e-4) return;
+      if (!game.retargetGeo) return;
+      game.retargetGeo({ ...anchorNext, height: res.elevationM }, { ...retargetOptions, heightIsMsl: true });
+      syncGeoQueryParams(game, anchorNext);
+    }).catch(() => {});
+  }
+
   Object.assign(AirplaneGame.prototype, {
   updateGearUI(statusText, stateClass) {
     const gearText = document.getElementById('gear-text');
@@ -887,16 +986,13 @@
 
   setupAirborneCruiseState(posX, posY, posZ) {
     const type = (this.currentPlaneType || 'a320').toLowerCase();
-    const isHelicopter = typeof this.isHelicopterPlane === 'function'
-      ? this.isHelicopterPlane(type)
-      : (type === 'md500');
-    const isSmallProp = (type === 'ancestor' || type === 'c172');
-    const isAmphibian = (type === 'amphibian' || type === 'cl215');
-    const cruiseSpeedMs = isHelicopter ? 50 : (isSmallProp ? 55 : (isAmphibian ? 75 : 118));
-    const cruisePitchRad = isHelicopter ? 0.0 : (isSmallProp ? 0.05 : (isAmphibian ? 0.09 : 0.078));
-    const cruiseTrimDeg = isHelicopter ? 0.0 : (isSmallProp ? 2.0 : (isAmphibian ? 6.0 : 4.0));
-    const cruiseThrottle = isHelicopter ? 0.56 : (isSmallProp ? 0.70 : (isAmphibian ? 0.65 : 0.58));
-    const cruiseN1 = isHelicopter ? 100.0 : (isSmallProp ? 75.0 : (isAmphibian ? 72.0 : 70.0));
+    const descriptor = getUiAircraftDesc(this, type);
+    const spawn = descriptor?.spawn;
+    const cruiseSpeedMs = spawn?.cruiseSpeedMs ?? 118;
+    const cruisePitchRad = spawn?.cruisePitchRad ?? 0.078;
+    const cruiseTrimDeg = spawn?.cruiseTrimDeg ?? 4.0;
+    const cruiseThrottle = spawn?.cruiseThrottle ?? 0.58;
+    const cruiseN1 = spawn?.cruiseN1 ?? 70.0;
 
     this.throttle = cruiseThrottle;
     this.n1 = cruiseN1;
@@ -1206,180 +1302,29 @@
 
   startAtPlace(place) {
     if (!place || !Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return;
-    if (this.placePickerPanel) this.placePickerPanel.classList.add('hidden');
-    if (this.overlay) this.overlay.classList.add('hidden');
-    this.showGateActionPrompt(false);
-    this.isJejuFlyover = false;
-    this.isPlaying = true;
-    this.isDestroyed = false;
-    this.isBellySliding = false;
-    if (typeof this.resetPartialDamageState === 'function') this.resetPartialDamageState();
-    this.isWaterLanding = false;
-    this.waterSuccessShown = false;
-    this.currentEmergency = null;
-    if (typeof this.resetTailstrikeState === 'function') this.resetTailstrikeState();
-    this.emergencyBonusGiven = false;
-    this.isEngineOff = false;
-    this.isJetwayDocked = false;
-    const engBtnText = document.getElementById('engine-status-text');
-    const engBtn = document.getElementById('engine-shutdown-btn');
-    if (engBtnText) engBtnText.textContent = '엔진 ON';
-    if (engBtn) engBtn.classList.remove('engine-off-btn');
-    this.hullIntegrity = 100;
-    this.passengers = 285;
-    this.gearExtended = false;
-    this.gearPhase = 'UP';
-    this.gearPhaseTimer = 0.0;
-    if (typeof this.updateGearUI === 'function') this.updateGearUI('UP', 'gear-up');
-    this.flapIndex = 0;
-    this.spoilerExtended = false;
-    this.reverseThrustActive = false;
-
+    resetFlightSessionForPlace(this);
     this.buildAircraft(this.currentPlaneType);
-    const baseAnchor = this.defaultGeoAnchor
-      || (typeof window !== 'undefined' ? (window.DEFAULT_GEO_ANCHOR || window.GEO_ANCHOR) : null);
-    const isKoreaRegion = place.lat >= 32 && place.lat <= 39 && place.lon >= 124 && place.lon <= 132;
-    const isGimhaePlace = (place.id === 'RKPK')
-      || Boolean(baseAnchor && Math.abs(place.lat - baseAnchor.lat) < 0.03 && Math.abs(place.lon - baseAnchor.lon) < 0.03);
-    const isGimpoPlace = (place.id === 'RKSS') || (Math.abs(place.lat - 37.5583) < 0.05 && Math.abs(place.lon - 126.7910) < 0.05);
-    const isIncheonPlace = (place.id === 'RKSI') || (Math.abs(place.lat - 37.4690) < 0.04 && Math.abs(place.lon - 126.4510) < 0.04);
-    const spawnMode = place.spawnMode || 'cruise';
-    const globalDir = (typeof window !== 'undefined' && window.GlobalAirports && Array.isArray(window.GlobalAirports.airports))
-      ? window.GlobalAirports
-      : null;
-    const incheonRef = (isIncheonPlace && globalDir)
-      ? globalDir.airports.find((a) => a.icao === 'RKSI') || null
-      : null;
-    const effectiveLat = (isIncheonPlace && spawnMode === 'runway' && Math.abs(place.lat - 37.4690) < 0.008 && Math.abs(place.lon - 126.4510) < 0.008)
-      ? ((incheonRef && Number.isFinite(incheonRef.lat)) ? incheonRef.lat : 37.45809)
-      : place.lat;
-    const effectiveLon = (isIncheonPlace && spawnMode === 'runway' && Math.abs(place.lat - 37.4690) < 0.008 && Math.abs(place.lon - 126.4510) < 0.008)
-      ? ((incheonRef && Number.isFinite(incheonRef.lon)) ? incheonRef.lon : 126.42866)
-      : place.lon;
-    let local = { x: 0, z: 0 };
-    if (isGimhaePlace) {
-      local = { x: 160, z: 0 };
-    } else if (isKoreaRegion) {
-      if (typeof window !== 'undefined' && window.Geodesy && typeof window.Geodesy.wgs84ToGame === 'function' && baseAnchor) {
-        local = window.Geodesy.wgs84ToGame(effectiveLat, effectiveLon, baseAnchor);
-      } else if (typeof window !== 'undefined' && typeof window.geoLocalDelta === 'function') {
-        local = window.geoLocalDelta({ lat: effectiveLat, lon: effectiveLon, old: { x: 0, z: 0 } }).local;
-      }
-    }
 
-    const aglM = spawnMode === 'scenic' ? 350 : 1100;
-    const airportMeta = (!isGimhaePlace && !isGimpoPlace && typeof this.resolveAirportRunwayMeta === 'function')
-      ? this.resolveAirportRunwayMeta(place)
-      : null;
-    const placeHasKnownElev = Number.isFinite(place.elevationM) && !place.elevationUnknown;
-    const metaHasKnownElev = Boolean(airportMeta && Number.isFinite(airportMeta.elevationM) && airportMeta.elevationM > 0);
-    const hasKnownElev = placeHasKnownElev || metaHasKnownElev;
-    const groundElevM = placeHasKnownElev
-      ? Number(place.elevationM)
-      : (metaHasKnownElev ? Number(airportMeta.elevationM) : 0);
-    // gimpo_airport.glb parallel runways (14L/32R, 14R/32L) align at 134.59° / 314.59°,
-    // offset laterally by ±179.1m from the GLB origin median.
-    const GIMPO_14L_HEADING_DEG = 134.59;
-    const GIMPO_32R_HEADING_DEG = 314.59;
-    const GIMPO_14L_OFFSET_X = -179.1;
-    const headingNorm = Number.isFinite(place.headingDeg)
-      ? ((place.headingDeg % 360) + 360) % 360
-      : undefined;
-    const gimpoUse32R = Boolean(
-      isGimpoPlace && spawnMode === 'runway' && headingNorm !== undefined
-      && Math.abs((((headingNorm - GIMPO_32R_HEADING_DEG) + 540) % 360) - 180) < 45
-    );
-    const gimpoHeadingDeg = gimpoUse32R ? GIMPO_32R_HEADING_DEG : GIMPO_14L_HEADING_DEG;
-    const incheonHeadingDeg = (incheonRef && Number.isFinite(incheonRef.headingDeg)) ? incheonRef.headingDeg : 145;
-    const headingDeg = isGimhaePlace && baseAnchor && Number.isFinite(baseAnchor.headingDeg)
-      ? baseAnchor.headingDeg
-      : ((isGimpoPlace && spawnMode === 'runway')
-          ? gimpoHeadingDeg
-          : ((isIncheonPlace && spawnMode === 'runway' && (headingNorm === undefined || headingNorm === 0))
-              ? incheonHeadingDeg
-              : (headingNorm !== undefined
-                  ? headingNorm
-                  : (airportMeta && Number.isFinite(airportMeta.headingDeg) ? ((airportMeta.headingDeg % 360) + 360) % 360 : undefined))));
+    const win = typeof window !== 'undefined' ? window : null;
+    const baseAnchor = this.defaultGeoAnchor || win?.DEFAULT_GEO_ANCHOR || win?.GEO_ANCHOR || null;
+    const resolver = (typeof globalThis !== 'undefined' && globalThis.SpawnResolver) || win?.SpawnResolver;
+    const plan = resolver.resolveSpawnPlan(place, {
+      baseAnchor,
+      globalAirports: win?.GlobalAirports || null,
+      geodesy: win?.Geodesy || null,
+      geoLocalDelta: win?.geoLocalDelta || null,
+      ionToken: win?.GEO_ION_TOKEN || '',
+      storage: typeof localStorage !== 'undefined' ? localStorage : null,
+      resolveAirportRunwayMeta: this.resolveAirportRunwayMeta ? (p) => this.resolveAirportRunwayMeta(p) : null,
+    });
 
-    let token = typeof window !== 'undefined' ? (window.GEO_ION_TOKEN || '') : '';
-    try { token = token || localStorage.getItem('hajun3d.ionToken') || ''; } catch (_) { /* storage disabled */ }
-
-    const resolvedRwyLen = (Number.isFinite(place.runwayLengthM) && place.runwayLengthM > 0)
-      ? place.runwayLengthM
-      : (airportMeta ? airportMeta.runwayLengthM : (isGimhaePlace ? 3200 : (place.id === 'RKSI' ? 4000 : (isGimpoPlace ? 3600 : 0))));
-    const isGlbAirport = (isGimhaePlace || place.id === 'RKPK' || place.id === 'RKSI' || place.id === 'RKSS');
-    const needsRunwayZone = (!isGimpoPlace && !isGlbAirport && resolvedRwyLen > 0)
-      || (spawnMode === 'runway' && place.id === 'RKSI');
-    const runwayZone = needsRunwayZone
-      ? {
-          cx: local.x,
-          cz: local.z,
-          halfW: Math.max(250, ((place.runwayWidthM || (airportMeta && airportMeta.runwayWidthM) || 60)) * 4),
-          halfL: Math.max(1200, resolvedRwyLen * 0.65),
-          length: resolvedRwyLen,
-          width: (airportMeta && airportMeta.runwayWidthM) || 46,
-          targetY: -1.2,
-          icao: (airportMeta && airportMeta.icao) || place.id || '',
-          name: (airportMeta && airportMeta.name) || place.name || ''
-        }
-      : (isGimpoPlace && spawnMode === 'runway'
-          ? {
-              cx: local.x,
-              cz: local.z,
-              halfW: 2400,
-              halfL: 2400,
-              length: 3600,
-              width: 60,
-              targetY: -1.2,
-              icao: 'RKSS',
-              name: place.name || '김포국제공항',
-              skipProceduralRunway: true
-            }
-          : null);
-
-    const canRunwayTakeoff = spawnMode === 'runway' && (Boolean(runwayZone) || isGimhaePlace);
-    const effectiveRwyLen = Math.max(1800, Math.min(4800, resolvedRwyLen || 3000));
-    const startTakeoffX = isGimpoPlace
-      ? (local.x + (gimpoUse32R ? -GIMPO_14L_OFFSET_X : GIMPO_14L_OFFSET_X))
-      : local.x;
-    const startTakeoffZ = isGimhaePlace ? 1400 : (local.z + Math.max(400, (effectiveRwyLen / 2) - 180));
-
-    if (canRunwayTakeoff) {
-      this.groundY = (this.currentPlaneType === 'ancestor') ? 1.65 : 6.84;
-      this.gearExtended = true;
-      this.gearPhase = 'DOWN';
-      this.gearPhaseTimer = 0.0;
-      if (typeof this.updateGearUI === 'function') this.updateGearUI('DOWN', 'gear-down');
-      if (this.planeGroup && this.planeGroup.position) {
-        this.planeGroup.position.set(startTakeoffX, this.groundY, startTakeoffZ);
-      }
-      this.yaw = 0.0;
-      this.pitch = 0.0;
-      this.roll = 0.0;
-      if (typeof THREE !== 'undefined' && typeof THREE.Vector3 === 'function'
-        && this.planeGroup && this.planeGroup.quaternion && typeof this.planeGroup.quaternion.setFromAxisAngle === 'function') {
-        this.planeGroup.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.0);
-      }
-      if (this.planeGroup) this.planeGroup.visible = true;
-      this.throttle = 1.0;
-      this.n1 = 92.0;
-      this.targetN1 = 100.0;
-      if (typeof this.syncTouchThrottleUI === 'function') this.syncTouchThrottleUI(1.0);
-      this.flapIndex = 1;
-      this.spoilerExtended = false;
-      this.reverseThrustActive = false;
-      this.groundSpeed = 0.0;
-      this.speed = 0.0;
-      this.verticalSpeed = 0.0;
-      this.isOnGround = true;
-      if (this.velocity && typeof this.velocity.set === 'function') this.velocity.set(0, 0, 0);
-      this.flightPhase = 'TAKEOFF_RUN';
-      if (this.phaseDisplay) this.phaseDisplay.textContent = `${place.name} 활주로 이륙 활주 (Takeoff)`;
+    if (plan.canRunwayTakeoff) {
+      applyRunwayTakeoffSpawn(this, place, plan);
     } else {
-      const spawnAlt = hasKnownElev ? groundElevM + aglM : Math.max(4500, aglM);
-      this.setupAirborneCruiseState(local.x, spawnAlt, local.z);
+      const spawnAlt = plan.hasKnownElev ? plan.groundElevM + plan.aglM : Math.max(4500, plan.aglM);
+      this.setupAirborneCruiseState(plan.local.x, spawnAlt, plan.local.z);
       this.flightPhase = 'CLIMB_CRUISE';
-      const modeLabel = spawnMode === 'scenic' ? '저고도 경관 비행' : '상공 비행';
+      const modeLabel = plan.spawnMode === 'scenic' ? '저고도 경관 비행' : '상공 비행';
       if (this.phaseDisplay) this.phaseDisplay.textContent = `${place.name} ${modeLabel} (Selected Place)`;
     }
 
@@ -1387,114 +1332,42 @@
     this.isStalling = false;
     this.clearGPWS();
     if (this.cameraState) this.cameraState.chaseTargetInitialized = false;
-    if (!canRunwayTakeoff && typeof this.resetFlight3dPhysics === 'function') {
-      this.resetFlight3dPhysics();
-    }
+    if (!plan.canRunwayTakeoff) this.resetFlight3dPhysics?.();
     this.updateFlapsUI();
     this.updateSpoilerUI();
     this.updateReverserUI();
 
-    const anchorNext = isGimhaePlace && baseAnchor
-      ? { ...baseAnchor }
-      : { lat: effectiveLat, lon: effectiveLon, height: groundElevM };
-    if (!isGimhaePlace && headingDeg !== undefined) anchorNext.headingDeg = headingDeg;
-
-    const retargetOptions = {
-      ionToken: token,
-      simAnchor: isGimhaePlace ? { x: 160, y: 0, z: 1600 } : { x: local.x, y: 0, z: local.z },
-      runwayZone,
-      heightIsMsl: !isGimhaePlace
-    };
-    if (isGimpoPlace) {
-      retargetOptions.flatZones = [
-        { minX: local.x - 2400, maxX: local.x + 2400, minZ: local.z - 2400, maxZ: local.z + 2400, height: 0, blendMargin: 600 }
-      ];
-    } else if (!isGimhaePlace && !runwayZone) {
-      retargetOptions.flatZones = [];
-    }
-
-    const tilesOn = typeof this.retargetGeo === 'function'
-      && this.retargetGeo(anchorNext, retargetOptions);
-    if (canRunwayTakeoff && runwayZone && !tilesOn) {
-      this.activeRunwayZone = { ...runwayZone };
-      if (!runwayZone.skipProceduralRunway && typeof this.buildProceduralAirportRunway === 'function') {
-        this.buildProceduralAirportRunway({
-          cx: runwayZone.cx,
-          cz: runwayZone.cz,
-          length: effectiveRwyLen,
-          width: runwayZone.width || 46,
-          icao: runwayZone.icao || '',
-          name: runwayZone.name || '',
-          headingDeg
+    const tilesOn = Boolean(this.retargetGeo?.(plan.anchorNext, plan.retargetOptions));
+    if (plan.canRunwayTakeoff && plan.runwayZone && !tilesOn) {
+      this.activeRunwayZone = { ...plan.runwayZone };
+      if (!plan.runwayZone.skipProceduralRunway) {
+        this.buildProceduralAirportRunway?.({
+          cx: plan.runwayZone.cx,
+          cz: plan.runwayZone.cz,
+          length: plan.effectiveRwyLen,
+          width: plan.runwayZone.width || 46,
+          icao: plan.runwayZone.icao || '',
+          name: plan.runwayZone.name || '',
+          headingDeg: plan.headingDeg,
         });
       }
     }
-    if (typeof this.alignGimpoAirportToActiveGeo === 'function') {
-      this.alignGimpoAirportToActiveGeo();
-    }
-    if (canRunwayTakeoff && typeof this.resetFlight3dPhysics === 'function') {
-      this.resetFlight3dPhysics();
-    }
+    this.alignGimpoAirportToActiveGeo?.();
+    if (plan.canRunwayTakeoff) this.resetFlight3dPhysics?.();
 
-    // Sync shareable URL query params without reloading.
-    if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function' && window.location) {
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('geoLat', anchorNext.lat.toFixed(5));
-        url.searchParams.set('geoLon', anchorNext.lon.toFixed(5));
-        if (Number.isFinite(anchorNext.headingDeg)) url.searchParams.set('geoHeading', anchorNext.headingDeg.toFixed(1));
-        else url.searchParams.delete('geoHeading');
-        const resolvedAnchorHeight = (this.geoAnchor && Number.isFinite(this.geoAnchor.height))
-          ? this.geoAnchor.height
-          : NaN;
-        if (Number.isFinite(resolvedAnchorHeight)) {
-          url.searchParams.set('geoHeight', resolvedAnchorHeight.toFixed(1));
-        } else {
-          url.searchParams.delete('geoHeight');
-        }
-        window.history.replaceState(null, '', url.toString());
-      } catch (_) { /* file:// or sandboxed iframe */ }
-    }
+    syncGeoQueryParams(this, plan.anchorNext);
+    if (tilesOn) scheduleSpawnElevationRefinement(this, plan);
 
-    // If elevation was unknown or defaulted to 0 at launch (e.g. mountain pin or stale dropdown option
-    // with elevationUnknown stripped), sample real Terrarium MSL asynchronously and re-anchor the globe
-    // so terrain never sits above the plane.
-    const needsElevationCheck = (!hasKnownElev || groundElevM === 0);
-    if (needsElevationCheck && !isGimhaePlace && !isGimpoPlace && tilesOn && typeof this.sampleSpawnElevationM === 'function') {
-      const targetLat = anchorNext.lat;
-      const targetLon = anchorNext.lon;
-      this.sampleSpawnElevationM(targetLat, targetLon, 0).then((res) => {
-        if (!res || !res.sampled || !Number.isFinite(res.elevationM) || res.elevationM < 15) return;
-        if (!this.geoAnchor || Math.abs(this.geoAnchor.lat - targetLat) > 1e-4 || Math.abs(this.geoAnchor.lon - targetLon) > 1e-4) return;
-        if (typeof this.retargetGeo === 'function') {
-          const updatedAnchor = { ...anchorNext, height: res.elevationM };
-          this.retargetGeo(updatedAnchor, { ...retargetOptions, heightIsMsl: true });
-          if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function' && window.location) {
-            try {
-              const url = new URL(window.location.href);
-              if (this.geoAnchor && Number.isFinite(this.geoAnchor.height)) {
-                url.searchParams.set('geoHeight', this.geoAnchor.height.toFixed(1));
-                window.history.replaceState(null, '', url.toString());
-              }
-            } catch (_) { /* ignore */ }
-          }
-        }
-      }).catch(() => {});
-    }
+    win?.LocationPicker?.recordRecent?.(place);
+    win?.LocationPicker?.syncLobbyLabel?.(place);
 
-    if (typeof window !== 'undefined' && window.LocationPicker) {
-      if (typeof window.LocationPicker.recordRecent === 'function') window.LocationPicker.recordRecent(place);
-      if (typeof window.LocationPicker.syncLobbyLabel === 'function') window.LocationPicker.syncLobbyLabel(place);
-    }
-
-    const tilesActive = Boolean(this.geoLayer) || Boolean(tilesOn);
-    if (canRunwayTakeoff) {
-      this.showPopup(`🛫 ${place.name} ${Math.round(effectiveRwyLen)}m 활주로 정렬! (플랩 1 전개 완료) 속도 200km/h 도달 시 ↓ 아래 화살표를 당겨 이륙하세요!`);
+    const tilesActive = Boolean(this.geoLayer) || tilesOn;
+    if (plan.canRunwayTakeoff) {
+      this.showPopup(`🛫 ${place.name} ${Math.round(plan.effectiveRwyLen)}m 활주로 정렬! (플랩 1 전개 완료) 속도 200km/h 도달 시 ↓ 아래 화살표를 당겨 이륙하세요!`);
     } else {
-      const modeLabel = spawnMode === 'scenic' ? '저고도 경관 비행' : '상공 비행';
-      this.showPopup(tilesActive
-        ? `📍 ${place.name} ${modeLabel} 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 선택 지점 기준 타일 프레임`
-        : `📍 ${place.name} ${modeLabel} 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · 타일 프레임 사용 불가`);
+      const modeLabel = plan.spawnMode === 'scenic' ? '저고도 경관 비행' : '상공 비행';
+      const tileNote = tilesActive ? '선택 지점 기준 타일 프레임' : '타일 프레임 사용 불가';
+      this.showPopup(`📍 ${place.name} ${modeLabel} 시작! (${place.lat.toFixed(4)}°, ${place.lon.toFixed(4)}°) · ${tileNote}`);
     }
     this.startJetSound();
   },
@@ -1640,8 +1513,7 @@
   },
 
   isPropellerAircraft(type) {
-    const t = String(type || this.currentPlaneType || '').toLowerCase();
-    return t === 'atr72' || t === 'amphibian' || t === 'cl215' || t === 'ancestor';
+    return Boolean(getUiAircraftDesc(this, type || this.currentPlaneType)?.capabilities?.isPropeller);
   },
 
   togglePropFeather(mode) {
@@ -1977,10 +1849,10 @@
   // 12. HUD 계기판 수치 갱신 (Layout Reflow 최적화)
   // ----------------------------------------------------------------
   updateHUD() {
-    // 1. 자세계 (인공수평의 PFD) 갱신: 매 프레임 즉각 회전
+    // 1. 자세계 (인공수평의 PFD) 갱신: 매 프레임 즉각 회전 (Zero-GC 스크래치 벡터 재사용)
     if (this.attitudeHorizon) {
-      const localRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.planeGroup.quaternion);
-      const forwardVec = new THREE.Vector3(0, 0, -1).applyQuaternion(this.planeGroup.quaternion);
+      const localRight = (hudRightVec || (hudRightVec = new THREE.Vector3())).set(1, 0, 0).applyQuaternion(this.planeGroup.quaternion);
+      const forwardVec = (hudFwdVec || (hudFwdVec = new THREE.Vector3())).set(0, 0, -1).applyQuaternion(this.planeGroup.quaternion);
       const bankTilt = THREE.MathUtils.clamp(localRight.y, -1, 1);
       const bankAngle = Math.asin(bankTilt); // 우측 롤 시 음수 rad
       const pitchPixels = Math.max(-28, Math.min(28, forwardVec.y * 50));
@@ -1991,15 +1863,15 @@
     this.hudFrameCount = (this.hudFrameCount || 0) + 1;
     if (this.hudFrameCount % 2 !== 0) return;
 
-    if (typeof this.updatePovResetButton === 'function') {
-      this.updatePovResetButton();
-    }
+    this.updatePovResetButton?.();
 
     const specs = this.getAircraftSpecs(this.currentPlaneType);
-    const heliCfg = typeof this.getHelicopterConfig === 'function' ? this.getHelicopterConfig(this.currentPlaneType) : null;
+    const descriptor = getUiAircraftDesc(this, this.currentPlaneType);
+    const heliCfg = this.getHelicopterConfig?.(this.currentPlaneType) || null;
     if (heliCfg?.hud?.mode === 'helicopter') {
       const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
       const tel = this._helicopterTelemetry || {};
+      const heliAircraftId = descriptor?.flight3dId || heliCfg.id || String(this.currentPlaneType || '').toUpperCase();
       const hudState = typeof f3d?.computeHelicopterHudState === 'function'
         ? f3d.computeHelicopterHudState({
             linearVelocity: tel.velocity || [this.velocity?.x || 0, this.velocity?.y || 0, this.velocity?.z || 0],
@@ -2010,7 +1882,7 @@
             vsiMps: tel.vsi ?? this.verticalSpeed ?? 0,
             engineOn: tel.engineOn !== false && !this.isEngineOff,
           }, {
-            aircraftId: 'MD500',
+            aircraftId: heliAircraftId,
             aircraftConfig: heliCfg,
           })
         : null;
