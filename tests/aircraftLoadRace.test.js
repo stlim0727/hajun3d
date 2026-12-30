@@ -269,3 +269,145 @@ test('switching from MD500 back to A320 while MD500 is downloading ignores late 
   assert.equal(game._mountedPlaneType, 'a320');
   assert.equal(game.planeGroup instanceof THREE.Group, true);
 });
+
+test('model loading progress bar reports streaming download bytes, parsing state, and hides after mount', async () => {
+  const totalBytes = 4 * 1024 * 1024;
+  let step = 0;
+  let releaseChunk2;
+  const chunk1 = new Uint8Array(2 * 1024 * 1024);
+  const chunk2 = new Uint8Array(2 * 1024 * 1024);
+
+  const fetchImpl = async () => ({
+    ok: true,
+    headers: { get: (k) => (k.toLowerCase() === 'content-length' ? String(totalBytes) : null) },
+    body: {
+      getReader() {
+        return {
+          read() {
+            step++;
+            if (step === 1) return Promise.resolve({ done: false, value: chunk1 });
+            if (step === 2) {
+              return new Promise((resolve) => {
+                releaseChunk2 = () => resolve({ done: false, value: chunk2 });
+              });
+            }
+            return Promise.resolve({ done: true, value: undefined });
+          }
+        };
+      }
+    }
+  });
+
+  const pendingParses = [];
+  const { game, THREE, sandbox } = createRuntime({
+    fetchImpl,
+    parseImpl: (_buf, _path, onLoad) => pendingParses.push(onLoad)
+  });
+
+  const hiddenSet = new Set(['hidden']);
+  const progressAttrs = new Map([['value', '0']]);
+  const overlayEl = {
+    classList: {
+      add: (c) => hiddenSet.add(c),
+      remove: (c) => hiddenSet.delete(c),
+      contains: (c) => hiddenSet.has(c)
+    }
+  };
+  const labelEl = { textContent: '' };
+  const percentEl = { textContent: '' };
+  const detailEl = { textContent: '' };
+  const progressEl = {
+    value: 0,
+    setAttribute: (k, v) => progressAttrs.set(k, v),
+    removeAttribute: (k) => progressAttrs.delete(k)
+  };
+  const prevGetById = sandbox.document.getElementById;
+  sandbox.document.getElementById = (id) => ({
+    'model-loading-overlay': overlayEl,
+    'model-loading-label': labelEl,
+    'model-loading-percent': percentEl,
+    'model-loading-progress': progressEl,
+    'model-loading-detail': detailEl
+  }[id] || prevGetById(id));
+
+  // Start prefetch in lobby (chunk 1 arrives at 50% downloaded)
+  game.switchAircraft('md500', { deferLoad: true });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(hiddenSet.has('hidden'), true, 'background lobby prefetch stays quiet until flight starts');
+
+  // Start Cruise -> immediately attaches to in-flight prefetch at 50% download (= 44% bar)
+  game.resetFlight3dPhysics = () => {
+    game._helicopterCore = { mockHeli: true };
+    game._flight3dPlaneType = 'md500';
+  };
+  game.startCruisePhase();
+
+  assert.equal(hiddenSet.has('hidden'), false, 'progress card must become visible while downloading');
+  assert.equal(progressEl.value, 44, 'bar reflects 50% of 88% download phase immediately');
+  assert.equal(percentEl.textContent, '44%');
+  assert.match(detailEl.textContent, /2\.0 MB \/ 4\.0 MB/);
+
+  // Complete download -> transitions into 94% parsing phase
+  releaseChunk2();
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(pendingParses.length, 1);
+  assert.equal(progressEl.value, 94, 'bar advances to 94% during GLB parse');
+  assert.equal(percentEl.textContent, '94%');
+  assert.match(detailEl.textContent, /파싱/);
+
+  // Complete parse -> mounts MD500 and hides progress bar
+  pendingParses.shift()({ scene: new THREE.Group(), animations: [] });
+  assert.equal(hiddenSet.has('hidden'), true, 'progress card must hide once model mounts');
+  assert.equal(game._mountedPlaneType, 'md500');
+});
+
+test('model loading progress bar enters indeterminate state without Content-Length and hides on failure', async () => {
+  const fetchImpl = async () => ({ ok: false, status: 500 });
+  const { game, sandbox } = createRuntime({ fetchImpl });
+
+  const hiddenSet = new Set(['hidden']);
+  const progressAttrs = new Map([['value', '0']]);
+  const overlayEl = {
+    classList: {
+      add: (c) => hiddenSet.add(c),
+      remove: (c) => hiddenSet.delete(c),
+      contains: (c) => hiddenSet.has(c)
+    }
+  };
+  const percentEl = { textContent: '' };
+  const progressEl = {
+    value: 0,
+    setAttribute: (k, v) => progressAttrs.set(k, v),
+    removeAttribute: (k) => progressAttrs.delete(k)
+  };
+  sandbox.document.getElementById = (id) => ({
+    'model-loading-overlay': overlayEl,
+    'model-loading-percent': percentEl,
+    'model-loading-progress': progressEl
+  }[id] || null);
+
+  game.isPlaying = true;
+  game.loadGLBPreset('md500');
+  assert.equal(hiddenSet.has('hidden'), false);
+  assert.equal(progressAttrs.has('value'), false, 'initial unknown-length state omits value for native :indeterminate');
+  assert.equal(percentEl.textContent, '…');
+
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(hiddenSet.has('hidden'), true, 'progress card must hide on download failure');
+});
+
+test('index.html, glb-viewer.html, and style.css provide accessible native progress bar styling', () => {
+  const indexHtml = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  const viewerHtml = readFileSync(new URL('../web/glb-viewer.html', import.meta.url), 'utf8');
+  const styleCss = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
+
+  assert.ok(indexHtml.includes('<progress id="model-loading-progress"'));
+  assert.ok(indexHtml.includes('for="model-loading-progress"'));
+  assert.ok(viewerHtml.includes('<progress id="viewer-loading-progress"'));
+  assert.ok(viewerHtml.includes('for="viewer-loading-progress"'));
+  assert.ok(styleCss.includes('.model-loading-progress::-webkit-progress-value'));
+  assert.ok(styleCss.includes('.model-loading-progress::-moz-progress-bar'));
+});

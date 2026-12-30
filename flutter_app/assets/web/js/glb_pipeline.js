@@ -1655,20 +1655,124 @@
     this._mountedPlaneType = null;
   },
 
-  fetchAircraftGLBBuffer(type) {
+  formatModelByteSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+    if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+    return `${Math.max(0, Math.round(n))} B`;
+  },
+
+  updateModelLoadingProgress({ label, progress, detail, indeterminate } = {}) {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const overlay = document.getElementById('model-loading-overlay');
+    if (!overlay) return;
+    if (overlay.classList) overlay.classList.remove('hidden');
+
+    const labelEl = document.getElementById('model-loading-label');
+    const percentEl = document.getElementById('model-loading-percent');
+    const progressEl = document.getElementById('model-loading-progress');
+    const detailEl = document.getElementById('model-loading-detail');
+
+    if (labelEl && label) labelEl.textContent = label;
+    if (detailEl && detail !== undefined) detailEl.textContent = detail;
+
+    const isIndeterminate = Boolean(indeterminate || !Number.isFinite(progress));
+    const pct = isIndeterminate ? null : Math.round(Math.max(0, Math.min(100, progress * 100)));
+    if (progressEl) {
+      if (isIndeterminate) {
+        if (typeof progressEl.removeAttribute === 'function') progressEl.removeAttribute('value');
+      } else {
+        progressEl.value = pct;
+        if (typeof progressEl.setAttribute === 'function') progressEl.setAttribute('value', String(pct));
+      }
+    }
+    if (percentEl) {
+      percentEl.textContent = isIndeterminate ? '…' : `${pct}%`;
+    }
+  },
+
+  hideModelLoadingProgress() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const overlay = document.getElementById('model-loading-overlay');
+    if (overlay && overlay.classList) overlay.classList.add('hidden');
+  },
+
+  _readResponseWithProgress(res, onProgress) {
+    const rawLen = res && res.headers && typeof res.headers.get === 'function'
+      ? res.headers.get('content-length')
+      : null;
+    const total = Number(rawLen) > 0 ? Number(rawLen) : null;
+    if (res && res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const chunks = [];
+      let loaded = 0;
+      const pump = () => reader.read().then(({ done, value }) => {
+        if (done) {
+          const combined = new Uint8Array(loaded);
+          let offset = 0;
+          for (const chunk of chunks) {
+            combined.set(chunk, offset);
+            offset += chunk.byteLength;
+          }
+          return combined.buffer;
+        }
+        if (value) {
+          chunks.push(value);
+          loaded += value.byteLength;
+          if (typeof onProgress === 'function') onProgress(loaded, total);
+        }
+        return pump();
+      });
+      return pump();
+    }
+    return res.arrayBuffer();
+  },
+
+  fetchAircraftGLBBuffer(type, onProgress) {
     const t = String(type || this.currentPlaneType || 'a320').toLowerCase();
     this.glbBuffers = this.glbBuffers || {};
     if (typeof this.unpackGLBBundle === 'function') this.unpackGLBBundle();
     if (this.glbBuffers[t]) {
+      const byteLen = this.glbBuffers[t].byteLength || 0;
+      if (typeof onProgress === 'function') {
+        onProgress({ loaded: byteLen, total: byteLen || null, ratio: 1 });
+      }
       return Promise.resolve(this.glbBuffers[t]);
     }
     this._glbFetchPromises = this._glbFetchPromises || {};
+    this._glbFetchProgress = this._glbFetchProgress || {};
+    this._glbFetchListeners = this._glbFetchListeners || {};
+
+    if (typeof onProgress === 'function') {
+      if (!this._glbFetchListeners[t]) this._glbFetchListeners[t] = new Set();
+      this._glbFetchListeners[t].add(onProgress);
+      if (this._glbFetchProgress[t]) {
+        onProgress(this._glbFetchProgress[t]);
+      }
+    }
+
     if (this._glbFetchPromises[t]) {
       return this._glbFetchPromises[t];
     }
     if (typeof fetch !== 'function') {
+      delete this._glbFetchListeners[t];
       return Promise.resolve(null);
     }
+
+    const emitProgress = (loaded, total) => {
+      const snapshot = {
+        loaded,
+        total,
+        ratio: total && total > 0 ? Math.max(0, Math.min(1, loaded / total)) : null
+      };
+      this._glbFetchProgress[t] = snapshot;
+      const listeners = this._glbFetchListeners[t];
+      if (listeners) {
+        listeners.forEach((fn) => {
+          try { fn(snapshot); } catch (_) { /* ignore listener errors */ }
+        });
+      }
+    };
 
     const candidatePaths = this.getAircraftGLBCandidatePaths(t);
     const tryFetch = (idx) => {
@@ -1676,11 +1780,13 @@
       return fetch(candidatePaths[idx])
         .then((res) => {
           if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'unknown'));
-          return res.arrayBuffer();
+          return this._readResponseWithProgress(res, emitProgress);
         })
         .then((buffer) => {
           if (!buffer) throw new Error('Empty GLB buffer');
           this.glbBuffers[t] = buffer;
+          const byteLen = buffer.byteLength || 0;
+          emitProgress(byteLen, byteLen || null);
           return buffer;
         })
         .catch(() => tryFetch(idx + 1));
@@ -1690,6 +1796,8 @@
       if (this._glbFetchPromises && this._glbFetchPromises[t] === promise) {
         delete this._glbFetchPromises[t];
       }
+      if (this._glbFetchProgress) delete this._glbFetchProgress[t];
+      if (this._glbFetchListeners) delete this._glbFetchListeners[t];
     });
     this._glbFetchPromises[t] = promise;
     return promise;
@@ -1710,10 +1818,18 @@
     const expectedPlaneType = isPlaneTarget && loadOptions && loadOptions.planeType
       ? loadOptions.planeType
       : null;
+    const showProgress = Boolean(
+      loadOptions && loadOptions.showProgress !== undefined
+        ? loadOptions.showProgress
+        : (this.isPlaying || !loadOptions)
+    );
+    const displayName = (loadOptions && loadOptions.displayName)
+      || (customName || (fileOrBuffer && fileOrBuffer.name) || '3D 모델');
 
     if (typeof THREE.GLTFLoader === 'undefined') {
       if (isPlaneTarget && loadSeq === this._aircraftLoadSeq) {
         this._aircraftModelPending = false;
+        this.hideModelLoadingProgress();
       }
       this.showPopup('⚠️ GLTFLoader 모듈이 준비되지 않았습니다.');
       return;
@@ -1728,12 +1844,20 @@
       if (isPlaneTarget && (loadSeq !== this._aircraftLoadSeq || (expectedPlaneType && expectedPlaneType !== this.currentPlaneType))) {
         return;
       }
+      if (showProgress) {
+        this.updateModelLoadingProgress({
+          label: `${displayName} 불러오는 중...`,
+          progress: 0.94,
+          detail: '3D 모델 파싱 및 조립 중...'
+        });
+      }
       this.glbLoader.parse(
         buffer,
         '',
         (gltf) => {
           if (targetType === 'background') {
             this.applyGLBBackground(gltf.scene, fileName);
+            this.hideModelLoadingProgress();
           } else {
             if (loadSeq !== this._aircraftLoadSeq || (expectedPlaneType && expectedPlaneType !== this.currentPlaneType)) {
               return;
@@ -1748,6 +1872,9 @@
           console.error('GLB parse error:', error);
           if (isPlaneTarget && loadSeq === this._aircraftLoadSeq) {
             this._aircraftModelPending = false;
+            this.hideModelLoadingProgress();
+          } else if (!isPlaneTarget) {
+            this.hideModelLoadingProgress();
           }
           this.showPopup('❌ GLB 파일을 읽는 중 오류가 발생했습니다.');
         }
@@ -1760,10 +1887,37 @@
       parseBuffer(fileOrBuffer);
     } else if ((typeof Blob !== 'undefined' && fileOrBuffer instanceof Blob) || (typeof File !== 'undefined' && fileOrBuffer instanceof File)) {
       const reader = new FileReader();
+      if (showProgress) {
+        this.updateModelLoadingProgress({
+          label: `${displayName} 읽는 중...`,
+          progress: 0,
+          detail: fileOrBuffer.size ? `0 B / ${this.formatModelByteSize(fileOrBuffer.size)}` : '로컬 파일 읽는 중...'
+        });
+      }
+      reader.onprogress = (ev) => {
+        if (isPlaneTarget && loadSeq !== this._aircraftLoadSeq) return;
+        if (!showProgress) return;
+        if (ev.lengthComputable && ev.total > 0) {
+          this.updateModelLoadingProgress({
+            label: `${displayName} 읽는 중...`,
+            progress: Math.min(0.88, (ev.loaded / ev.total) * 0.88),
+            detail: `${this.formatModelByteSize(ev.loaded)} / ${this.formatModelByteSize(ev.total)}`
+          });
+        } else {
+          this.updateModelLoadingProgress({
+            label: `${displayName} 읽는 중...`,
+            indeterminate: true,
+            detail: `${this.formatModelByteSize(ev.loaded)} 읽음`
+          });
+        }
+      };
       reader.onload = (e) => parseBuffer(e.target.result);
       reader.onerror = () => {
         if (isPlaneTarget && loadSeq === this._aircraftLoadSeq) {
           this._aircraftModelPending = false;
+          this.hideModelLoadingProgress();
+        } else if (!isPlaneTarget) {
+          this.hideModelLoadingProgress();
         }
         this.showPopup('❌ GLB 파일을 읽는 데 실패했습니다.');
       };
@@ -2154,6 +2308,7 @@
       this._md500Visual = heli;
       this._mountedPlaneType = activePlaneType;
       this._aircraftModelPending = false;
+      this.hideModelLoadingProgress();
       this.planeGroup.add(heli.group);
       if (this.cameraMode === '1st') {
         heli.setCockpitMode(true);
@@ -2206,6 +2361,7 @@
     this.customGLBModel = scene;
     this._mountedPlaneType = activePlaneType;
     this._aircraftModelPending = false;
+    this.hideModelLoadingProgress();
     this.planeGroup.add(scene);
     this.planeGroup.updateMatrixWorld(true);
 
@@ -2351,26 +2507,63 @@
     if (typeof this.updatePropFeatherUI === 'function') this.updatePropFeatherUI();
 
     // 캐시된 버퍼가 있으면 즉시 바이너리 파싱 & 장착
+    const showProgress = Boolean(
+      this.isPlaying
+      || (this.overlay && this.overlay.classList && typeof this.overlay.classList.contains === 'function' && this.overlay.classList.contains('hidden'))
+    );
     this.glbBuffers = this.glbBuffers || {};
     this.unpackGLBBundle();
     if (this.glbBuffers[type]) {
-      this.loadGLBFile(this.glbBuffers[type], `${type.toUpperCase()}.glb`, 'plane', { loadSeq, planeType: type });
+      this.loadGLBFile(this.glbBuffers[type], `${type.toUpperCase()}.glb`, 'plane', {
+        loadSeq,
+        planeType: type,
+        showProgress: showProgress && switchingType,
+        displayName: planeName
+      });
       this.showPopup(`✈️ [${planeName}] 100% 바이너리 GLB 모델 장착!`);
       return;
     }
 
-    if (this.isPlaying && typeof this.showPopup === 'function') {
-      this.showPopup(`⏳ [${planeName}] 3D 기체 모델 불러오는 중...`);
+    if (showProgress) {
+      this.updateModelLoadingProgress({
+        label: `${planeName} 모델 불러오는 중...`,
+        indeterminate: true,
+        detail: '모델 다운로드 준비 중...'
+      });
     }
 
     const isHeli = typeof this.isHelicopterPlane === 'function'
       ? this.isHelicopterPlane(type)
       : (type === 'md500');
 
-    this.fetchAircraftGLBBuffer(type).then((buffer) => {
+    const handleDownloadProgress = showProgress
+      ? (info) => {
+          if (loadSeq !== this._aircraftLoadSeq || type !== this.currentPlaneType) return;
+          if (info && Number.isFinite(info.ratio)) {
+            this.updateModelLoadingProgress({
+              label: `${planeName} 다운로드 중...`,
+              progress: Math.min(0.88, info.ratio * 0.88),
+              detail: `${this.formatModelByteSize(info.loaded)} / ${this.formatModelByteSize(info.total)}`
+            });
+          } else if (info && info.loaded > 0) {
+            this.updateModelLoadingProgress({
+              label: `${planeName} 다운로드 중...`,
+              indeterminate: true,
+              detail: `${this.formatModelByteSize(info.loaded)} 수신됨`
+            });
+          }
+        }
+      : null;
+
+    this.fetchAircraftGLBBuffer(type, handleDownloadProgress).then((buffer) => {
       if (loadSeq !== this._aircraftLoadSeq || type !== this.currentPlaneType) return;
       if (buffer) {
-        this.loadGLBFile(buffer, `${type.toUpperCase()}.glb`, 'plane', { loadSeq, planeType: type });
+        this.loadGLBFile(buffer, `${type.toUpperCase()}.glb`, 'plane', {
+          loadSeq,
+          planeType: type,
+          showProgress,
+          displayName: planeName
+        });
         this.showPopup(`✈️ [${planeName}] 100% 바이너리 GLB 모델 로드 완료!`);
         return;
       }
@@ -2380,6 +2573,7 @@
         return;
       }
       this._aircraftModelPending = false;
+      this.hideModelLoadingProgress();
       if (typeof this.showPopup === 'function') {
         this.showPopup(`⚠️ [${planeName}] 3D 모델 파일을 불러오지 못했습니다.`);
       }

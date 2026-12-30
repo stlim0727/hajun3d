@@ -211,6 +211,9 @@
       if (this._mountedPlaneType && this._mountedPlaneType !== type && typeof this.clearMountedAircraft === 'function') {
         this.clearMountedAircraft();
       }
+      if (typeof this.hideModelLoadingProgress === 'function') {
+        this.hideModelLoadingProgress();
+      }
       if (typeof this.prefetchAircraftGLB === 'function') {
         this.prefetchAircraftGLB(type);
       }

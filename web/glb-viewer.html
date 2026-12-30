@@ -388,15 +388,119 @@
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      padding: 14px 22px;
-      border-radius: 12px;
-      background: rgba(15, 23, 42, 0.9);
+      padding: 16px 22px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.92);
       border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 18px 42px rgba(2, 6, 23, 0.55);
       font-size: 14px;
       font-weight: 600;
       z-index: 25;
       text-align: center;
-      max-width: 85%;
+      width: min(340px, 85%);
+    }
+
+    .viewer-loading {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .viewer-loading.hidden {
+      display: none;
+    }
+
+    .viewer-loading-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .viewer-loading-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .viewer-loading-percent {
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #38bdf8;
+      flex-shrink: 0;
+    }
+
+    .viewer-loading-detail {
+      font-size: 12px;
+      font-weight: 500;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .viewer-loading-progress {
+      appearance: none;
+      border: 0 solid;
+      overflow: clip;
+      container-type: inline-size;
+      inline-size: 100%;
+      block-size: 10px;
+      --progress-bar-radius: 999px;
+      --progress-bar-track: rgba(30, 41, 59, 0.92);
+      --progress-bar-fill: linear-gradient(90deg, #38bdf8, #818cf8);
+      --progress-bar-indeterminate-size: 32%;
+      --progress-bar-indeterminate-animation-duration: 1.4s;
+      border-radius: var(--progress-bar-radius);
+      background: var(--progress-bar-track);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .viewer-loading-progress {
+        --progress-bar-indeterminate-animation-duration: 10s;
+      }
+    }
+
+    .viewer-loading-progress:indeterminate {
+      --progress-bar-animation: var(
+        --progress-bar-indeterminate-animation,
+        viewer-progress-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear
+      );
+    }
+
+    .viewer-loading-progress:dir(rtl) {
+      --progress-bar-indeterminate-animation: viewer-progress-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
+    }
+
+    .viewer-loading-progress::-webkit-progress-bar {
+      background: transparent;
+    }
+
+    .viewer-loading-progress::-webkit-progress-value {
+      background: var(--progress-bar-fill);
+      border-radius: var(--progress-bar-radius);
+      transition: inline-size 0.18s ease-out;
+      animation: var(--progress-bar-animation, revert-rule);
+    }
+
+    .viewer-loading-progress::-moz-progress-bar {
+      background: var(--progress-bar-fill);
+      border-radius: var(--progress-bar-radius);
+      transition: inline-size 0.18s ease-out;
+      animation: var(--progress-bar-animation, revert-rule);
+    }
+
+    @keyframes viewer-progress-indeterminate {
+      from, to {
+        inline-size: var(--progress-bar-indeterminate-size);
+        margin-right: auto;
+      }
+      from { translate: -100%; }
+      to { translate: 100cqi; }
     }
 
     .viewer-error {
@@ -509,7 +613,14 @@
           드래그: 360° 회전 · 휠/핀치: 줌 인/아웃 · 우클릭 드래그: 이동 · 더블클릭: 초기화
         </div>
 
-        <div id="viewer-loading" class="viewer-loading hidden">⏳ 3D 모델 불러오는 중...</div>
+        <div id="viewer-loading" class="viewer-loading hidden" role="status" aria-live="polite">
+          <div class="viewer-loading-header">
+            <label id="viewer-loading-label" class="viewer-loading-label" for="viewer-loading-progress">3D 모델 불러오는 중...</label>
+            <span id="viewer-loading-percent" class="viewer-loading-percent">0%</span>
+          </div>
+          <progress id="viewer-loading-progress" class="viewer-loading-progress" max="100" value="0"></progress>
+          <div id="viewer-loading-detail" class="viewer-loading-detail">모델 데이터 준비 중</div>
+        </div>
         <div id="viewer-error" class="viewer-error hidden"></div>
 
         <div class="viewer-toolbar">

@@ -515,8 +515,69 @@
       });
     }
 
-    showLoading(show) {
-      if (this.loadingEl) this.loadingEl.classList.toggle('hidden', !show);
+    showLoading(show, opts = null) {
+      if (!this.loadingEl) return;
+      this.loadingEl.classList.toggle('hidden', !show);
+      if (show && opts) {
+        this.updateLoadingProgress(opts);
+      }
+    }
+
+    updateLoadingProgress({ label, progress, detail, indeterminate } = {}) {
+      if (!this.loadingEl) return;
+      this.loadingEl.classList.remove('hidden');
+      const labelEl = this.loadingLabelEl || (this.loadingLabelEl = document.getElementById('viewer-loading-label'));
+      const percentEl = this.loadingPercentEl || (this.loadingPercentEl = document.getElementById('viewer-loading-percent'));
+      const progressEl = this.loadingProgressEl || (this.loadingProgressEl = document.getElementById('viewer-loading-progress'));
+      const detailEl = this.loadingDetailEl || (this.loadingDetailEl = document.getElementById('viewer-loading-detail'));
+      if (labelEl && label) labelEl.textContent = label;
+      if (detailEl && detail !== undefined) detailEl.textContent = detail;
+      const isIndeterminate = Boolean(indeterminate || !Number.isFinite(progress));
+      if (progressEl) {
+        if (isIndeterminate) {
+          progressEl.removeAttribute('value');
+        } else {
+          progressEl.value = Math.round(Math.max(0, Math.min(100, progress * 100)));
+        }
+      }
+      if (percentEl) {
+        percentEl.textContent = isIndeterminate ? '…' : `${Math.round(Math.max(0, Math.min(100, progress * 100)))}%`;
+      }
+    }
+
+    formatByteSize(bytes) {
+      const n = Number(bytes) || 0;
+      if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+      if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+      return `${Math.max(0, Math.round(n))} B`;
+    }
+
+    readResponseWithProgress(res, onProgress) {
+      const total = Number(res && res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-length') : 0);
+      if (res && res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        const chunks = [];
+        let loaded = 0;
+        const pump = () => reader.read().then(({ done, value }) => {
+          if (done) {
+            const combined = new Uint8Array(loaded);
+            let offset = 0;
+            for (const c of chunks) {
+              combined.set(c, offset);
+              offset += c.byteLength;
+            }
+            return combined.buffer;
+          }
+          if (value) {
+            chunks.push(value);
+            loaded += value.byteLength;
+            if (typeof onProgress === 'function') onProgress(loaded, total > 0 ? total : null);
+          }
+          return pump();
+        });
+        return pump();
+      }
+      return res.arrayBuffer();
     }
 
     showError(msg) {
@@ -534,18 +595,30 @@
       const meta = MODEL_CATALOG.find((m) => m.id === id);
       if (!meta) return;
 
+      const reqId = (this._loadSeq = (this._loadSeq || 0) + 1);
       this.activeModelId = id;
       this.renderCatalog();
       this.showError('');
-      this.showLoading(true);
+      this.showLoading(true, {
+        label: `${meta.name} 불러오는 중...`,
+        progress: 0.1,
+        detail: '모델 데이터 준비 중...'
+      });
 
       // 1. Offline memory bundle (0ms latency, works on file://)
       const bundledBuf = this.getGLBBuffer(id);
       if (bundledBuf) {
         try {
+          this.updateLoadingProgress({
+            label: `${meta.name} 불러오는 중...`,
+            progress: 0.9,
+            detail: '내장 3D 모델 조립 중...'
+          });
           this.loader.parse(bundledBuf.slice(0), '', (gltf) => {
+            if (reqId !== this._loadSeq) return;
             this.mountGLTF(gltf, meta, '내장 GLB 번들');
           }, (err) => {
+            if (reqId !== this._loadSeq) return;
             this.showLoading(false);
             this.showError(`모델 파싱 실패 (${meta.name}): ${err && err.message ? err.message : err}`);
           });
@@ -558,6 +631,7 @@
       // 2. Fallback HTTP fetch from models/ or assets/models/
       const paths = [`models/${meta.file}`, `assets/models/${meta.file}`];
       const tryFetch = (idx) => {
+        if (reqId !== this._loadSeq) return;
         if (idx >= paths.length) {
           this.showLoading(false);
           this.showError(`"${meta.name}" (${meta.file}) 파일을 불러올 수 없습니다. (로컬 file:// 환경에서는 내장 번들 모델만 직접 로드됩니다.)`);
@@ -566,10 +640,32 @@
         fetch(paths[idx])
           .then((res) => {
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            return res.arrayBuffer();
+            return this.readResponseWithProgress(res, (loaded, total) => {
+              if (reqId !== this._loadSeq) return;
+              if (total && total > 0) {
+                this.updateLoadingProgress({
+                  label: `${meta.name} 다운로드 중...`,
+                  progress: Math.min(0.88, (loaded / total) * 0.88),
+                  detail: `${this.formatByteSize(loaded)} / ${this.formatByteSize(total)}`
+                });
+              } else {
+                this.updateLoadingProgress({
+                  label: `${meta.name} 다운로드 중...`,
+                  indeterminate: true,
+                  detail: `${this.formatByteSize(loaded)} 수신됨`
+                });
+              }
+            });
           })
           .then((buf) => {
+            if (reqId !== this._loadSeq) return;
+            this.updateLoadingProgress({
+              label: `${meta.name} 불러오는 중...`,
+              progress: 0.94,
+              detail: '3D 모델 파싱 및 조립 중...'
+            });
             this.loader.parse(buf, '', (gltf) => {
+              if (reqId !== this._loadSeq) return;
               this.mountGLTF(gltf, meta, paths[idx]);
             }, () => tryFetch(idx + 1));
           })
@@ -584,15 +680,43 @@
         this.showError('.glb 또는 .gltf 파일만 열 수 있습니다.');
         return;
       }
+      const reqId = (this._loadSeq = (this._loadSeq || 0) + 1);
       this.activeModelId = null;
       this.renderCatalog();
       this.showError('');
-      this.showLoading(true);
+      this.showLoading(true, {
+        label: `${file.name} 읽는 중...`,
+        progress: 0,
+        detail: `0 B / ${this.formatByteSize(file.size)}`
+      });
 
       const reader = new FileReader();
+      reader.onprogress = (ev) => {
+        if (reqId !== this._loadSeq) return;
+        if (ev.lengthComputable && ev.total > 0) {
+          this.updateLoadingProgress({
+            label: `${file.name} 읽는 중...`,
+            progress: Math.min(0.88, (ev.loaded / ev.total) * 0.88),
+            detail: `${this.formatByteSize(ev.loaded)} / ${this.formatByteSize(ev.total)}`
+          });
+        } else {
+          this.updateLoadingProgress({
+            label: `${file.name} 읽는 중...`,
+            indeterminate: true,
+            detail: `${this.formatByteSize(ev.loaded)} 읽음`
+          });
+        }
+      };
       reader.onload = (ev) => {
+        if (reqId !== this._loadSeq) return;
+        this.updateLoadingProgress({
+          label: `${file.name} 불러오는 중...`,
+          progress: 0.94,
+          detail: '3D 모델 파싱 및 조립 중...'
+        });
         try {
           this.loader.parse(ev.target.result, '', (gltf) => {
+            if (reqId !== this._loadSeq) return;
             this.mountGLTF(gltf, {
               id: 'local',
               name: file.name,
@@ -600,10 +724,12 @@
               desc: `로컬 파일 (${(file.size / 1024).toFixed(1)} KB)`
             }, '로컬 파일');
           }, (err) => {
+            if (reqId !== this._loadSeq) return;
             this.showLoading(false);
             this.showError(`파일 파싱 오류: ${err && err.message ? err.message : err}`);
           });
         } catch (err) {
+          if (reqId !== this._loadSeq) return;
           this.showLoading(false);
           this.showError(`파일 로드 실패: ${err.message}`);
         }
