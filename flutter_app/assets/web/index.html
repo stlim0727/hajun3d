@@ -760,6 +760,14 @@
             <span>🎯</span>
             <small>영점</small>
           </button>
+          <button id="btn-touch-heli-trim" class="touch-btn mini-action-btn hidden" title="헬기 Force Trim 적용/초기화" type="button" onclick="window.triggerHeliForceTrim()">
+            <span>📌</span>
+            <small>트림</small>
+          </button>
+          <button id="btn-touch-heli-mode" class="touch-btn mini-action-btn active hidden" title="헬기 현실/보조 모드 전환" type="button" onclick="window.toggleHeliRealismMode()">
+            <span>🚁</span>
+            <small>현실</small>
+          </button>
           <button id="btn-touch-gear" class="touch-btn mini-action-btn" title="랜딩 기어 토글 (G)" type="button" onclick="window.toggleLandingGear()">
             <span>🛞</span>
             <small>기어</small>
@@ -1153,6 +1161,7 @@
         <button id="settings-time-btn" class="icon-btn glass" type="button" onclick="window.toggleTimeOfDay(); window.syncSettingsUI()">☀️ 주간 모드</button>
         <button class="icon-btn glass" type="button" onclick="window.resetCameraLook()">🎯 시선 초기화</button>
         <button class="icon-btn glass" type="button" onclick="window.toggleGyroTilt(); window.syncSettingsUI()">📱 자이로 전환</button>
+        <button id="settings-heli-mode-btn" class="icon-btn glass" type="button" onclick="window.toggleHeliRealismMode()">🚁 헬기: 현실 모드 (SAS OFF)</button>
       </div>
       <label class="settings-slider-row">
         <span>💨 속도감 <strong id="settings-effect-value">35%</strong></span>
@@ -1167,6 +1176,10 @@
           <div class="guide-item mobile-item" style="grid-column: 1 / -1; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.5); padding: 8px;">
             <span class="key" style="background:#059669; color:#fff;">📱 기기 기울기 & 터치 (737 감도)</span>
             <span><strong>기기 틸트(자이로)</strong>: 기기를 앞뒤(±25° 피치), 좌우(±30° 롤)로 기울여 보잉 737 조종간처럼 비행 (기본 ON) • <strong>오른쪽 FLIGHT YOKE</strong>: 터치 가상 스틱 동시 조작 • <strong>왼쪽 스로틀</strong>: 출력 쿼드런트 & 러더</span>
+          </div>
+          <div class="guide-item" style="grid-column: 1 / -1; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.5); padding: 8px;">
+            <span class="key" style="background:#d97706; color:#fff;">🚁 헬기 현실 모드 (기본 ON)</span>
+            <span><strong>SAS OFF · 수동 안티토크 페달</strong>: 콜렉티브를 올릴 때 좌측 페달(모바일 하단 마찰 페달 슬라이더 / HOTAS 트위스트 / 키보드 <code>,</code>·<code>.</code>)로 반작용 토크를 상쇄하세요 • <strong>VRS/후퇴익 실속/저RPM/과토크</strong> 구현 • 모바일 <strong>📌 트림</strong> · HOTAS <strong>L3</strong>로 Force Trim 고정 (<strong>B</strong>로 해제)</span>
           </div>
           <div class="guide-item">
             <span class="key">0 ~ 9 키</span>
@@ -1246,6 +1259,7 @@
   <!-- Modular Architecture for Clean Maintenance & Token Efficiency -->
   <script src="js/aircraft_registry.js?v=20261230a"></script>
   <script src="js/domain_events.js?v=20261230a"></script>
+  <script src="js/helicopter_realism.js?v=20261230a"></script>
   <script src="js/flight_dynamics.js?v=20261230a"></script>
   <script src="js/spawn_resolver.js?v=20261230a"></script>
   <script src="js/cockpit_pov.js?v=20261230a"></script>

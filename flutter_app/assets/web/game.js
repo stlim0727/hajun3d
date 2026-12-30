@@ -117,6 +117,18 @@ window.syncSettingsUI = function() {
   if (game && typeof game.syncSettingsUI === 'function') game.syncSettingsUI();
 };
 
+window.toggleHeliRealismMode = function() {
+  if (!debounceAction('toggleHeliRealismMode', 220)) return;
+  if (!window.airplaneGame) initGame();
+  globalThis.HelicopterRealism?.toggleModeForGame?.(window.airplaneGame);
+};
+
+window.triggerHeliForceTrim = function() {
+  if (!debounceAction('triggerHeliForceTrim', 220)) return;
+  if (!window.airplaneGame) initGame();
+  globalThis.HelicopterRealism?.toggleForceTrimForGame?.(window.airplaneGame);
+};
+
 window.ScreenFlow.captureLobbyDefaults();
 
 window.syncLobbySelectors = function(type) {

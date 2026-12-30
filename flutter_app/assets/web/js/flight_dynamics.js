@@ -23,40 +23,65 @@
     };
   }
 
+  function createHeliRealismState(realism, core) {
+    if (!realism || typeof realism.createRealismState !== 'function') return null;
+    const initCol = core && Number.isFinite(core.collectiveInput) ? core.collectiveInput : 0.1;
+    return realism.createRealismState(initCol);
+  }
+
   /**
    * Strategy for stepping helicopter flight dynamics via injected physics core & specs.
    */
   class HelicopterDynamicsStrategy {
-    constructor({ core, config = {}, specs = null, detectRotorStrike = null } = {}) {
-      this.core = core;
-      this.config = config;
-      this.specs = specs || core?.specs || null;
-      this.detectRotorStrike = typeof detectRotorStrike === 'function' ? detectRotorStrike : null;
+    constructor(opts = {}) {
+      this.core = opts.core;
+      this.config = opts.config || {};
+      this.specs = opts.specs || (opts.core ? opts.core.specs : null);
+      this.detectRotorStrike = typeof opts.detectRotorStrike === 'function' ? opts.detectRotorStrike : null;
+      this.realism = opts.realism || root.HelicopterRealism || null;
+      this.realismState = createHeliRealismState(this.realism, this.core);
+    }
+
+    _prepareInputs(dt, inputs, context) {
+      const axes = this.config.controls ? (this.config.controls.axes || {}) : {};
+      const rawInputs = mapHelicopterInputs(inputs, axes, context.throttle);
+      if (!this.realism) return { heliInputs: rawInputs, mode: null };
+      const mode = context.realismMode || this.realism.getMode();
+      this.realism.applyModeToCore(this.core, mode);
+      const heliInputs = this.realismState
+        ? this.realism.filterInputs(this.realismState, rawInputs, dt, mode)
+        : rawInputs;
+      return { heliInputs, mode };
+    }
+
+    _computeAgl(telemetry, groundAt) {
+      if (Number.isFinite(telemetry.agl)) return telemetry.agl;
+      const fallbackGroundY = groundAt(telemetry.position[0], telemetry.position[2]);
+      const skidBottomY = this.specs && Number.isFinite(this.specs.skidBottomY) ? this.specs.skidBottomY : -1.378;
+      return Math.max(0, telemetry.position[1] + skidBottomY - fallbackGroundY);
     }
 
     step(dt, inputs, context) {
-      const axes = this.config.controls?.axes || {};
-      const heliInputs = mapHelicopterInputs(inputs, axes, context.throttle);
+      const { heliInputs, mode } = this._prepareInputs(dt, inputs, context);
       this.core.engineOn = Boolean(context.engineOn);
 
       const groundAt = context.groundAt;
       const telemetry = this.core.step(dt, heliInputs, groundAt);
-      const fallbackGroundY = groundAt(telemetry.position[0], telemetry.position[2]);
-      const skidBottomY = this.specs?.skidBottomY ?? -1.378;
-      const agl = telemetry.agl ?? Math.max(0, telemetry.position[1] + skidBottomY - fallbackGroundY);
-
-      let rotorStrike = null;
-      if (!context.isDestroyed && this.detectRotorStrike) {
-        rotorStrike = this.detectRotorStrike(telemetry, groundAt, this.specs);
-      }
+      const realismOut = (this.realism && this.realismState)
+        ? this.realism.applyRealismPostStep(this.core, telemetry, this.realismState, heliInputs, dt, this.specs, mode)
+        : null;
+      const rotorStrike = (!context.isDestroyed && this.detectRotorStrike)
+        ? this.detectRotorStrike(telemetry, groundAt, this.specs)
+        : null;
 
       return {
         telemetry,
-        agl,
+        realism: realismOut,
+        agl: this._computeAgl(telemetry, groundAt),
         groundSpeed: Math.hypot(telemetry.velocity[0], telemetry.velocity[2]),
         speed: (telemetry.ias || 0) / 77.777,
-        verticalSpeed: telemetry.vsi ?? telemetry.velocity[1] ?? 0,
-        n1: telemetry.rotorRpmPct ?? 100,
+        verticalSpeed: Number.isFinite(telemetry.vsi) ? telemetry.vsi : (telemetry.velocity[1] || 0),
+        n1: Number.isFinite(telemetry.rotorRpmPct) ? telemetry.rotorRpmPct : 100,
         isOnGround: Boolean(telemetry.onGround),
         rotorStrike,
       };
@@ -191,6 +216,9 @@
           rotorRpmPct: tel.rotorRpmPct ?? 100,
           torquePct: tel.torquePct ?? (40 + (state.throttle || 0) * 50),
           engineOn: state.isRunning,
+          lowRpmAlarm: Boolean(tel.realism?.lowRpmAlarm),
+          vrsIntensity: tel.realism?.vrsIntensity || 0,
+          rbsIntensity: tel.realism?.rbsIntensity || 0,
         },
         opts: {
           rotorBlades: audioCfg.rotorBlades ?? 5,

@@ -152,7 +152,9 @@ class AirplaneGame {
       left: false,        // A / ←: 좌측 롤/조향
       right: false,       // D / →: 우측 롤/조향
       fastForward: false, // W: 가속
-      brake: false        // S: 감속 / 역추진
+      brake: false,       // S: 감속 / 역추진
+      rudderLeft: false,  // ,: 좌 안티토크 페달
+      rudderRight: false  // .: 우 안티토크 페달
     };
 
     // 모바일 조이스틱 & 터치 제어 상태

@@ -266,6 +266,23 @@
     });
     applyHelicopterTelemetry(game, stepOut, effectiveDt);
 
+    const realism = stepOut.realism;
+    if (realism?.overTorqueFailure && !game.isEngineOff) {
+      game.isEngineOff = true;
+      game.playCautionChime?.();
+      game.showPopup?.('🚨 [과토크 변속기 파손] 엔진 정지! 즉시 콜렉티브를 낮춰 오토로테이션 착륙하세요!');
+    }
+    if (realism?.hardLanding && !game.isDestroyed) {
+      if (realism.hardLanding.severity === 'crash') {
+        game.isDestroyed = true;
+        game._md500Visual?.triggerCrashVisuals?.({ mainRotorAngle: stepOut.telemetry.mainRotorAngle, rotorRpmPct: stepOut.n1 });
+        game.showPopup?.(`💥 헬기 과강하 격돌 추락 (${realism.hardLanding.sinkRate.toFixed(1)} m/s)`);
+      } else {
+        game.playCautionChime?.();
+        game.showPopup?.(`⚠️ 헬기 하드 랜딩 (${realism.hardLanding.sinkRate.toFixed(1)} m/s)! 스키드 충격 주의`);
+      }
+    }
+
     if (stepOut.rotorStrike) {
       game.isDestroyed = true;
       if (game.eventBus?.hasListeners?.('flight:rotorStrike')) {
@@ -841,7 +858,12 @@
         headingRad,
         engineOn: !this.isEngineOff,
       });
-      heli.yawAssist = true;
+      if (globalThis.HelicopterRealism) {
+        globalThis.HelicopterRealism.applyModeToCore(heli);
+      } else {
+        heli.sasEnabled = false;
+        heli.yawAssist = false;
+      }
       if (spawn.isGroundSpawn) {
         heli.velocity = [0, 0, 0];
         this.throttle = spawn.throttle;
@@ -861,6 +883,7 @@
       this._helicopterCore = heli;
       this._helicopterConfig = heliCfg;
       this._helicopterTelemetry = heli.getTelemetry();
+      globalThis.HelicopterRealism?.syncControlsUI?.(this);
       const HeliStrat = typeof globalThis !== 'undefined' && globalThis.FlightDynamics?.HelicopterDynamicsStrategy;
       if (HeliStrat) {
         helicopterStrategies.set(this, new HeliStrat({ core: heli, config: heliCfg, specs, detectRotorStrike: f3d?.detectRotorStrike }));
@@ -877,6 +900,7 @@
     helicopterStrategies.delete(this);
     this._helicopterConfig = null;
     this._helicopterTelemetry = null;
+    globalThis.HelicopterRealism?.syncControlsUI?.(this);
     if (!f3d.FlightPhysicsCore) return null;
 
     const config = typeof this.getFlight3dConfig === 'function'
@@ -993,13 +1017,15 @@
     }
 
     let rudder = 0;
+    if (this.keys.rudderLeft) rudder -= 1;
+    if (this.keys.rudderRight) rudder += 1;
     if (Math.abs(this.touchRudder || 0) > 0.02) {
       rudder = this.touchRudder;
     }
     if (this.hotasState && this.hotasState.connected && this.hotasState.useTwistRudder && Math.abs(this.hotasState.yaw) > 0.02) {
       rudder = this.hotasState.yaw;
     }
-    if (this.isOnGround) {
+    if (this.isOnGround && !this._helicopterCore) {
       if (this.keys.left) rudder = Math.max(-1, rudder - 0.85);
       if (this.keys.right) rudder = Math.min(1, rudder + 0.85);
       // 트위스트 러더 미사용(모바일 터치 등)일 때만 좌우 기울임을 지상 노즈휠 조향에 연동

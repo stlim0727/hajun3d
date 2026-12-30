@@ -155,6 +155,7 @@
     if (timeBtn) timeBtn.textContent = this.timeOfDay === 'night' ? '🌙 야간 모드' : '☀️ 주간 모드';
     const topSoundBtn = document.getElementById('sound-btn');
     if (topSoundBtn) topSoundBtn.textContent = this.soundEnabled ? '🔊' : '🔇';
+    globalThis.HelicopterRealism?.syncControlsUI?.(this);
   },
 
   switchAircraft(type, options) {
@@ -222,6 +223,7 @@
 
     const planeNameEl = document.getElementById('plane-name-text');
     if (planeNameEl) planeNameEl.textContent = nameText;
+    globalThis.HelicopterRealism?.syncControlsUI?.(this);
   },
 
   // ----------------------------------------------------------------
@@ -1894,15 +1896,24 @@
       const tqPct = Math.round(tel.torquePct ?? 40);
       const iasKt = Math.round((tel.ias || 0) * 1.94384);
       const iasKmh = Math.round((tel.ias || 0) * 3.6);
+      const heliReadout = globalThis.HelicopterRealism?.formatHudReadout?.(tel, hudState) || null;
       if (this.speedTitle) {
-        this.speedTitle.textContent = `ROTOR (NR: ${nrPct}% | TQ: ${tqPct}%)`;
+        this.speedTitle.textContent = heliReadout?.title || `ROTOR (NR: ${nrPct}% | TQ: ${tqPct}%)`;
       }
       if (this.speedVal) {
-        const tag = tel.onGround ? ' [지상]' : (hudState?.vrsCaution?.active ? ' [VRS 주의]' : ' [비행]');
-        this.speedVal.textContent = `${iasKmh} km/h (${iasKt} kt)${tag}`;
+        const tag = heliReadout?.statusTag
+          || (tel.onGround ? '[지상]' : (hudState?.vrsCaution?.active ? '[VRS 주의]' : '[비행]'));
+        this.speedVal.textContent = `${iasKmh} km/h (${iasKt} kt) ${tag}`;
+        this.speedVal.style.color = heliReadout?.isDanger ? '#f87171' : '';
       }
       if (this.speedBar) {
         this.speedBar.style.width = `${Math.min(100, Math.round((iasKt / 160) * 100))}%`;
+      }
+      if (heliReadout?.collectiveLine && this.boostVal) {
+        this.boostVal.textContent = heliReadout.collectiveLine;
+        if (this.boostBar) {
+          this.boostBar.style.width = `${Math.min(100, Math.round((tel.collectiveInput ?? this.throttle ?? 0) * 100))}%`;
+        }
       }
       const aglM = Math.max(0, Math.round(tel.agl ?? (this.planeGroup.position.y - (this.groundY || 6.84))));
       const aglFt = Math.round(aglM * 3.28084);
@@ -1921,6 +1932,7 @@
       return;
     }
     this._helicopterHudState = null;
+    if (this.speedVal) this.speedVal.style.color = '';
 
     const localRight = new THREE.Vector3(1, 0, 0).applyQuaternion(this.planeGroup.quaternion);
     const bankTilt = THREE.MathUtils.clamp(localRight.y, -1, 1);

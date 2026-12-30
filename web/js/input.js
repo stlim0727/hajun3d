@@ -12,6 +12,40 @@
   const degrees = f3dCore?.degrees || ((radians) => (radians * 180) / Math.PI);
   const angleDelta = f3dCore?.angleDelta || ((angle, zero) => ((angle - zero + 540) % 360) - 180);
 
+  function mapHotasYaw(game, offsetYaw) {
+    if (globalThis.HelicopterRealism) {
+      return globalThis.HelicopterRealism.mapHotasRudderValue(game, offsetYaw);
+    }
+    if (Math.abs(offsetYaw) <= 0.10) return 0.0;
+    const clamped = Math.min(1.0, Math.max(0.0, (Math.abs(offsetYaw) - 0.10) / 0.90));
+    return Math.sign(offsetYaw) * Math.pow(clamped, 1.15);
+  }
+
+  function onHotasButton1(game) {
+    if (globalThis.HelicopterRealism) {
+      globalThis.HelicopterRealism.handleHotasSecondaryButton(game);
+      return;
+    }
+    game.toggleLandingGear();
+  }
+
+  function onHotasThrottleStep(game, dir, label) {
+    if (globalThis.HelicopterRealism) {
+      globalThis.HelicopterRealism.handleHotasThrottleStep(game, dir, label);
+      return;
+    }
+    game.throttle = Math.min(1.0, Math.max(0.0, (game.throttle || 0) + dir * 0.05));
+    game.showPopup(`엔진 출력: ${Math.round(game.throttle * 100)}% (${label})`);
+  }
+
+  function onHotasButton10(game) {
+    if (globalThis.HelicopterRealism) {
+      globalThis.HelicopterRealism.handleHotasTrimButton(game);
+      return;
+    }
+    game.showPopup('✈️ 에어버스 FBW 수평 비행 자동 트림(Auto-Trim) 적용');
+  }
+
   /**
    * Gravity projected into screen axes avoids beta/gamma jumps near landscape (offloaded to flightsim-core).
    */
@@ -381,10 +415,16 @@
   syncTouchThrottleUI(clamped) {
     if (typeof document === 'undefined') return;
     const pct = Math.round(clamped * 100);
+    const isHeli = Boolean(this._helicopterCore || globalThis.HelicopterRealism?.isHelicopterActive?.(this));
     const throttleReadout = document.getElementById('touch-thr-val');
     if (throttleReadout) {
       let label = `${pct}%`;
-      if (pct >= 98) label = 'TOGA 100%';
+      if (isHeli) {
+        const hovPct = Math.round((this._helicopterTelemetry?.hoverCollectiveEst ?? 0.57) * 100);
+        if (pct <= 2) label = 'FLAT 0%';
+        else if (Math.abs(pct - hovPct) <= 2) label = `HOV ${pct}%`;
+        else label = `COL ${pct}%`;
+      } else if (pct >= 98) label = 'TOGA 100%';
       else if (pct >= 68 && pct <= 72) label = 'CLB 70%';
       else if (pct >= 38 && pct <= 42) label = 'APP 40%';
       else if (pct <= 2) label = 'IDLE 0%';
@@ -496,7 +536,17 @@
           if (typeof this.togglePropFeather === 'function') this.togglePropFeather();
           break;
         case 'KeyT':
-          this.recenterGyro();
+          if (this._helicopterCore && !this.gyroActive) {
+            globalThis.HelicopterRealism?.captureForceTrim?.(this, this.joystickData?.y || 0, this.joystickData?.x || 0);
+          } else {
+            this.recenterGyro();
+          }
+          break;
+        case 'Comma':
+          this.keys.rudderLeft = true;
+          break;
+        case 'Period':
+          this.keys.rudderRight = true;
           break;
         case 'KeyX':
           this.toggleCruiseSpeed();
@@ -551,6 +601,12 @@
         case 'ArrowDown':
           this.keys.down = false;
           break;
+        case 'Comma':
+          this.keys.rudderLeft = false;
+          break;
+        case 'Period':
+          this.keys.rudderRight = false;
+          break;
       }
     });
 
@@ -562,6 +618,8 @@
       this.keys.right = false;
       this.keys.fastForward = false;
       this.keys.brake = false;
+      this.keys.rudderLeft = false;
+      this.keys.rudderRight = false;
     });
 
     // Shift + 휠로 엔진 출력 조절
@@ -713,8 +771,8 @@
         const clampedY = Math.max(0, Math.min(rect.height, relativeY));
         let normalized = 1.0 - (clampedY / rect.height);
 
-        // Realistic detent magnetic snap (IDLE 0%, APP 40%, CLB 70%, TOGA 100%)
-        const detents = [
+        // Realistic detent magnetic snap (fixed-wing 4 detents; helicopter endpoints only for smooth hover collective)
+        const detents = globalThis.HelicopterRealism?.getThrottleDetents?.(this) || [
           { val: 0.0, range: 0.04 },
           { val: 0.40, range: 0.035 },
           { val: 0.70, range: 0.035 },
@@ -812,10 +870,35 @@
         this.setTouchRudder(normRudder);
 
         if (rudderReadout) {
-          const deg = Math.round(normRudder * 30);
-          rudderReadout.textContent = `${deg > 0 ? '+' : ''}${deg}°`;
+          rudderReadout.textContent = globalThis.HelicopterRealism?.formatRudderReadout?.(this, normRudder)
+            || `${Math.round(normRudder * 30) > 0 ? '+' : ''}${Math.round(normRudder * 30)}°`;
         }
       };
+
+      const centerTouchRudder = () => {
+        this.setTouchRudder(0);
+        this.isTouchRudderReleasing = false;
+        if (rudderThumb) {
+          rudderThumb.style.transition = 'transform 0.18s cubic-bezier(0.18, 0.89, 0.32, 1.28)';
+          rudderThumb.style.transform = 'translateX(0px)';
+        }
+        if (rudderReadout) {
+          rudderReadout.textContent = globalThis.HelicopterRealism?.formatRudderReadout?.(this, 0) || '0°';
+        }
+        triggerTouchHaptic(12);
+      };
+
+      if (rudderReadout) {
+        rudderReadout.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          centerTouchRudder();
+        });
+      }
+      rudderTrack.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        centerTouchRudder();
+      });
 
       rudderTrack.addEventListener('pointerdown', (e) => {
         if (this.isDestroyed || rudderPointerId !== null) return;
@@ -844,12 +927,18 @@
           }
         } catch (_) {}
         rudderPointerId = null;
+        // 헬기 현실 모드: 실제 헬기 페달처럼 놓아도 트림(마찰) 위치 유지 (중앙 값 탭/더블탭으로 0% 복귀)
+        if (globalThis.HelicopterRealism?.isFrictionPedalActive?.(this)) {
+          this.isTouchRudderReleasing = false;
+          triggerTouchHaptic(8);
+          return;
+        }
         this.isTouchRudderReleasing = true;
         if (rudderThumb) {
           rudderThumb.style.transition = 'transform 0.22s cubic-bezier(0.18, 0.89, 0.32, 1.28)';
           rudderThumb.style.transform = 'translateX(0px)';
         }
-        if (rudderReadout) rudderReadout.textContent = '0°';
+        if (rudderReadout) rudderReadout.textContent = globalThis.HelicopterRealism?.formatRudderReadout?.(this, 0) || '0°';
         triggerTouchHaptic(8);
       };
 
@@ -1191,16 +1280,7 @@
       }
 
       const offsetYaw = rawYaw - (this.hotasState.yawCenter || 0);
-      const rudDeadzone = 0.10; // 10% 중립 데드존으로 정밀 조향 + 완전 중립 보장
-
-      if (Math.abs(offsetYaw) <= rudDeadzone) {
-        this.hotasState.yaw = 0.0; // 손을 뗐을 때 0.000 완전 중립 보장
-      } else {
-        const sign = Math.sign(offsetYaw);
-        const norm = (Math.abs(offsetYaw) - rudDeadzone) / (1.0 - rudDeadzone);
-        const clamped = Math.min(1.0, Math.max(0.0, norm));
-        this.hotasState.yaw = sign * Math.pow(clamped, 1.15);
-      }
+      this.hotasState.yaw = mapHotasYaw(this, offsetYaw);
     } else {
       this.hotasState.yaw = 0.0;
     }
@@ -1220,9 +1300,9 @@
       this.keys.brake = false;
     }
 
-    // Button 1 (B / Fire 2): 랜딩 기어 토글 (G)
+    // Button 1 (B / Fire 2): 고정익 랜딩 기어 토글 / 헬기 Force Trim 초기화
     if (isJustPressed(1)) {
-      this.toggleLandingGear();
+      onHotasButton1(this);
     }
 
     // Button 2 (A / X / Fire 3): 200km 배속 순항 토글 (X)
@@ -1235,16 +1315,14 @@
       this.toggleCamera();
     }
 
-    // Button 4 (LB): 스로틀 미세 감속 (-5%)
+    // Button 4 (LB): 스로틀/콜렉티브 미세 감속
     if (isJustPressed(4)) {
-      this.throttle = Math.max(0.0, this.throttle - 0.05);
-      this.showPopup(`엔진 출력: ${Math.round(this.throttle * 100)}% (LB 감속)`);
+      onHotasThrottleStep(this, -1, 'LB 감속');
     }
 
-    // Button 5 (RB) [브레이크 아닐 때]: 스로틀 미세 가속 (+5%)
+    // Button 5 (RB) [브레이크 아닐 때]: 스로틀/콜렉티브 미세 가속
     if (isJustPressed(5) && !isBrakePressed) {
-      this.throttle = Math.min(1.0, this.throttle + 0.05);
-      this.showPopup(`엔진 출력: ${Math.round(this.throttle * 100)}% (RB 가속)`);
+      onHotasThrottleStep(this, 1, 'RB 가속');
     }
 
     // View / Select (Button 6 or Button 8): 마이크 기장 안내 방송 토글 (M)
@@ -1257,9 +1335,9 @@
       this.toggleEngineShutdown();
     }
 
-    // Button 10 (L3 / Stick Push): 실속 회복 / 피치 트림 리셋
+    // Button 10 (L3 / Stick Push): 헬기 Force Trim 고정 / 고정익 Auto-Trim
     if (isJustPressed(10)) {
-      this.showPopup('✈️ 에어버스 FBW 수평 비행 자동 트림(Auto-Trim) 적용');
+      onHotasButton10(this);
     }
 
     // Button 11 (R3 / Stick Push): 비상 상황 패널 토글

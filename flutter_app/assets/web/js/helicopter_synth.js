@@ -85,6 +85,16 @@
       this.turbineOsc.connect(this.turbineGain);
       this.turbineGain.connect(outputNode);
       this.turbineOsc.start();
+
+      // 5. MD 500 Low Rotor RPM cockpit warning horn (920 Hz pulsed)
+      this.rpmHornOsc = ctx.createOscillator();
+      this.rpmHornOsc.type = 'square';
+      this.rpmHornOsc.frequency.setValueAtTime(920, now);
+      this.rpmHornGain = ctx.createGain();
+      this.rpmHornGain.gain.setValueAtTime(0, now);
+      this.rpmHornOsc.connect(this.rpmHornGain);
+      this.rpmHornGain.connect(outputNode);
+      this.rpmHornOsc.start();
     }
 
     /**
@@ -105,17 +115,18 @@
 
       const mainBpf = Math.max(2, (nominalRpm / 60) * blades * rpmFrac * pitch);
       const tailBpf = Math.max(4, (nominalRpm * 6 / 60) * 2 * rpmFrac * pitch);
-      const load = 0.35 + torqueFrac * 0.65;
+      const slapBoost = Math.min(1, (state.vrsIntensity || 0) * 0.85 + (state.rbsIntensity || 0) * 0.65);
+      const load = 0.35 + torqueFrac * 0.65 + slapBoost * 0.35;
 
       this.rotorPulse.frequency.setTargetAtTime(mainBpf, now, 0.05);
       this.rotorFilter.frequency.setTargetAtTime(160 + load * 240, now, 0.08);
       this.rotorGain.gain.setTargetAtTime(rpmFrac * (0.20 + load * 0.24), now, 0.08);
 
       this.chopLfo.frequency.setTargetAtTime(mainBpf, now, 0.05);
-      this.chopFilter.frequency.setTargetAtTime(220 + rpmFrac * 180 + torqueFrac * 140, now, 0.08);
+      this.chopFilter.frequency.setTargetAtTime(Math.max(130, 220 + rpmFrac * 180 + torqueFrac * 140 - slapBoost * 80), now, 0.08);
       this.chopNoise.playbackRate?.setTargetAtTime(pitch, now, 0.08);
-      this.chopGain.gain.setTargetAtTime(rpmFrac * (0.10 + load * 0.16), now, 0.08);
-      this.chopModGain.gain.setTargetAtTime(rpmFrac * (0.06 + load * 0.10), now, 0.08);
+      this.chopGain.gain.setTargetAtTime(rpmFrac * (0.10 + load * 0.16 + slapBoost * 0.14), now, 0.08);
+      this.chopModGain.gain.setTargetAtTime(rpmFrac * (0.06 + load * 0.10 + slapBoost * 0.10), now, 0.08);
 
       this.tailOsc.frequency.setTargetAtTime(tailBpf, now, 0.05);
       this.tailFilter.frequency.setTargetAtTime(240 + rpmFrac * 160, now, 0.08);
@@ -124,16 +135,19 @@
       const turbineLevel = engineOn ? rpmFrac * (0.035 + torqueFrac * 0.055) : 0;
       this.turbineOsc.frequency.setTargetAtTime((1750 + torqueFrac * 650) * pitch, now, 0.10);
       this.turbineGain.gain.setTargetAtTime(turbineLevel, now, 0.12);
+
+      const hornActive = Boolean(state.lowRpmAlarm) && Math.sin(now * 31.4) > 0;
+      this.rpmHornGain.gain.setTargetAtTime(hornActive ? 0.075 : 0, now, 0.015);
     }
 
     silence(now, timeConstant = 0.05) {
-      for (const g of [this.rotorGain, this.chopGain, this.chopModGain, this.tailGain, this.turbineGain]) {
+      for (const g of [this.rotorGain, this.chopGain, this.chopModGain, this.tailGain, this.turbineGain, this.rpmHornGain]) {
         g?.gain.setTargetAtTime(0, now, timeConstant);
       }
     }
 
     dispose(when = this.ctx?.currentTime ?? 0) {
-      for (const src of [this.rotorPulse, this.chopNoise, this.chopLfo, this.tailOsc, this.turbineOsc]) {
+      for (const src of [this.rotorPulse, this.chopNoise, this.chopLfo, this.tailOsc, this.turbineOsc, this.rpmHornOsc]) {
         try {
           src?.stop(when);
         } catch (error) {
@@ -145,6 +159,7 @@
         this.chopNoise, this.chopFilter, this.chopLfo, this.chopModGain, this.chopGain,
         this.tailOsc, this.tailFilter, this.tailGain,
         this.turbineOsc, this.turbineGain,
+        this.rpmHornOsc, this.rpmHornGain,
       ]) {
         try {
           node?.disconnect();
