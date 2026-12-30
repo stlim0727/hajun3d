@@ -508,3 +508,76 @@ test('1st-person cockpit two-finger pan adjusts POV X/Y and pinch adjusts POV Z 
   assert.equal(game.isCameraPovOffset(), false);
   assert.equal(isHidden, true, 'POV reset button hides after resetCameraLook');
 });
+
+test('1st-person cockpit mouse right/middle drag adjusts POV X/Y and wheel adjusts POV Z on desktop', () => {
+  const storage = new Map();
+  const windowListeners = {};
+  const { THREE, proto } = loadCameraRuntime({
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v))
+    },
+    addEventListener(type, handler) { windowListeners[type] = handler; }
+  });
+
+  const targetListeners = {};
+  const target = {
+    clientHeight: 800,
+    addEventListener(type, handler) { targetListeners[type] = handler; }
+  };
+
+  const game = Object.create(proto);
+  game.isPlaying = true;
+  game.isDestroyed = false;
+  game.screenPaused = false;
+  game.currentPlaneType = 'a320';
+  game.cameraMode = '1st';
+  game.container = target;
+  game.renderer = { domElement: target };
+  game.camera = { zoom: 1, updateProjectionMatrix() {} };
+  game.planeGroup = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), updateMatrixWorld() {} };
+  game.showPopup = () => {};
+
+  const cs = game.ensureCameraState();
+  game.setupCameraDragControls();
+
+  // Context menu is suppressed in 1st-person cockpit so right-drag never opens browser menu
+  let contextMenuPrevented = false;
+  targetListeners.contextmenu({ preventDefault() { contextMenuPrevented = true; } });
+  assert.equal(contextMenuPrevented, true);
+
+  // Right-click drag pans X/Y without changing lookYaw/lookPitch
+  targetListeners.pointerdown({ pointerId: 10, pointerType: 'mouse', button: 2, clientX: 300, clientY: 300, target });
+  windowListeners.pointermove({ pointerId: 10, clientX: 200, clientY: 380 });
+  windowListeners.pointerup({ pointerId: 10 });
+  assert.ok(cs.cockpitOffsetX > 0.5, 'right-drag left moves cockpit POV right (+X)');
+  assert.ok(cs.cockpitOffsetY > 0.4, 'right-drag down moves cockpit POV up (+Y)');
+  assert.equal(cs.lookYaw, 0, 'right-drag in cockpit must not rotate lookYaw');
+
+  // Middle-click drag also pans X/Y
+  const prevX = cs.cockpitOffsetX;
+  targetListeners.pointerdown({ pointerId: 11, pointerType: 'mouse', button: 1, clientX: 300, clientY: 300, target });
+  windowListeners.pointermove({ pointerId: 11, clientX: 360, clientY: 300 });
+  windowListeners.pointerup({ pointerId: 11 });
+  assert.ok(cs.cockpitOffsetX < prevX, 'middle-drag right moves cockpit POV left (-X)');
+
+  // Mouse wheel up moves forward (-Z), wheel down moves backward (+Z), without changing projection zoom
+  targetListeners.wheel({ deltaY: -200, deltaMode: 0, shiftKey: false, ctrlKey: false, preventDefault() {} });
+  assert.ok(cs.cockpitOffsetZ < -0.3, `wheel up moves cockpit POV forward (-Z), got ${cs.cockpitOffsetZ}`);
+  assert.equal(game.camera.zoom, 1, 'wheel in cockpit must not alter projection zoom');
+
+  const forwardZ = cs.cockpitOffsetZ;
+  targetListeners.wheel({ deltaY: 400, deltaMode: 0, shiftKey: false, ctrlKey: false, preventDefault() {} });
+  assert.ok(cs.cockpitOffsetZ > forwardZ, 'wheel down moves cockpit POV backward (+Z)');
+  assert.equal(game.camera.zoom, 1);
+
+  // Left-click drag in 1st-person still rotates look angle without changing cockpit XYZ
+  const savedOffset = { x: cs.cockpitOffsetX, y: cs.cockpitOffsetY, z: cs.cockpitOffsetZ };
+  targetListeners.pointerdown({ pointerId: 12, pointerType: 'mouse', button: 0, clientX: 200, clientY: 200, target });
+  windowListeners.pointermove({ pointerId: 12, clientX: 250, clientY: 220 });
+  windowListeners.pointerup({ pointerId: 12 });
+  assert.ok(cs.lookYaw > 0, 'left-drag still rotates cockpit lookYaw');
+  assert.equal(cs.cockpitOffsetX, savedOffset.x);
+  assert.equal(cs.cockpitOffsetY, savedOffset.y);
+  assert.equal(cs.cockpitOffsetZ, savedOffset.z);
+});

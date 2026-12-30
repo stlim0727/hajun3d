@@ -224,6 +224,49 @@
     );
   }
 
+  function beginPointerPan(pointerId, clientX, clientY, cs, planeType, game) {
+    if (!cs) return null;
+    const start = readFromCameraState(cs, planeType, game);
+    return {
+      pointerId,
+      startX: clientX,
+      startY: clientY,
+      offsetX: start.x,
+      offsetY: start.y,
+      nonce: cs.cockpitPovNonce || 0,
+      dirty: false,
+    };
+  }
+
+  function updatePointerPan(panState, clientX, clientY, cs, planeType, game) {
+    if (!panState || !cs) return panState;
+    const active = panState.nonce !== (cs.cockpitPovNonce || 0)
+      ? beginPointerPan(panState.pointerId, clientX, clientY, cs, planeType, game)
+      : panState;
+    const bounds = getBounds(planeType, game);
+    const totalDx = clientX - active.startX;
+    const totalDy = clientY - active.startY;
+    cs.cockpitOffsetX = clamp(active.offsetX - totalDx * bounds.panScale, bounds.minX, bounds.maxX);
+    cs.cockpitOffsetY = clamp(active.offsetY + totalDy * bounds.panScale, bounds.minY, bounds.maxY);
+    active.dirty = true;
+    return active;
+  }
+
+  function adjustDepthByWheel(deltaY, unit, cs, planeType, game) {
+    if (!cs || !Number.isFinite(deltaY) || deltaY === 0) return null;
+    const bounds = getBounds(planeType, game);
+    const current = readFromCameraState(cs, planeType, game);
+    // Scroll up (deltaY < 0) moves forward (-Z); scroll down (deltaY > 0) moves backward (+Z).
+    const nextZ = clamp(current.z + deltaY * (unit || 1) * bounds.pinchScale * 0.25, bounds.minZ, bounds.maxZ);
+    cs.cockpitOffsetZ = nextZ;
+    cs.cockpitPovNonce = (cs.cockpitPovNonce || 0) + 1;
+    return saveOffsetForPlane(
+      planeType,
+      { x: cs.cockpitOffsetX, y: cs.cockpitOffsetY, z: nextZ },
+      game
+    );
+  }
+
   function reset(cs, planeType, game) {
     const zero = { x: 0, y: 0, z: 0 };
     writeToCameraState(cs, zero);
@@ -249,6 +292,10 @@
     beginGesture,
     updateGesture,
     endGesture,
+    beginPointerPan,
+    updatePointerPan,
+    endPointerPan: endGesture,
+    adjustDepthByWheel,
     reset,
     isOffset,
   });

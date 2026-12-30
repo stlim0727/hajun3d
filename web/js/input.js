@@ -1516,9 +1516,14 @@
     const getState = () => (typeof this.ensureCameraState === 'function' ? this.ensureCameraState() : this.cameraState);
     const touches = new Map();
     let cockpitGesture = null;
+    let cockpitMousePan = null;
     const pinchDistance = () => {
       const [first, second] = touches.values();
       return Math.max(1, Math.hypot(first.x - second.x, first.y - second.y));
+    };
+    const flushCockpitPan = (cs) => {
+      globalThis.CockpitPov?.endPointerPan(cockpitMousePan, cs, this.currentPlaneType, this);
+      cockpitMousePan = null;
     };
     // Projection zoom only: clamp the wide-angle floor to prevent rectilinear fisheye distortion
     // (at fov=60°, zoom=0.65 gives ~83° vFOV; zoom=0.01 produced ~178° extreme stretching).
@@ -1535,16 +1540,30 @@
       cs.dragPointerId = null;
     };
 
+    target.addEventListener('contextmenu', (e) => {
+      if (this.isPlaying && !this.isDestroyed && !this.screenPaused && this.cameraMode === '1st') {
+        e.preventDefault();
+      }
+    });
+
     target.addEventListener('wheel', (e) => {
       if (!this.isPlaying || this.isDestroyed || this.screenPaused || (e.shiftKey && !e.ctrlKey)) return;
       e.preventDefault();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? target.clientHeight : 1;
+      if (this.cameraMode === '1st' && globalThis.CockpitPov) {
+        globalThis.CockpitPov.adjustDepthByWheel(e.deltaY, unit, getState(), this.currentPlaneType, this);
+        this.updatePovResetButton();
+        return;
+      }
       updateZoom(Math.exp(-e.deltaY * unit * 0.0015));
     }, { passive: false });
 
     target.addEventListener('pointerdown', (e) => {
       if (!this.isPlaying || this.isDestroyed || this.screenPaused) return;
-      if (e.button !== 0 && e.button !== 2 && e.pointerType === 'mouse') return;
+      const isCockpitMousePan = e.pointerType === 'mouse'
+        && this.cameraMode === '1st'
+        && (e.button === 2 || e.button === 1);
+      if (e.button !== 0 && e.button !== 2 && !isCockpitMousePan && e.pointerType === 'mouse') return;
       if (target !== this.container && e.target !== target) return;
       const cs = getState();
       if (!cs) return;
@@ -1561,11 +1580,32 @@
       } else if (touches.size) {
         return;
       }
+      if (isCockpitMousePan && globalThis.CockpitPov) {
+        clearDrag(cs);
+        cockpitMousePan = globalThis.CockpitPov.beginPointerPan(
+          e.pointerId, e.clientX, e.clientY, cs, this.currentPlaneType, this
+        );
+        e.preventDefault?.();
+        return;
+      }
       cs.isDraggingLook = true;
       cs.dragPointerId = e.pointerId;
       cs.dragLastX = e.clientX;
       cs.dragLastY = e.clientY;
     });
+
+    const handleTwoFingerMove = (previousDistance) => {
+      if (this.cameraMode === '1st' && globalThis.CockpitPov) {
+        cockpitGesture = globalThis.CockpitPov.updateGesture(cockpitGesture, touches, getState(), this.currentPlaneType, this);
+        this.updatePovResetButton();
+        return;
+      }
+      if (cockpitGesture) {
+        globalThis.CockpitPov?.endGesture(cockpitGesture, getState(), this.currentPlaneType, this);
+        cockpitGesture = null;
+      }
+      updateZoom(pinchDistance() / previousDistance);
+    };
 
     window.addEventListener('pointermove', (e) => {
       if (!this.isPlaying || this.isDestroyed || this.screenPaused) return;
@@ -1573,21 +1613,16 @@
         const previousDistance = touches.size === 2 ? pinchDistance() : null;
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (previousDistance !== null) {
-          if (this.cameraMode === '1st' && globalThis.CockpitPov) {
-            const cs = getState();
-            if (cs) {
-              cockpitGesture = globalThis.CockpitPov.updateGesture(cockpitGesture, touches, cs, this.currentPlaneType, this);
-              this.updatePovResetButton();
-            }
-          } else {
-            if (cockpitGesture) {
-              globalThis.CockpitPov?.endGesture(cockpitGesture, getState(), this.currentPlaneType, this);
-              cockpitGesture = null;
-            }
-            updateZoom(pinchDistance() / previousDistance);
-          }
+          handleTwoFingerMove(previousDistance);
           return;
         }
+      }
+      if (cockpitMousePan && e.pointerId === cockpitMousePan.pointerId) {
+        cockpitMousePan = globalThis.CockpitPov?.updatePointerPan(
+          cockpitMousePan, e.clientX, e.clientY, getState(), this.currentPlaneType, this
+        ) || null;
+        this.updatePovResetButton();
+        return;
       }
       const cs = getState();
       if (!cs || !cs.isDraggingLook || e.pointerId !== cs.dragPointerId) return;
@@ -1624,6 +1659,10 @@
 
     const endDrag = (e) => {
       const cs = getState();
+      if (cockpitMousePan && e.pointerId === cockpitMousePan.pointerId) {
+        flushCockpitPan(cs);
+        return;
+      }
       const wasPinching = touches.size === 2;
       const releasedTouch = touches.delete(e.pointerId);
       if (touches.size < 2 && cockpitGesture) {
@@ -1650,6 +1689,7 @@
         globalThis.CockpitPov?.endGesture(cockpitGesture, cs, this.currentPlaneType, this);
         cockpitGesture = null;
       }
+      if (cockpitMousePan) flushCockpitPan(cs);
       if (cs) clearDrag(cs);
     });
 
