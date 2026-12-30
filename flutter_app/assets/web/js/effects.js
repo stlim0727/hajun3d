@@ -233,6 +233,31 @@
    * Returns local surface elevation and whether the aircraft is over water.
    */
   getSurfaceUnderPlane(x, z) {
+    const tileCache = this._geoTilesSurfaceCache;
+    const hasValidTile = Boolean(
+      tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY)
+      && Math.hypot(x - tileCache.x, z - tileCache.z) <= 80
+      && !(typeof this.getGeoTilesFlattenFactor === 'function' && this.getGeoTilesFlattenFactor(x, z) > 0.05)
+    );
+    const planeY = this.planeGroup && this.planeGroup.position ? this.planeGroup.position.y : Infinity;
+    const tileUsable = hasValidTile && !(tileCache.isBelowSurface && tileCache.surfaceY > planeY + 6.0);
+    const providerReady = Boolean(this.terrainProvider && typeof this.terrainProvider.isReady === 'function' && this.terrainProvider.isReady(x, z));
+    const providerWater = providerReady && typeof this.terrainProvider.isWater === 'function'
+      ? Boolean(this.terrainProvider.isWater(x, z))
+      : false;
+
+    if (tileUsable && !(providerWater && tileCache.surfaceY <= 4.0)) {
+      return { surfaceY: tileCache.surfaceY, isWater: false };
+    }
+    if (providerReady) {
+      if (providerWater) {
+        return { surfaceY: -1.5, isWater: true };
+      }
+      const simH = typeof this.terrainProvider.getHeight === 'function' ? this.terrainProvider.getHeight(x, z) : NaN;
+      if (Number.isFinite(simH)) {
+        return { surfaceY: 2.12 + simH, isWater: false };
+      }
+    }
     if (x >= -700 && x <= 700 && z >= -2200 && z <= 2200) {
       return { surfaceY: 2.0, isWater: false };
     }
@@ -556,7 +581,9 @@
 
     const pos = this.planeGroup.position;
     const { surfaceY, isWater } = this.getSurfaceUnderPlane(pos.x, pos.z);
-    const gearOffset = Math.max(1.5, (this.groundY || 6.84) - 2.0);
+    const isHeli = typeof this.isHelicopterPlane === 'function' && this.isHelicopterPlane(this.currentPlaneType);
+    const heliSkidOffset = Math.abs(this._helicopterConfig?.model?.skidBottomY ?? 1.378);
+    const gearOffset = isHeli ? heliSkidOffset : Math.max(1.5, (this.groundY || 6.84) - 2.0);
     const clearance = Math.max(0, pos.y - surfaceY - gearOffset);
     this._surfaceClearance = clearance;
     this._isOverWaterSurface = isWater;
@@ -572,16 +599,31 @@
       ? this.yaw
       : (this.planeGroup.rotation ? this.planeGroup.rotation.y : Math.atan2(-forward.x, -forward.z));
 
-    // 1. 근접 투영 그림자 업데이트 (수면 초저고도에서는 부드러운 수면 투영 그림자 유지, 활주로/육상에서는 정밀 2048 섀도우 맵의 선명한 실루엣을 위해 원형 블러 메쉬 숨김)
+    // 1. 근접 투영 그림자 업데이트
+    // - 수면 초저고도: 부드러운 수면 투영 그림자 유지
+    // - 헬리콥터 육상/3D 타일 저고도: 태양 방향 그림자(고해상도 섀도우 맵)와 함께 직하방 로터/접지 기준 그림자를 투영해 하강 중 지면 높이를 명확히 인지할 수 있도록 유지
+    // - 고정익 육상/활주로: 정밀 2048 섀도우 맵의 선명한 실루엣을 위해 원형 블러 메쉬 숨김
     if (this.proximityShadowMesh) {
       if (isWater && clearance < 180) {
         const prox = 1.0 - clearance / 180;
-        const span = this.currentPlaneType === 'dc10' ? 48 : (this.currentPlaneType === 'a380' ? 68 : (this.currentPlaneType === 'amphibian' ? 29 : 34));
+        const span = isHeli ? 9.5 : (this.currentPlaneType === 'dc10' ? 48 : (this.currentPlaneType === 'a380' ? 68 : (this.currentPlaneType === 'amphibian' ? 29 : 34)));
         const spread = span * (0.85 + (clearance / 180) * 1.45);
         this.proximityShadowMesh.visible = true;
         this.proximityShadowMesh.position.set(pos.x, surfaceY + 0.08, pos.z);
         this.proximityShadowMesh.scale.set(spread, spread * 1.15, 1);
         this.proximityShadowMesh.material.opacity = 0.38 * Math.pow(prox, 1.35);
+      } else if (isHeli && !isWater && this.timeOfDay !== 'night' && clearance < 120) {
+        const maxAlt = 120;
+        const prox = 1.0 - clearance / maxAlt;
+        const baseSpan = 7.8;
+        const spread = baseSpan * (0.95 + (clearance / maxAlt) * 1.15);
+        const shadowY = (!this._geoTilesSurfaceCache?.valid && surfaceY === 2.0)
+          ? 2.20
+          : (surfaceY + 0.14);
+        this.proximityShadowMesh.visible = true;
+        this.proximityShadowMesh.position.set(pos.x, shadowY, pos.z);
+        this.proximityShadowMesh.scale.set(spread, spread * 1.08, 1);
+        this.proximityShadowMesh.material.opacity = 0.48 * Math.pow(prox, 1.15);
       } else {
         this.proximityShadowMesh.visible = false;
       }
@@ -2086,6 +2128,7 @@
 
     // 1) 산악·언덕 지형 충돌 검사 (최고봉 ~2,050m 이하 구간, 기체 중심+기수+미부+양날개+동체하부 다점 검사)
     if (planePos.y <= 2500 && typeof this.getTerrainColliderHit === 'function') {
+      const isHeli = typeof this.isHelicopterPlane === 'function' && this.isHelicopterPlane(this.currentPlaneType);
       if (!this._terrainProbeVec) this._terrainProbeVec = new THREE.Vector3();
       if (!this._terrainProbeOffsets) {
         this._terrainProbeOffsets = [
@@ -2097,9 +2140,18 @@
           { x: 20, y: 0, z: 2, clearance: 4.0 }
         ];
       }
+      if (!this._heliTerrainProbeOffsets) {
+        this._heliTerrainProbeOffsets = [
+          { x: 0, y: 0, z: 0, clearance: 1.2 },
+          { x: 0, y: 0, z: -4.2, clearance: 1.0 },
+          { x: 0, y: 0.4, z: 4.8, clearance: 1.0 },
+          { x: -4.0, y: 1.2, z: 0, clearance: 0.8 },
+          { x: 4.0, y: 1.2, z: 0, clearance: 0.8 }
+        ];
+      }
       const q = this.planeGroup.quaternion;
       const probe = this._terrainProbeVec;
-      const offsets = this._terrainProbeOffsets;
+      const offsets = isHeli ? this._heliTerrainProbeOffsets : this._terrainProbeOffsets;
       for (let i = 0; i < offsets.length; i++) {
         const o = offsets[i];
         probe.set(o.x, o.y, o.z).applyQuaternion(q).add(planePos);

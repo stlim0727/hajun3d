@@ -412,3 +412,106 @@ test('applyEnvironmentTexturesToGLB assigns UVs, textures, displacement maps, an
   assert.equal(mountainMesh.material.normalMap, game.terrainNormalTexture);
   assert.equal(mountainMesh.material.map, null);
 });
+
+test('helicopter ground shadow stays visible over 3D Tiles during descent and tightens sun shadow frustum', () => {
+  const { game } = loadProximityHarness();
+  let projUpdates = 0;
+  game.initLights();
+  game.sunLight.shadow.camera.updateProjectionMatrix = () => { projUpdates++; };
+  game.initSpeedEffects();
+  game.isHelicopterPlane = (type) => type === 'md500';
+  game.isDefaultGeoAnchor = () => false;
+  game.currentPlaneType = 'md500';
+  game.timeOfDay = 'day';
+  game._helicopterConfig = { model: { skidBottomY: -1.378 } };
+  game._geoTilesSurfaceCache = {
+    valid: true,
+    x: 528.75,
+    z: 715.47,
+    surfaceY: -5.09,
+    isBelowSurface: false,
+  };
+  game.terrainProvider = {
+    isReady: () => true,
+    isWater: () => false,
+    getHeight: () => 4.94,
+  };
+
+  // Descending 18m above visual Haneda 3D Tiles tarmac (surfaceY = -5.09)
+  game.planeGroup.position.set(528.75, 13.03, 715.47);
+  game.updateProximitySurfaceEffects(0.016, 40);
+
+  assert.equal(game.proximityShadowMesh.visible, true, 'Helicopter contact/downwash shadow must remain visible over 3D Tiles');
+  assert.ok(Math.abs(game.proximityShadowMesh.position.y - (-5.09 + 0.14)) < 1e-6, 'Shadow must sit on the visual 3D Tiles surfaceY');
+  assert.ok(game.proximityShadowMesh.material.opacity > 0.3, 'Shadow must have clearly visible opacity at 18m AGL');
+
+  // Night mode hides daytime contact shadow over land
+  game.timeOfDay = 'night';
+  game.updateProximitySurfaceEffects(0.016, 40);
+  assert.equal(game.proximityShadowMesh.visible, false);
+
+  // Tightened directional shadow frustum for compact MD500 silhouette
+  game.timeOfDay = 'day';
+  game.updateSunShadowTarget();
+  assert.equal(game.sunLight.shadow.camera.right, 45);
+  assert.equal(game.sunLight.shadow.camera.left, -45);
+  assert.equal(projUpdates, 1);
+
+  // Switching back to fixed-wing restores 110m frustum and hides land proximity blob
+  game.currentPlaneType = 'b737';
+  game.updateSunShadowTarget();
+  assert.equal(game.sunLight.shadow.camera.right, 110);
+  assert.equal(projUpdates, 2);
+  game.updateProximitySurfaceEffects(0.016, 40);
+  assert.equal(game.proximityShadowMesh.visible, false);
+});
+
+test('getHelicopterGroundSurfaceY uses visual 3D Tiles surfaceY over DEM and runway 2.12 instead of airliner groundY 6.84', () => {
+  class AirplaneGame {}
+  const context = {
+    THREE: {
+      Vector3: class { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } },
+      Quaternion: class {},
+      Euler: class {},
+      MathUtils: { clamp: (v, a, b) => Math.max(a, Math.min(b, v)) },
+    },
+    AirplaneGame,
+    console,
+    Math,
+  };
+  vm.runInNewContext(readFileSync('web/js/physics.js', 'utf8'), context);
+
+  const game = new AirplaneGame();
+  game.groundY = 6.84;
+  game.planeGroup = { position: { x: 528.75, y: 13.03, z: 715.47 } };
+
+  // 1) Flat runway fallback must return actual runway asphalt surface (2.12), not airliner fuselage center (6.84)
+  assert.equal(game.getHelicopterGroundSurfaceY(160, 1400), 2.12);
+
+  // 2) TerrainProvider alone returns 2.12 + simH (not 6.84 + simH)
+  game.terrainProvider = {
+    isReady: () => true,
+    isWater: () => false,
+    getHeight: () => 4.94,
+  };
+  assert.ok(Math.abs(game.getHelicopterGroundSurfaceY(528.75, 715.47) - (2.12 + 4.94)) < 1e-6);
+
+  // 3) Valid 3D Tiles raycast surface takes priority over DEM so skids land on visual tarmac (-5.09)
+  game._geoTilesSurfaceCache = {
+    valid: true,
+    x: 528.75,
+    z: 715.47,
+    surfaceY: -5.09,
+    isBelowSurface: false,
+  };
+  assert.equal(game.getHelicopterGroundSurfaceY(528.75, 715.47), -5.09);
+
+  // 4) Water surface returns sea level (-1.5)
+  game._geoTilesSurfaceCache = null;
+  game.terrainProvider = {
+    isReady: () => true,
+    isWater: () => true,
+    getHeight: () => 0,
+  };
+  assert.equal(game.getHelicopterGroundSurfaceY(528.75, 715.47), -1.5);
+});

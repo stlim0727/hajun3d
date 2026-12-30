@@ -41,8 +41,21 @@
 
   updateSunShadowTarget() {
     if (!this.sunLight || !this.planeGroup) return;
-    const frustumSize = 220;
-    const texelSize = frustumSize / 2048;
+    const isHeli = typeof this.isHelicopterPlane === 'function' && this.isHelicopterPlane(this.currentPlaneType);
+    const d = isHeli ? 45 : 110;
+    const cam = this.sunLight.shadow && this.sunLight.shadow.camera;
+    if (cam && cam.right !== d) {
+      cam.left = -d;
+      cam.right = d;
+      cam.top = d;
+      cam.bottom = -d;
+      if (typeof cam.updateProjectionMatrix === 'function') {
+        cam.updateProjectionMatrix();
+      }
+    }
+    const frustumSize = d * 2;
+    const mapWidth = (this.sunLight.shadow && this.sunLight.shadow.mapSize && this.sunLight.shadow.mapSize.width) || 2048;
+    const texelSize = frustumSize / mapWidth;
     const px = Math.round(this.planeGroup.position.x / texelSize) * texelSize;
     const py = Math.round((this.planeGroup.position.y || 0) / texelSize) * texelSize;
     const pz = Math.round(this.planeGroup.position.z / texelSize) * texelSize;
@@ -1509,12 +1522,21 @@
     const startZ = isTeleport ? planePos.z : prevPos.z;
     const moveDist = isTeleport ? 0 : Math.sqrt(moveDistSq);
 
+    const isHeli = typeof this.isHelicopterPlane === 'function' && this.isHelicopterPlane(this.currentPlaneType);
     const geom = this._flight3dConfig && this._flight3dConfig.geometry;
-    const halfSpan = Math.min(28, Math.max(5, ((geom && geom.wingspanM) || 34) * 0.45));
-    const noseReach = Math.min(24, Math.max(5, ((geom && geom.lengthM) || 36) * 0.45));
-    const bellyOffset = (this.currentPlaneType === 'ancestor')
-      ? 1.0
-      : (this.gearExtended ? 4.35 : 2.55);
+    const heliSpecs = this._flight3dConfig && this._flight3dConfig.specs;
+    const halfSpan = isHeli
+      ? Math.min(4.2, ((heliSpecs && heliSpecs.wingSpanM) || 8.0) * 0.45)
+      : Math.min(28, Math.max(5, ((geom && geom.wingspanM) || 34) * 0.45));
+    const noseReach = isHeli
+      ? Math.min(4.8, ((heliSpecs && heliSpecs.lengthM) || 9.4) * 0.45)
+      : Math.min(24, Math.max(5, ((geom && geom.lengthM) || 36) * 0.45));
+    const heliSkidClearance = Math.abs(this._helicopterConfig?.model?.skidBottomY ?? 1.378);
+    const bellyOffset = isHeli
+      ? Math.max(0.85, heliSkidClearance - 0.12)
+      : ((this.currentPlaneType === 'ancestor')
+        ? 1.0
+        : (this.gearExtended ? 4.35 : 2.55));
 
     const scenePos = (this.scene && this.scene.position) ? this.scene.position : null;
     const offX = scenePos ? scenePos.x : 0;
@@ -1540,7 +1562,8 @@
     };
 
     const currentKmh = (this.speed || 0) * 280;
-    const isGentleGroundRoll = Boolean(this.isOnGround) && Boolean(this.gearExtended) && !this.isBellySliding && currentKmh <= 65;
+    const hasLandingGear = isHeli || Boolean(this.gearExtended);
+    const isGentleGroundRoll = Boolean(this.isOnGround) && hasLandingGear && !this.isBellySliding && currentKmh <= 65;
 
     const candidates = this._collectNearbyGeoTileMeshes(
       rx,
@@ -1580,14 +1603,14 @@
         const hitSimY = closest.point.y - offY;
         const hitSimZ = closest.point.z - offZ;
         if (allowGentleGround) {
-          const isGentleGearTouchdown = Boolean(this.gearExtended)
+          const isGentleGearTouchdown = hasLandingGear
             && !this.isBellySliding
             && tmpNormal.y > 0.85
             && -(this.verticalSpeed || 0) <= 4.5
             && (this.pitch || 0) > -0.18
             && Math.abs(this.roll || 0) < 0.55;
           if (isGentleGearTouchdown) return null;
-        } else if (isGentleGroundRoll && tmpNormal.y > 0.88 && hitSimY <= planePos.y - 2.0) {
+        } else if (isGentleGroundRoll && tmpNormal.y > 0.88 && hitSimY <= planePos.y - (isHeli ? 0.9 : 2.0)) {
           return null;
         }
         return classifyHit(hitSimX, hitSimY, hitSimZ, tmpNormal.y, false);
@@ -1637,7 +1660,7 @@
     // 4) Vertical shell penetration guard: never allow descending underneath 3D Tiles ground or flying inside buildings
     const surface = this.sampleGeoTilesSurface(planePos.x, planePos.y, planePos.z);
     if (surface && surface.valid && surface.isBelowSurface) {
-      const penetrationThreshold = this.gearExtended ? 1.8 : 0.4;
+      const penetrationThreshold = isHeli ? 1.2 : (this.gearExtended ? 1.8 : 0.4);
       if (surface.surfaceY > planePos.y - penetrationThreshold) {
         prevPos.copy(planePos);
         return classifyHit(planePos.x, surface.surfaceY, planePos.z, surface.normalY, true);

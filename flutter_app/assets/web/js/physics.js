@@ -570,6 +570,31 @@
   // ----------------------------------------------------------------
   // stlim0727/flight3d 120 Hz Headless 6-DOF Physics Core Bridge
   // ----------------------------------------------------------------
+  getHelicopterGroundSurfaceY(x, z) {
+    if (typeof this.getGroundHeightAt === 'function') return this.getGroundHeightAt(x, z);
+    const RUNWAY_SURFACE_Y = 2.12;
+    const SEA_SURFACE_Y = -1.5;
+    const tileCache = this._geoTilesSurfaceCache;
+    const hasValidTile = Boolean(
+      tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY)
+      && Math.hypot(x - tileCache.x, z - tileCache.z) <= 80
+      && !(typeof this.getGeoTilesFlattenFactor === 'function' && this.getGeoTilesFlattenFactor(x, z) > 0.05)
+    );
+    const planeY = this.planeGroup && this.planeGroup.position ? this.planeGroup.position.y : Infinity;
+    const tileUsable = hasValidTile && !(tileCache.isBelowSurface && tileCache.surfaceY > planeY + 6.0);
+    const providerReady = Boolean(this.terrainProvider?.isReady?.(x, z));
+    const providerWater = providerReady && Boolean(this.terrainProvider.isWater?.(x, z));
+    if (tileUsable && !(providerWater && tileCache.surfaceY <= 4.0)) {
+      return tileCache.surfaceY;
+    }
+    if (providerReady) {
+      if (providerWater) return SEA_SURFACE_Y;
+      const simH = this.terrainProvider.getHeight(x, z);
+      if (Number.isFinite(simH)) return RUNWAY_SURFACE_Y + simH;
+    }
+    return RUNWAY_SURFACE_Y;
+  },
+
   initFlight3dPhysics() {
     const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
     if (!f3d) return null;
@@ -578,8 +603,8 @@
     if (heliCfg && typeof f3d.HelicopterPhysics === 'function') {
       const specs = f3d.MD500_SPECS;
       const skidBottomY = heliCfg.model?.skidBottomY ?? specs?.skidBottomY ?? -1.378;
-      const pos = this.planeGroup ? this.planeGroup.position : new THREE.Vector3(0, this.groundY || 6.84, 0);
-      const groundY = this.groundY || 6.84;
+      const pos = this.planeGroup ? this.planeGroup.position : new THREE.Vector3(0, 2.12, 0);
+      const groundY = this.getHelicopterGroundSurfaceY(pos.x, pos.z);
       const spawn = typeof f3d.computeMD500SpawnState === 'function'
         ? f3d.computeMD500SpawnState({
             positionY: pos.y,
@@ -1122,23 +1147,7 @@
         const p = this.planeGroup.position;
         this.sampleGeoTilesSurface(p.x, p.y, p.z);
       }
-      const baseGroundY = this.groundY || 6.84;
-      const groundAt = (x, z) => {
-        if (typeof this.getGroundHeightAt === 'function') return this.getGroundHeightAt(x, z);
-        if (this.terrainProvider?.isReady?.(x, z)) {
-          const overSea = Boolean(this.terrainProvider.isWater?.(x, z));
-          const simH = this.terrainProvider.getHeight(x, z);
-          if (overSea) return Math.min(baseGroundY, -0.3);
-          if (Number.isFinite(simH)) return baseGroundY + simH;
-        }
-        const tileCache = this._geoTilesSurfaceCache;
-        if (tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY)
-          && Math.hypot(x - tileCache.x, z - tileCache.z) <= 80
-          && !(typeof this.getGeoTilesFlattenFactor === 'function' && this.getGeoTilesFlattenFactor(x, z) > 0.05)) {
-          return tileCache.surfaceY + (baseGroundY - 2.12);
-        }
-        return baseGroundY;
-      };
+      const groundAt = (x, z) => this.getHelicopterGroundSurfaceY(x, z);
       const tel = heli.step(effectiveDt, heliInputs, groundAt);
       this._helicopterTelemetry = tel;
 
@@ -1152,7 +1161,8 @@
       this.groundSpeed = Math.hypot(tel.velocity[0], tel.velocity[2]);
       this.speed = (tel.ias || 0) / 77.777;
       this.verticalSpeed = tel.vsi ?? tel.velocity[1] ?? 0;
-      this.agl = tel.agl ?? Math.max(0, tel.position[1] - baseGroundY);
+      const fallbackGroundY = groundAt(tel.position[0], tel.position[2]);
+      this.agl = tel.agl ?? Math.max(0, tel.position[1] + (heli.specs?.skidBottomY ?? -1.378) - fallbackGroundY);
       this.n1 = tel.rotorRpmPct ?? 100;
       this.isOnGround = Boolean(tel.onGround);
 
@@ -1522,7 +1532,13 @@
     }
 
     const isAncestor = this.currentPlaneType === 'ancestor';
-    const groundFloor = 3.5;
+    const tileCache = this._geoTilesSurfaceCache;
+    const hasTileFloor = Boolean(
+      tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY)
+      && Math.hypot(planePos.x - tileCache.x, planePos.z - tileCache.z) <= 80
+      && !(typeof this.getGeoTilesFlattenFactor === 'function' && this.getGeoTilesFlattenFactor(planePos.x, planePos.z) > 0.05)
+    );
+    const groundFloor = hasTileFloor ? (tileCache.surfaceY + 1.4) : 3.5;
 
     switch (this.cameraMode) {
       case '1st': {
@@ -1764,7 +1780,7 @@
       const seamAmp = this.cameraMode === '1st' ? 0.032 : (this.cameraMode === 'gear' ? 0.048 : 0.024);
       this.camera.position.x += (Math.random() - 0.5) * rollFactor * amp;
       this.camera.position.y += (Math.random() - 0.5) * rollFactor * amp + seamPulse * rollFactor * seamAmp;
-      this.camera.position.y = Math.max(2.6, this.camera.position.y);
+      this.camera.position.y = Math.max(groundFloor - 0.9, this.camera.position.y);
     }
 
     if (currentKmh > 580 && (this.cameraMode === '3rd' || this.cameraMode === '1st' || this.cameraMode === 'wing' || this.cameraMode === 'gear')) {
