@@ -184,6 +184,28 @@
       </div>
     </div>
 
+    <!-- Always-visible Basic Flight Telemetry HUD (Transparent background, bright text) -->
+    <div id="hud-basic-telemetry" class="hud-basic-telemetry" aria-label="기본 비행 계기 (속도, 고도, 헤딩, 승강률)">
+      <div class="basic-telemetry-item">
+        <span class="basic-telemetry-label">SPD</span>
+        <span id="basic-speed-val" class="basic-telemetry-val">0 km/h</span>
+        <span id="basic-speed-sub" class="basic-telemetry-sub">0 kt</span>
+      </div>
+      <div class="basic-telemetry-item">
+        <span class="basic-telemetry-label">ALT</span>
+        <span id="basic-alt-val" class="basic-telemetry-val">0 m</span>
+        <span id="basic-alt-sub" class="basic-telemetry-sub">0 ft</span>
+      </div>
+      <div class="basic-telemetry-item">
+        <span class="basic-telemetry-label">HDG</span>
+        <span id="basic-hdg-val" class="basic-telemetry-val">354° N</span>
+      </div>
+      <div class="basic-telemetry-item">
+        <span class="basic-telemetry-label">VSI</span>
+        <span id="basic-vsi-val" class="basic-telemetry-val">+0.0 m/s</span>
+      </div>
+    </div>
+
     <!-- Top Right Controls (Plane Switcher, Gear, Camera, Sound, Emergency, Deplane, Day/Night, Mic, HOTAS) -->
     <div class="hud-top-right">
       <button id="hotas-btn" class="icon-btn glass hotas-btn pc-only-hud" title="HOTAS 1 / Thrustmaster 에어버스 조이스틱 (클릭하여 상태 및 가이드 확인)" onclick="window.toggleHOTASModal()">🎮 <span id="hotas-status-text">HOTAS 1</span></button>

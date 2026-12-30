@@ -8,6 +8,127 @@
 
   let hudRightVec = null;
   let hudFwdVec = null;
+  const basicTelemetryCache = new WeakMap();
+
+  function getBasicTelemetryRefs() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
+    let refs = basicTelemetryCache.get(document);
+    if (refs) return refs;
+    const speedVal = document.getElementById('basic-speed-val');
+    const speedSub = document.getElementById('basic-speed-sub');
+    const altVal = document.getElementById('basic-alt-val');
+    const altSub = document.getElementById('basic-alt-sub');
+    const hdgVal = document.getElementById('basic-hdg-val');
+    const vsiVal = document.getElementById('basic-vsi-val');
+    if (!speedVal && !altVal && !hdgVal && !vsiVal) return null;
+    refs = { speedVal, speedSub, altVal, altSub, hdgVal, vsiVal };
+    basicTelemetryCache.set(document, refs);
+    return refs;
+  }
+
+  function setTextIfChanged(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+
+  function setColorIfChanged(el, color) {
+    if (el && el.style && el.style.color !== color) el.style.color = color;
+  }
+
+  function updateBasicTelemetryHud({ speedKmh, speedKt, altM, altFt, headingDeg, cardinal, vsiMps, isDanger }) {
+    const refs = getBasicTelemetryRefs();
+    if (!refs) return;
+    const safeKmh = Number.isFinite(speedKmh) ? Math.max(0, Math.round(speedKmh)) : 0;
+    const safeKt = Number.isFinite(speedKt) ? Math.max(0, Math.round(speedKt)) : 0;
+    const safeAltM = Number.isFinite(altM) ? Math.max(0, Math.round(altM)) : 0;
+    const safeAltFt = Number.isFinite(altFt) ? Math.max(0, Math.round(altFt)) : 0;
+    const safeVsi = Number.isFinite(vsiMps) ? vsiMps : 0;
+    const hdgStr = Number.isFinite(headingDeg) ? String(headingDeg).padStart(3, '0') : '---';
+
+    setTextIfChanged(refs.speedVal, `${safeKmh} km/h`);
+    setTextIfChanged(refs.speedSub, `${safeKt} kt`);
+    setColorIfChanged(refs.speedVal, isDanger ? '#fca5a5' : '');
+
+    setTextIfChanged(refs.altVal, `${safeAltM} m`);
+    setTextIfChanged(refs.altSub, `${safeAltFt} ft`);
+
+    setTextIfChanged(refs.hdgVal, `${hdgStr}° ${cardinal || ''}`.trim());
+
+    setTextIfChanged(refs.vsiVal, `${safeVsi >= 0 ? '+' : ''}${safeVsi.toFixed(1)} m/s`);
+    const vsiColor = safeVsi < -8 ? '#fca5a5' : (safeVsi < -5 ? '#fde047' : '');
+    setColorIfChanged(refs.vsiVal, vsiColor);
+  }
+
+  function updateHeadingAndClockHud(game) {
+    if (game.scoreDisplay) game.scoreDisplay.textContent = game.score;
+    if (game.paxDisplay) game.paxDisplay.textContent = `${game.passengers}명`;
+
+    let headingDeg = null;
+    let cardinal = '';
+    if (game.getAircraftHeadingDeg) {
+      headingDeg = game.getAircraftHeadingDeg();
+      cardinal = game.getCardinalDirection ? game.getCardinalDirection(headingDeg) : '';
+      const hdgStr = String(headingDeg).padStart(3, '0');
+      if (game.headingVal) game.headingVal.textContent = `${hdgStr}°`;
+      if (game.headingCardinal) game.headingCardinal.textContent = cardinal;
+      if (game.hudTopHeading) game.hudTopHeading.textContent = `HDG ${hdgStr}° ${cardinal}`;
+    }
+
+    if (game.timeDisplay && Number.isFinite(game.startTime)) {
+      const elapsed = Math.max(0, Math.floor((Date.now() - game.startTime) / 1000));
+      const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const s = String(elapsed % 60).padStart(2, '0');
+      game.timeDisplay.textContent = `${m}:${s}`;
+    }
+    return { headingDeg, cardinal };
+  }
+
+  function updateNavIndicatorsHud(game) {
+    const pos = game.planeGroup?.position;
+    if (pos && game.getDestinationNavigationState) {
+      const zProgress = Math.min(1.0, Math.max(0, -pos.z / 45000));
+      const destIcao = game.selectedDestinationIcao || 'RKSI';
+      const compressed = !game.geoLayer;
+      const routeModel = typeof window !== 'undefined' ? window.RouteModel : null;
+      const progress = routeModel ? routeModel.progress(destIcao, pos.x, pos.z, compressed) : zProgress;
+      const navState = game.getDestinationNavigationState(progress, compressed);
+      if (game.targetDist && navState?.targetLabel) {
+        game.targetDist.textContent = navState.targetLabel;
+      }
+      updateAirportRowsHud(game, navState);
+      updateTargetArrowHud(game, navState?.targetPos);
+    }
+    if (game.landmarkPanelOpen) game.updateLandmarkRows?.();
+    game.loadLandmarks?.();
+  }
+
+  function updateAirportRowsHud(game, navState) {
+    const nav = typeof window !== 'undefined' ? window.AirportIndicators : null;
+    const rows = game.airportIndicatorRows;
+    if (!nav || !rows || !rows.length || !navState?.position) return;
+    const { position, activeIcao } = navState;
+    for (const entry of rows) {
+      const indicator = nav.indicatorFrom(position, entry.airport);
+      const dist = indicator.distanceKm;
+      entry.dist.textContent = `${dist < 10 ? dist.toFixed(1) : dist.toFixed(0)}km`;
+      entry.brg.textContent = `${String(Math.round(indicator.bearingDeg)).padStart(3, '0')}°`;
+      entry.row.classList.toggle('active', indicator.icao === activeIcao);
+    }
+  }
+
+  function updateTargetArrowHud(game, targetPos) {
+    if (!game.targetArrow || !targetPos || !game.planeGroup?.worldToLocal) return;
+    const localVec = targetPos.clone();
+    if (game.renderOrigin) localVec.sub(game.renderOrigin);
+    game.planeGroup.worldToLocal(localVec);
+    const angle = Math.atan2(localVec.x, -localVec.z);
+    game.targetArrow.style.transform = `rotate(${angle}rad)`;
+  }
+
+  function updateSharedHeadingAndNavHud(game) {
+    const heading = updateHeadingAndClockHud(game);
+    updateNavIndicatorsHud(game);
+    return heading;
+  }
 
   function getUiAircraftDesc(game, type) {
     const registry = game?.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
@@ -1923,12 +2044,23 @@
       if (this.altBar) {
         this.altBar.style.width = `${Math.min(100, Math.round((aglM / 500) * 100))}%`;
       }
+      const vsiMps = tel.vsi ?? this.verticalSpeed ?? 0;
       if (this.vsiVal) {
-        const vsiMps = tel.vsi ?? this.verticalSpeed ?? 0;
         const vsiFpm = Math.round(vsiMps * 196.85);
         this.vsiVal.textContent = `${vsiMps >= 0 ? '+' : ''}${vsiMps.toFixed(1)} m/s (${vsiFpm >= 0 ? '+' : ''}${vsiFpm} fpm)`;
         this.vsiVal.style.color = vsiMps < -8 ? '#ef4444' : (vsiMps < -5 ? '#f59e0b' : '#38bdf8');
       }
+      const { headingDeg, cardinal } = updateSharedHeadingAndNavHud(this);
+      updateBasicTelemetryHud({
+        speedKmh: iasKmh,
+        speedKt: iasKt,
+        altM: tel.onGround ? 0 : aglM,
+        altFt: tel.onGround ? 0 : aglFt,
+        headingDeg,
+        cardinal,
+        vsiMps,
+        isDanger: Boolean(heliReadout?.isDanger)
+      });
       return;
     }
     this._helicopterHudState = null;
@@ -2025,53 +2157,17 @@
       this.hullBar.className = 'gauge-bar-fill hull-fill';
     }
 
-    if (this.scoreDisplay) this.scoreDisplay.textContent = this.score;
-    if (this.paxDisplay) this.paxDisplay.textContent = `${this.passengers}명`;
-
-    // 현재 항공기 진방위(True Heading) 갱신 (PFD 계기판 및 상단 타겟 바)
-    if (this.headingVal || this.headingCardinal || this.hudTopHeading) {
-      const hdg = this.getAircraftHeadingDeg();
-      const cardinal = this.getCardinalDirection(hdg);
-      const hdgStr = String(hdg).padStart(3, '0');
-      if (this.headingVal) this.headingVal.textContent = `${hdgStr}°`;
-      if (this.headingCardinal) this.headingCardinal.textContent = cardinal;
-      if (this.hudTopHeading) this.hudTopHeading.textContent = `HDG ${hdgStr}° ${cardinal}`;
-    }
-
-    const elapsed = Math.floor((Date.now() - this.startTime) / 1000);
-    const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
-    const s = String(elapsed % 60).padStart(2, '0');
-    this.timeDisplay.textContent = `${m}:${s}`;
-
-    const nav = window.AirportIndicators;
-    const zProgress = Math.min(1.0, Math.max(0, -this.planeGroup.position.z / 45000));
-    const destIcao = this.selectedDestinationIcao || 'RKSI';
-    const compressed = !this.geoLayer;
-    const progress = (typeof window !== 'undefined' && window.RouteModel)
-      ? window.RouteModel.progress(destIcao, this.planeGroup.position.x, this.planeGroup.position.z, compressed)
-      : zProgress;
-    const navState = this.getDestinationNavigationState(progress, compressed);
-    const targetPos = navState.targetPos;
-    this.targetDist.textContent = navState.targetLabel;
-
-    if (nav && this.airportIndicatorRows && this.airportIndicatorRows.length) {
-      const position = navState.position;
-      const activeIcao = navState.activeIcao;
-      for (const entry of this.airportIndicatorRows) {
-        const indicator = nav.indicatorFrom(position, entry.airport);
-        const dist = indicator.distanceKm;
-        entry.dist.textContent = `${dist < 10 ? dist.toFixed(1) : dist.toFixed(0)}km`;
-        entry.brg.textContent = `${String(Math.round(indicator.bearingDeg)).padStart(3, '0')}°`;
-        entry.row.classList.toggle('active', indicator.icao === activeIcao);
-      }
-    }
-    if (this.landmarkPanelOpen) this.updateLandmarkRows();
-    this.loadLandmarks();
-    const localVec = targetPos.clone();
-    if (this.renderOrigin) localVec.sub(this.renderOrigin);
-    this.planeGroup.worldToLocal(localVec);
-    const angle = Math.atan2(localVec.x, -localVec.z);
-    this.targetArrow.style.transform = `rotate(${angle}rad)`;
+    const { headingDeg, cardinal } = updateSharedHeadingAndNavHud(this);
+    updateBasicTelemetryHud({
+      speedKmh: kmh,
+      speedKt: knots,
+      altM: (onWater || this.isOnGround) ? 0 : altitude,
+      altFt: (onWater || this.isOnGround) ? 0 : altFt,
+      headingDeg,
+      cardinal,
+      vsiMps: this.verticalSpeed || 0,
+      isDanger: Boolean(this.isStalling)
+    });
   },
 
   getAircraftHeadingDeg() {
