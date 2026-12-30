@@ -72,10 +72,12 @@ function loadCameraRuntime(win = {}) {
     performance: { now: () => 1000 }
   };
   vm.createContext(sandbox);
+  vm.runInContext(readFileSync('web/js/aircraft_registry.js', 'utf8'), sandbox);
+  vm.runInContext(readFileSync('web/js/cockpit_pov.js', 'utf8'), sandbox);
   vm.runInContext(readFileSync('web/js/physics.js', 'utf8'), sandbox);
   vm.runInContext(readFileSync('web/js/ui.js', 'utf8'), sandbox);
   vm.runInContext(readFileSync('web/js/input.js', 'utf8'), sandbox);
-  return { THREE, proto: sandbox.AirplaneGame.prototype };
+  return { THREE, proto: sandbox.AirplaneGame.prototype, CockpitPov: sandbox.CockpitPov };
 }
 
 test('Flight3d-style camera modes: all 8 modes cycle, update, and clamp ground clearance', () => {
@@ -386,4 +388,123 @@ test('MD500 1st-person cockpit keeps native airframe visible, tightens near clip
   game.updateCameraFromPhysics(260, 0.016);
   assert.equal(game.planeGroup.visible, false);
   assert.equal(game.camera.near, 1.2);
+});
+
+test('1st-person cockpit two-finger pan adjusts POV X/Y and pinch adjusts POV Z without changing projection zoom', () => {
+  const windowListeners = {};
+  const { THREE, proto, CockpitPov } = loadCameraRuntime({
+    addEventListener(type, handler) { windowListeners[type] = handler; }
+  });
+
+  const targetListeners = {};
+  const target = {
+    clientHeight: 800,
+    addEventListener(type, handler) { targetListeners[type] = handler; }
+  };
+  let isHidden = true;
+  const povResetBtn = {
+    classList: {
+      toggle(cls, force) {
+        if (cls === 'hidden') isHidden = Boolean(force);
+      }
+    }
+  };
+
+  const game = Object.create(proto);
+  game.isPlaying = true;
+  game.isDestroyed = false;
+  game.screenPaused = false;
+  game.currentPlaneType = 'a320';
+  game.cameraMode = '1st';
+  game.isOnGround = true;
+  game.groundSpeed = 0;
+  game.verticalSpeed = 0;
+  game.currentG = 1.0;
+  game.isStalling = false;
+  game.buffetVibration = 0;
+  game.container = target;
+  game.renderer = { domElement: target };
+  game.povResetBtn = povResetBtn;
+  game.showPopup = () => {};
+  game.camera = {
+    fov: 64,
+    near: 1.2,
+    zoom: 1,
+    position: new THREE.Vector3(),
+    quaternion: new THREE.Quaternion(),
+    up: new THREE.Vector3(0, 1, 0),
+    lookAt() {},
+    updateProjectionMatrix() { this.projectionUpdates = (this.projectionUpdates || 0) + 1; }
+  };
+  game.planeGroup = {
+    position: new THREE.Vector3(160, 6.84, 0),
+    quaternion: new THREE.Quaternion(),
+    visible: true,
+    updateMatrixWorld() {}
+  };
+
+  const cs = game.ensureCameraState();
+  game.setupCameraDragControls();
+
+  // Baseline cockpit eye position at origin
+  game.updateCameraFromPhysics(0, 0.016);
+  const basePos = game.camera.position.clone();
+  assert.equal(isHidden, true, 'POV reset button starts hidden at origin');
+
+  // 1) Two-finger pan left (-100px) and down (+80px): moves camera right (+X) and up (+Y) with zero Z drift
+  targetListeners.pointerdown({ pointerId: 1, pointerType: 'touch', button: 0, clientX: 200, clientY: 200, target });
+  targetListeners.pointerdown({ pointerId: 2, pointerType: 'touch', button: 0, clientX: 300, clientY: 200, target });
+  windowListeners.pointermove({ pointerId: 1, clientX: 100, clientY: 280 });
+  windowListeners.pointermove({ pointerId: 2, clientX: 200, clientY: 280 });
+  assert.ok(cs.cockpitOffsetX > 0.5, `panning left moves cockpit POV right (+X), got ${cs.cockpitOffsetX}`);
+  assert.ok(cs.cockpitOffsetY > 0.4, `panning down moves cockpit POV up (+Y), got ${cs.cockpitOffsetY}`);
+  assert.ok(Math.abs(cs.cockpitOffsetZ) < 1e-9, `parallel two-finger pan must not drift Z, got ${cs.cockpitOffsetZ}`);
+  assert.equal(game.camera.zoom, 1, 'cockpit two-finger gesture must not alter projection zoom');
+  assert.equal(game.isCameraPovOffset(), true, 'cockpit XYZ offset marks POV as offset');
+  assert.equal(isHidden, false, 'POV reset button becomes visible when cockpit XYZ is adjusted');
+
+  // 2) Two-finger spread (+100px distance, symmetric): moves camera forward (-Z) with zero X/Y drift
+  const xBeforePinch = cs.cockpitOffsetX;
+  const yBeforePinch = cs.cockpitOffsetY;
+  windowListeners.pointermove({ pointerId: 1, clientX: 50, clientY: 280 });
+  windowListeners.pointermove({ pointerId: 2, clientX: 250, clientY: 280 });
+  assert.ok(Math.abs(cs.cockpitOffsetX - xBeforePinch) < 1e-9, 'symmetric spread preserves X');
+  assert.ok(Math.abs(cs.cockpitOffsetY - yBeforePinch) < 1e-9, 'symmetric spread preserves Y');
+  assert.ok(cs.cockpitOffsetZ < -0.7, `spreading fingers moves cockpit POV forward (-Z), got ${cs.cockpitOffsetZ}`);
+
+  // 3) updateCameraFromPhysics applies cockpit XYZ offsets to world camera position
+  game.updateCameraFromPhysics(0, 0.016);
+  assert.ok(Math.abs((game.camera.position.x - basePos.x) - cs.cockpitOffsetX) < 1e-4);
+  assert.ok(Math.abs((game.camera.position.y - basePos.y) - cs.cockpitOffsetY) < 1e-4);
+  assert.ok(Math.abs((game.camera.position.z - basePos.z) - cs.cockpitOffsetZ) < 1e-4);
+
+  // 4) Two-finger pinch together moves camera backward (+Z) and clamps at maxZ
+  windowListeners.pointerup({ pointerId: 1 });
+  windowListeners.pointerup({ pointerId: 2 });
+  targetListeners.pointerdown({ pointerId: 3, pointerType: 'touch', button: 0, clientX: 50, clientY: 200, target });
+  targetListeners.pointerdown({ pointerId: 4, pointerType: 'touch', button: 0, clientX: 450, clientY: 200, target });
+  windowListeners.pointermove({ pointerId: 3, clientX: 249, clientY: 200 });
+  windowListeners.pointermove({ pointerId: 4, clientX: 251, clientY: 200 });
+  const a320Bounds = CockpitPov.getBounds('a320', game);
+  assert.equal(cs.cockpitOffsetZ, a320Bounds.maxZ, 'pinching together moves backward and clamps at maxZ');
+  windowListeners.pointerup({ pointerId: 3 });
+  windowListeners.pointerup({ pointerId: 4 });
+
+  // 5) Switching to MD500 clamps effective cockpit POV within 1:1 helicopter cabin bounds
+  game.currentPlaneType = 'md500';
+  const md500Bounds = CockpitPov.getBounds('md500', game);
+  const md500Base = game.getCockpitCameraOffset('md500', '1st');
+  game.updateCameraFromPhysics(0, 0.016);
+  assert.ok(
+    Math.abs((game.camera.position.z - (game.planeGroup.position.z + md500Base.z)) - md500Bounds.maxZ) < 1e-4,
+    'MD500 must clamp cockpit POV offset to 1:1 helicopter cabin bounds'
+  );
+
+  // 6) Reset restores cockpit XYZ to 0 and hides POV reset button
+  game.resetCameraLook();
+  assert.equal(cs.cockpitOffsetX, 0);
+  assert.equal(cs.cockpitOffsetY, 0);
+  assert.equal(cs.cockpitOffsetZ, 0);
+  assert.equal(game.isCameraPovOffset(), false);
+  assert.equal(isHidden, true, 'POV reset button hides after resetCameraLook');
 });

@@ -1398,6 +1398,7 @@
 
   ensureCameraState() {
     if (!this.cameraState) {
+      const savedPov = globalThis.CockpitPov?.loadOffsetForPlane(this.currentPlaneType, this) || { x: 0, y: 0, z: 0 };
       this.cameraState = {
         chaseYaw: 0,
         chasePitch: 0,
@@ -1406,6 +1407,9 @@
         chaseTargetInitialized: false,
         lookYaw: 0,
         lookPitch: -0.06,
+        cockpitOffsetX: savedPov.x,
+        cockpitOffsetY: savedPov.y,
+        cockpitOffsetZ: savedPov.z,
         headGForceOffset: 0,
         touchJoltOffset: 0,
         wasOnGround: true,
@@ -1567,6 +1571,12 @@
         }
 
         const eyeLocal = this.getCockpitCameraOffset(this.currentPlaneType, '1st');
+        const cockpitPov = globalThis.CockpitPov?.getEffectiveOffset(cs, this.currentPlaneType, this);
+        if (cockpitPov) {
+          eyeLocal.x += cockpitPov.x;
+          eyeLocal.y += cockpitPov.y;
+          eyeLocal.z += cockpitPov.z;
+        }
         eyeLocal.y += cs.headGForceOffset + buffetY + cs.touchJoltOffset;
         eyeLocal.x += buffetX;
 

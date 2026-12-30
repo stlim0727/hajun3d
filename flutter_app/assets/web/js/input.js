@@ -1515,6 +1515,7 @@
 
     const getState = () => (typeof this.ensureCameraState === 'function' ? this.ensureCameraState() : this.cameraState);
     const touches = new Map();
+    let cockpitGesture = null;
     const pinchDistance = () => {
       const [first, second] = touches.values();
       return Math.max(1, Math.hypot(first.x - second.x, first.y - second.y));
@@ -1552,6 +1553,9 @@
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (touches.size === 2) {
           clearDrag(cs);
+          cockpitGesture = this.cameraMode === '1st'
+            ? (globalThis.CockpitPov?.beginGesture(touches, cs, this.currentPlaneType, this) || null)
+            : null;
           return;
         }
       } else if (touches.size) {
@@ -1569,7 +1573,19 @@
         const previousDistance = touches.size === 2 ? pinchDistance() : null;
         touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (previousDistance !== null) {
-          updateZoom(pinchDistance() / previousDistance);
+          if (this.cameraMode === '1st' && globalThis.CockpitPov) {
+            const cs = getState();
+            if (cs) {
+              cockpitGesture = globalThis.CockpitPov.updateGesture(cockpitGesture, touches, cs, this.currentPlaneType, this);
+              this.updatePovResetButton();
+            }
+          } else {
+            if (cockpitGesture) {
+              globalThis.CockpitPov?.endGesture(cockpitGesture, getState(), this.currentPlaneType, this);
+              cockpitGesture = null;
+            }
+            updateZoom(pinchDistance() / previousDistance);
+          }
           return;
         }
       }
@@ -1610,6 +1626,10 @@
       const cs = getState();
       const wasPinching = touches.size === 2;
       const releasedTouch = touches.delete(e.pointerId);
+      if (touches.size < 2 && cockpitGesture) {
+        globalThis.CockpitPov?.endGesture(cockpitGesture, cs, this.currentPlaneType, this);
+        cockpitGesture = null;
+      }
       if (!cs) return;
       if (releasedTouch && wasPinching) {
         const [[id, point]] = touches;
@@ -1626,6 +1646,10 @@
     window.addEventListener('blur', () => {
       touches.clear();
       const cs = getState();
+      if (cockpitGesture) {
+        globalThis.CockpitPov?.endGesture(cockpitGesture, cs, this.currentPlaneType, this);
+        cockpitGesture = null;
+      }
       if (cs) clearDrag(cs);
     });
 
@@ -1650,7 +1674,9 @@
       case '3rd':
         return Math.abs(cs.chaseYaw || 0) > eps || Math.abs(cs.chasePitch || 0) > eps;
       case '1st':
-        return Math.abs(cs.lookYaw || 0) > eps || Math.abs((cs.lookPitch ?? -0.06) - (-0.06)) > eps;
+        return Math.abs(cs.lookYaw || 0) > eps
+          || Math.abs((cs.lookPitch ?? -0.06) - (-0.06)) > eps
+          || Boolean(globalThis.CockpitPov?.isOffset(cs, eps));
       case 'wing':
         return Math.abs(cs.wingLookYaw || 0) > eps || Math.abs(cs.wingLookPitch || 0) > eps;
       case 'drone':
@@ -1679,6 +1705,7 @@
     cs.chasePitch = 0;
     cs.lookYaw = 0;
     cs.lookPitch = -0.06;
+    globalThis.CockpitPov?.reset(cs, this.currentPlaneType, this);
     cs.wingLookYaw = 0;
     cs.wingLookPitch = 0;
     cs.gearLookYaw = 0;

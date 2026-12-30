@@ -2471,6 +2471,7 @@
     if (window.closeGLBMenu) window.closeGLBMenu();
     type = type || this.currentPlaneType || 'a320';
     this.currentPlaneType = type;
+    globalThis.CockpitPov?.applySavedToGame(this, type);
     this.groundY = (type === 'ancestor') ? 1.65 : 6.84;
 
     const loadSeq = (this._aircraftLoadSeq = (this._aircraftLoadSeq || 0) + 1);

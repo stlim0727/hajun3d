@@ -216,3 +216,154 @@ test('initUI places last flown location at the top of place-select without dupli
   assert.equal(placeSelect.options.filter((o) => o.value === 'RKPC').length, 1);
   assert.equal(game.getSelectedPlace().name, 'CJU 제주 (RKPC)');
 });
+
+test('per-aircraft cockpit POV XYZ persists across aircraft switches and reloads, and reset clears only active aircraft', () => {
+  const storage = new Map();
+  const localStorage = {
+    getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+    setItem: (key, value) => storage.set(key, String(value))
+  };
+  const windowListeners = {};
+  const THREE = {
+    Vector3: class Vector3 {
+      constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+      set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+      copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+      clone() { return new THREE.Vector3(this.x, this.y, this.z); }
+      add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+      sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+      applyQuaternion() { return this; }
+      applyAxisAngle() { return this; }
+    },
+    Quaternion: class Quaternion {
+      constructor() { this.x = 0; this.y = 0; this.z = 0; this.w = 1; }
+      copy() { return this; }
+    },
+    MathUtils: {
+      lerp: (a, b, t) => a + (b - a) * t,
+      clamp: (v, min, max) => Math.max(min, Math.min(max, v))
+    }
+  };
+  const loadFullSandbox = () => {
+    const sandbox = {
+      THREE,
+      localStorage,
+      window: {
+        localStorage,
+        addEventListener(type, handler) { windowListeners[type] = handler; }
+      },
+      document: {
+        getElementById: () => null,
+        querySelectorAll: () => []
+      },
+      performance: { now: () => 1000 },
+      console
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(readFileSync(new URL('../web/js/aircraft_registry.js', import.meta.url), 'utf8'), sandbox);
+    vm.runInContext(readFileSync(new URL('../web/js/cockpit_pov.js', import.meta.url), 'utf8'), sandbox);
+    vm.runInContext(readFileSync(new URL('../web/js/core.js', import.meta.url), 'utf8'), sandbox);
+    vm.runInContext(readFileSync(new URL('../web/js/physics.js', import.meta.url), 'utf8'), sandbox);
+    vm.runInContext(readFileSync(new URL('../web/js/ui.js', import.meta.url), 'utf8'), sandbox);
+    vm.runInContext(readFileSync(new URL('../web/js/input.js', import.meta.url), 'utf8'), sandbox);
+    return vm.runInContext('AirplaneGame', sandbox);
+  };
+
+  const AirplaneGame = loadFullSandbox();
+  const targetListeners = {};
+  const target = {
+    clientHeight: 800,
+    addEventListener(type, handler) { targetListeners[type] = handler; }
+  };
+
+  const game = Object.create(AirplaneGame.prototype);
+  game.isPlaying = true;
+  game.isDestroyed = false;
+  game.screenPaused = false;
+  game.currentPlaneType = 'a320';
+  game.cameraMode = '1st';
+  game.container = target;
+  game.renderer = { domElement: target };
+  game.camera = { zoom: 1, updateProjectionMatrix() {} };
+  game.updateGearUI = () => {};
+  game.loadGLBPreset = () => {};
+  game.showPopup = () => {};
+  game.restoreUserSettings();
+  const cs = game.ensureCameraState();
+  game.setupCameraDragControls();
+
+  // Adjust A320 cockpit POV with two fingers (pan + pinch spread) and release to persist
+  targetListeners.pointerdown({ pointerId: 1, pointerType: 'touch', button: 0, clientX: 200, clientY: 200, target });
+  targetListeners.pointerdown({ pointerId: 2, pointerType: 'touch', button: 0, clientX: 300, clientY: 200, target });
+  windowListeners.pointermove({ pointerId: 1, clientX: 120, clientY: 260 });
+  windowListeners.pointermove({ pointerId: 2, clientX: 280, clientY: 260 });
+  windowListeners.pointerup({ pointerId: 2 });
+  windowListeners.pointerup({ pointerId: 1 });
+
+  const savedA320 = { x: cs.cockpitOffsetX, y: cs.cockpitOffsetY, z: cs.cockpitOffsetZ };
+  assert.ok(Math.abs(savedA320.x) > 0.2 && Math.abs(savedA320.y) > 0.2 && savedA320.z < -0.2);
+
+  // Switch to MD500 -> starts at 0, adjust MD500 cockpit POV separately
+  game.switchAircraft('md500', { deferLoad: true });
+  assert.equal(cs.cockpitOffsetX, 0);
+  assert.equal(cs.cockpitOffsetY, 0);
+  assert.equal(cs.cockpitOffsetZ, 0);
+
+  targetListeners.pointerdown({ pointerId: 3, pointerType: 'touch', button: 0, clientX: 200, clientY: 200, target });
+  targetListeners.pointerdown({ pointerId: 4, pointerType: 'touch', button: 0, clientX: 300, clientY: 200, target });
+  windowListeners.pointermove({ pointerId: 3, clientX: 250, clientY: 160 });
+  windowListeners.pointermove({ pointerId: 4, clientX: 330, clientY: 160 });
+  windowListeners.pointerup({ pointerId: 4 });
+  windowListeners.pointerup({ pointerId: 3 });
+
+  const savedMd500 = { x: cs.cockpitOffsetX, y: cs.cockpitOffsetY, z: cs.cockpitOffsetZ };
+  assert.ok(savedMd500.x < -0.05 && savedMd500.y < -0.05 && savedMd500.z > 0.02);
+
+  // Switch back to A320 -> restores A320 saved XYZ; switch to untouched B747 -> 0,0,0
+  game.switchAircraft('a320', { deferLoad: true });
+  assert.ok(Math.abs(cs.cockpitOffsetX - savedA320.x) < 1e-4);
+  assert.ok(Math.abs(cs.cockpitOffsetY - savedA320.y) < 1e-4);
+  assert.ok(Math.abs(cs.cockpitOffsetZ - savedA320.z) < 1e-4);
+
+  game.switchAircraft('b747', { deferLoad: true });
+  assert.equal(cs.cockpitOffsetX, 0);
+  assert.equal(cs.cockpitOffsetY, 0);
+  assert.equal(cs.cockpitOffsetZ, 0);
+
+  // Switch back to MD500 so MD500 is the persisted plane, then simulate full page reload
+  game.switchAircraft('md500', { deferLoad: true });
+  const ReloadedGame = loadFullSandbox();
+  const reloaded = Object.create(ReloadedGame.prototype);
+  reloaded.currentPlaneType = 'a320';
+  reloaded.updateGearUI = () => {};
+  reloaded.loadGLBPreset = () => {};
+  reloaded.showPopup = () => {};
+  reloaded.restoreUserSettings();
+  const reloadedCs = reloaded.ensureCameraState();
+
+  assert.equal(reloaded.currentPlaneType, 'md500');
+  assert.ok(Math.abs(reloadedCs.cockpitOffsetX - savedMd500.x) < 1e-4, 'reloaded MD500 restores X');
+  assert.ok(Math.abs(reloadedCs.cockpitOffsetY - savedMd500.y) < 1e-4, 'reloaded MD500 restores Y');
+  assert.ok(Math.abs(reloadedCs.cockpitOffsetZ - savedMd500.z) < 1e-4, 'reloaded MD500 restores Z');
+
+  // Resetting POV on MD500 clears MD500 saved entry while keeping A320 saved entry intact
+  reloaded.resetCameraLook();
+  assert.equal(reloadedCs.cockpitOffsetX, 0);
+  assert.equal(reloadedCs.cockpitOffsetY, 0);
+  assert.equal(reloadedCs.cockpitOffsetZ, 0);
+
+  reloaded.switchAircraft('a320', { deferLoad: true });
+  assert.ok(Math.abs(reloadedCs.cockpitOffsetX - savedA320.x) < 1e-4, 'A320 saved X survives MD500 reset');
+  assert.ok(Math.abs(reloadedCs.cockpitOffsetY - savedA320.y) < 1e-4, 'A320 saved Y survives MD500 reset');
+  assert.ok(Math.abs(reloadedCs.cockpitOffsetZ - savedA320.z) < 1e-4, 'A320 saved Z survives MD500 reset');
+
+  // Reloading again confirms MD500 reset stayed cleared
+  reloaded.switchAircraft('md500', { deferLoad: true });
+  const reloadedAfterReset = Object.create(ReloadedGame.prototype);
+  reloadedAfterReset.currentPlaneType = 'a320';
+  reloadedAfterReset.restoreUserSettings();
+  const resetCs = reloadedAfterReset.ensureCameraState();
+  assert.equal(resetCs.cockpitOffsetX, 0);
+  assert.equal(resetCs.cockpitOffsetY, 0);
+  assert.equal(resetCs.cockpitOffsetZ, 0);
+});

@@ -187,6 +187,7 @@
     if (!(options && options.skipPersist) && typeof this.persistPlaneType === 'function') {
       this.persistPlaneType();
     }
+    globalThis.CockpitPov?.applySavedToGame(this, type);
     this.isPropFeathered = false;
     this.isPropFeatheredL = false;
     this.isPropFeatheredR = false;

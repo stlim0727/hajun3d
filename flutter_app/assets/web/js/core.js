@@ -59,6 +59,9 @@ class AirplaneGame {
       chaseTargetInitialized: false,
       lookYaw: 0,
       lookPitch: -0.06,
+      cockpitOffsetX: 0,
+      cockpitOffsetY: 0,
+      cockpitOffsetZ: 0,
       headGForceOffset: 0,
       touchJoltOffset: 0,
       wasOnGround: true,
@@ -368,6 +371,7 @@ class AirplaneGame {
       if (savedPlane && allowedPlanes.includes(savedPlane)) {
         this.currentPlaneType = savedPlane;
       }
+      globalThis.CockpitPov?.applySavedToGame(this, this.currentPlaneType);
     } catch (_) {
       // Storage may be unavailable in restricted WebView contexts.
     }
