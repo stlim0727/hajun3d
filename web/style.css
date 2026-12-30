@@ -945,6 +945,7 @@ a.landmark-name:hover {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.6px;
@@ -4314,6 +4315,10 @@ a.landmark-name:hover {
   #flaps-btn,
   #spoiler-btn,
   #reverser-btn,
+  #feather-btn,
+  #feather-l-btn,
+  #feather-r-btn,
+  #feather-both-btn,
   #gear-btn,
   #plane-toggle-btn,
   #settings-btn {
@@ -5366,5 +5371,165 @@ a.landmark-name:hover {
   .hud-top-right .icon-btn {
     padding: 4px 6px !important;
     min-height: 30px !important;
+  }
+
+  /* Keep POV reset button clearly above right quick-actions & joystick, always tappable */
+  .pov-reset-btn {
+    top: auto !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 216px) !important;
+    right: max(8px, env(safe-area-inset-right)) !important;
+    transform: none !important;
+    padding: 5px 10px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    z-index: 70 !important;
+    pointer-events: auto !important;
+  }
+  .pov-reset-btn:hover {
+    transform: none !important;
+  }
+  .pov-reset-btn:active {
+    transform: scale(0.96) !important;
+  }
+
+  /* Keep live traffic status pill out of the joystick card */
+  #live-traffic-status-pill {
+    top: 48px !important;
+    bottom: auto !important;
+    right: max(8px, env(safe-area-inset-right)) !important;
+    padding: 3px 8px !important;
+    font-size: 10px !important;
+    z-index: 54 !important;
+  }
+}
+
+/* ==========================================================================
+   📱 Mobile Landscape Anti-Overlap & Tappable POV Reset
+   ========================================================================== */
+@media (orientation: landscape) and (max-height: 550px) {
+  /* Prevent top-left flight status from running under top-right buttons */
+  .hud-top {
+    max-width: calc(100vw - 290px) !important;
+    overflow: hidden !important;
+  }
+  .flight-status-card {
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  #flight-phase-display {
+    display: block !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
+  }
+  .hud-top-right {
+    flex-wrap: nowrap !important;
+    max-width: none !important;
+    gap: 4px !important;
+  }
+  .hud-top-right .icon-btn {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    min-height: 30px !important;
+    white-space: nowrap !important;
+  }
+
+  /* Prevent left instruments panel from colliding with bottom throttle card */
+  .flight-instruments {
+    top: 46px !important;
+    transform: scale(0.76) !important;
+    transform-origin: top left !important;
+    gap: 4px !important;
+    padding: 5px 7px !important;
+  }
+  .flight-instruments .gauge-throttle {
+    display: none !important;
+  }
+  .touch-throttle-card {
+    padding: 5px 7px !important;
+    gap: 4px !important;
+  }
+  .touch-throttle-card .touch-card-header {
+    font-size: 9px !important;
+    gap: 6px !important;
+    padding-bottom: 2px !important;
+  }
+  .touch-throttle-track {
+    width: 34px !important;
+    height: 108px !important;
+    border-radius: 17px !important;
+  }
+  .btn-touch-preset {
+    width: 38px !important;
+    height: 24px !important;
+    font-size: 9px !important;
+  }
+
+  /* Keep right quadrant compact and labels unclipped */
+  .touch-right {
+    gap: 4px !important;
+  }
+  .quick-actions-wrap {
+    gap: 2px !important;
+  }
+  .touch-quick-actions {
+    gap: 3px !important;
+  }
+  .touch-quick-actions .mini-action-btn {
+    width: auto !important;
+    min-width: 32px !important;
+    height: 30px !important;
+    padding: 0 5px !important;
+    border-radius: 8px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+  }
+  .touch-quick-actions .mini-action-btn small {
+    font-size: 7.5px !important;
+    line-height: 1 !important;
+  }
+  .touch-stick-card {
+    padding: 5px 7px !important;
+    gap: 4px !important;
+  }
+  .touch-stick-card .touch-card-header {
+    font-size: 9px !important;
+    gap: 6px !important;
+    padding-bottom: 2px !important;
+  }
+  #joystick-zone,
+  .touch-stick-zone {
+    width: 104px !important;
+    height: 104px !important;
+  }
+
+  /* Keep live traffic status pill out of the joystick card */
+  #live-traffic-status-pill {
+    top: 48px !important;
+    bottom: auto !important;
+    right: max(10px, env(safe-area-inset-right)) !important;
+    padding: 3px 8px !important;
+    font-size: 10px !important;
+    z-index: 54 !important;
+  }
+
+  /* Move POV reset button to open sky on top-right so it is NEVER covered by quick-actions */
+  .pov-reset-btn {
+    top: 82px !important;
+    bottom: auto !important;
+    right: max(10px, env(safe-area-inset-right)) !important;
+    transform: none !important;
+    padding: 5px 10px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    z-index: 70 !important;
+    pointer-events: auto !important;
+  }
+  .pov-reset-btn:hover {
+    transform: none !important;
+  }
+  .pov-reset-btn:active {
+    transform: scale(0.96) !important;
   }
 }
