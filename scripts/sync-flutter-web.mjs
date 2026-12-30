@@ -14,6 +14,21 @@ const DEFAULT_ROOT = path.resolve(__dirname, '..');
  * Return runtime asset paths relative to `web/` that must stay mirrored inside
  * `flutter_app/assets/web/`. Excludes dev/CI showcase screenshots and preview pages.
  */
+function collectRecursiveFiles(baseDir, relPrefix) {
+  if (!existsSync(baseDir)) return [];
+  const results = [];
+  for (const dirent of readdirSync(baseDir, { withFileTypes: true })) {
+    const relPath = `${relPrefix}/${dirent.name}`;
+    const fullPath = path.join(baseDir, dirent.name);
+    if (dirent.isDirectory()) {
+      results.push(...collectRecursiveFiles(fullPath, relPath));
+    } else if (dirent.isFile()) {
+      results.push(relPath);
+    }
+  }
+  return results.sort();
+}
+
 export function collectSyncEntries(rootDir = DEFAULT_ROOT) {
   const entries = [...ROOT_FILES];
   const jsDir = path.join(rootDir, 'web', 'js');
@@ -21,7 +36,9 @@ export function collectSyncEntries(rootDir = DEFAULT_ROOT) {
     .filter(dirent => dirent.isFile() && dirent.name.endsWith('.js'))
     .map(dirent => `js/${dirent.name}`)
     .sort();
-  return [...entries, ...jsFiles];
+  const audioDir = path.join(rootDir, 'web', 'audio');
+  const audioFiles = collectRecursiveFiles(audioDir, 'audio');
+  return [...entries, ...jsFiles, ...audioFiles];
 }
 
 export function syncFlutterWebAssets(rootDir = DEFAULT_ROOT, { checkOnly = false } = {}) {

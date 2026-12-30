@@ -1304,7 +1304,12 @@
       if (pusFactor > factor) factor = pusFactor;
     }
     const rz = this.activeRunwayZone;
-    if (rz && Number.isFinite(rz.halfW) && Number.isFinite(rz.halfL)) {
+    const proceduralDeckHidden = Boolean(
+      this.globalRunwayGroup &&
+      !this.globalRunwayGroup.visible &&
+      !(rz && rz.skipProceduralRunway)
+    );
+    if (rz && Number.isFinite(rz.halfW) && Number.isFinite(rz.halfL) && !proceduralDeckHidden) {
       const cDx = Math.max(Math.abs(simX - (rz.cx || 0)) - rz.halfW, 0);
       const cDz = Math.max(Math.abs(simZ - (rz.cz || 0)) - rz.halfL, 0);
       const cFactor = 1 - smoothstep(0, 450, Math.hypot(cDx, cDz));

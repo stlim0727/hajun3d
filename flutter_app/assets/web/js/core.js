@@ -900,7 +900,12 @@ class AirplaneGame {
     const useKoreaFlatten = this.isGimhaeGlbAligned();
     this._geoFlattenUniforms.uGeoKoreaFlattenEnabled.value = useKoreaFlatten ? 1.0 : 0.0;
     const rz = this.activeRunwayZone;
-    if (rz && Number.isFinite(rz.halfW) && Number.isFinite(rz.halfL)) {
+    const proceduralDeckHidden = Boolean(
+      this.globalRunwayGroup &&
+      !this.globalRunwayGroup.visible &&
+      !(rz && rz.skipProceduralRunway)
+    );
+    if (rz && Number.isFinite(rz.halfW) && Number.isFinite(rz.halfL) && !proceduralDeckHidden) {
       this._geoFlattenUniforms.uGeoCustomFlattenEnabled.value = 1.0;
       this._geoFlattenUniforms.uGeoCustomFlattenCenter.value.set(rz.cx || 0, rz.cz || 0);
       this._geoFlattenUniforms.uGeoCustomFlattenHalfSize.value.set(rz.halfW, rz.halfL);

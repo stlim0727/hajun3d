@@ -84,6 +84,9 @@
 
       // 6. 브라우저 Autoplay Policy 대응 전역 제스처 언락 리스너 등록
       this.setupAudioAutoplayUnlock();
+
+      // 7. 고정 GPWS 표준 콜아웃 음성 클립 사전 로드 (모든 기기 동일한 목소리 재생)
+      this.preloadGPWSCallouts();
     } catch (e) {
       console.warn('Web Audio initialization error:', e);
     }
@@ -1003,50 +1006,135 @@
     }
   },
 
-  // 긴 자막/문장 읽어주기는 차단하고, 실제 조종석 특유의 짧은 표준 콜아웃만 음성 출력
+  // 고정 GPWS 표준 콜아웃 MP3 매핑 (기기/브라우저 무관 동일 목소리 보장)
+  GPWS_CALLOUT_FILES: {
+    stall: 'audio/gpws/stall.mp3',
+    pull_up: 'audio/gpws/pull_up.mp3',
+    sink_rate: 'audio/gpws/sink_rate.mp3',
+    windshear: 'audio/gpws/windshear.mp3',
+    terrain: 'audio/gpws/terrain.mp3',
+    too_low_gear: 'audio/gpws/too_low_gear.mp3',
+    engine_fire: 'audio/gpws/engine_fire.mp3',
+    overspeed: 'audio/gpws/overspeed.mp3'
+  },
+
+  loadGPWSCalloutBuffer(id) {
+    if (!id || !this.audioCtx || typeof fetch !== 'function') return Promise.resolve(null);
+    const file = this.GPWS_CALLOUT_FILES[id];
+    if (!file) return Promise.resolve(null);
+    if (!this._gpwsBuffers) this._gpwsBuffers = {};
+    if (!this._gpwsLoadPromises) this._gpwsLoadPromises = {};
+    if (this._gpwsBuffers[id]) return Promise.resolve(this._gpwsBuffers[id]);
+    if (this._gpwsLoadPromises[id]) return this._gpwsLoadPromises[id];
+
+    const promise = fetch(file)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf && this.audioCtx ? this.audioCtx.decodeAudioData(buf) : null))
+      .then((decoded) => {
+        if (decoded) this._gpwsBuffers[id] = decoded;
+        return decoded;
+      })
+      .catch(() => null)
+      .finally(() => {
+        delete this._gpwsLoadPromises[id];
+      });
+    this._gpwsLoadPromises[id] = promise;
+    return promise;
+  },
+
+  preloadGPWSCallouts() {
+    if (!this.audioCtx || typeof fetch !== 'function') return;
+    for (const id of Object.keys(this.GPWS_CALLOUT_FILES)) {
+      this.loadGPWSCalloutBuffer(id);
+    }
+  },
+
+  stopGPWSVoice() {
+    if (this._activeGPWSSource) {
+      try {
+        this._activeGPWSSource.onended = null;
+        this._activeGPWSSource.stop();
+        this._activeGPWSSource.disconnect();
+      } catch (e) {}
+      this._activeGPWSSource = null;
+    }
+  },
+
+  playGPWSBuffer(buffer) {
+    if (!buffer || !this.audioCtx || !this.soundEnabled) return false;
+    try {
+      this.resumeAudio();
+      this.stopGPWSVoice();
+      const source = this.audioCtx.createBufferSource();
+      source.buffer = buffer;
+      const gain = this.audioCtx.createGain();
+      gain.gain.setValueAtTime(1.0, this.audioCtx.currentTime);
+      source.connect(gain);
+      gain.connect(this.getAudioDestination());
+      source.onended = () => {
+        if (this._activeGPWSSource === source) this._activeGPWSSource = null;
+        try {
+          source.disconnect();
+          gain.disconnect();
+        } catch (e) {}
+      };
+      this._activeGPWSSource = source;
+      source.start(this.audioCtx.currentTime);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  // 긴 자막/문장 읽어주기는 차단하고, 고정 녹음된 표준 조종석 콜아웃 MP3만 Web Audio로 출력
   speakGPWS(phrase) {
     if (!this.soundEnabled) return;
     const raw = String(phrase || '').trim().toUpperCase();
     const ALLOWED_CALLOUTS = {
-      'STALL': 'STALL',
-      'STALL! STALL!': 'STALL',
-      'PULL UP': 'PULL UP',
-      'PULL UP! PULL UP!': 'PULL UP',
-      'SINK RATE': 'SINK RATE',
-      'WINDSHEAR': 'WINDSHEAR',
-      'TERRAIN': 'TERRAIN',
-      'TOO LOW GEAR': 'TOO LOW, GEAR',
-      'TOO LOW, GEAR': 'TOO LOW, GEAR',
-      'ENGINE FIRE': 'ENGINE FIRE',
-      'OVERSPEED': 'OVERSPEED'
+      'STALL': 'stall',
+      'STALL! STALL!': 'stall',
+      'PULL UP': 'pull_up',
+      'PULL UP! PULL UP!': 'pull_up',
+      'SINK RATE': 'sink_rate',
+      'WINDSHEAR': 'windshear',
+      'TERRAIN': 'terrain',
+      'TOO LOW GEAR': 'too_low_gear',
+      'TOO LOW, GEAR': 'too_low_gear',
+      'ENGINE FIRE': 'engine_fire',
+      'OVERSPEED': 'overspeed'
     };
-    let callout = ALLOWED_CALLOUTS[raw] || null;
-    if (!callout) {
+    let calloutId = ALLOWED_CALLOUTS[raw] || null;
+    if (!calloutId) {
       for (const [key, val] of Object.entries(ALLOWED_CALLOUTS)) {
         if (raw.includes(key)) {
-          callout = val;
+          calloutId = val;
           break;
         }
       }
     }
-    if (!callout) return;
+    if (!calloutId) return;
 
     const now = Date.now();
-    if (this.lastSpokenPhrase === callout && now - this.lastSpokenTime < 1600) return;
-    this.lastSpokenPhrase = callout;
+    if (this.lastSpokenPhrase === calloutId && now - this.lastSpokenTime < 1600) return;
+    this.lastSpokenPhrase = calloutId;
     this.lastSpokenTime = now;
 
-    try {
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(callout);
-        u.lang = 'en-US';
-        u.rate = 1.08;
-        u.pitch = 0.92;
-        u.volume = 1.0;
-        window.speechSynthesis.speak(u);
-      }
-    } catch (e) {}
+    if (!this.audioCtx) this.initAudio();
+    if (!this.audioCtx) return;
+
+    const cached = this._gpwsBuffers && this._gpwsBuffers[calloutId];
+    if (cached) {
+      this.playGPWSBuffer(cached);
+      return;
+    }
+
+    const requestedAt = now;
+    this.loadGPWSCalloutBuffer(calloutId).then((decoded) => {
+      if (!decoded || !this.soundEnabled) return;
+      if (this.lastSpokenPhrase !== calloutId) return;
+      if (Date.now() - requestedAt > 800) return;
+      this.playGPWSBuffer(decoded);
+    });
   },
 
   // 제조사·기종별 고유 조종석 경고음 프로파일 (실제 여객기 Avionics 음색 구분)
@@ -1470,6 +1558,7 @@
       this.masterGain.gain.setTargetAtTime(target, this.audioCtx.currentTime, 0.05);
     }
     if (!this.soundEnabled) {
+      if (typeof this.stopGPWSVoice === 'function') this.stopGPWSVoice();
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }

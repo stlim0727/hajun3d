@@ -1190,9 +1190,20 @@
     const groundOffset = this._flight3dGroundOffset ?? 3.5;
     if (this.planeGroup) {
       const rawDeltaY = result.position.y - groundOffset;
-      const onFlatAirport = typeof this.isOverAirport === 'function'
-        ? this.isOverAirport(result.position.x, result.position.z)
-        : true;
+      const tileCache = this._geoTilesSurfaceCache;
+      const usingLiveTileRunway = Boolean(
+        this.globalRunwayGroup &&
+        !this.globalRunwayGroup.visible &&
+        tileCache &&
+        tileCache.valid &&
+        Number.isFinite(tileCache.surfaceY) &&
+        Math.hypot(result.position.x - tileCache.x, result.position.z - tileCache.z) <= 80
+      );
+      const onFlatAirport = usingLiveTileRunway
+        ? false
+        : (typeof this.isOverAirport === 'function'
+          ? this.isOverAirport(result.position.x, result.position.z)
+          : true);
       const onSolidRunwayWithGear = Boolean(
         onFlatAirport &&
         (result.telemetry?.wow || core.gear?.onGround) &&
@@ -1924,6 +1935,7 @@
       this.gpwsBanner.className = 'gpws-banner hidden';
     }
     // 음성 및 사이렌 즉시 해제 & 침묵
+    if (typeof this.stopGPWSVoice === 'function') this.stopGPWSVoice();
     if (window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }

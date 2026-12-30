@@ -1,0 +1,66 @@
+{
+  "stall": {
+    "phrase": "STALL",
+    "file": "audio/gpws/stall.mp3",
+    "voice": "Orus",
+    "model": "gemini-3.8-flash-tts",
+    "hash": "98a8788f8b73",
+    "bytes": 3836
+  },
+  "pull_up": {
+    "phrase": "PULL UP",
+    "file": "audio/gpws/pull_up.mp3",
+    "voice": "Orus",
+    "model": "gemini-3.8-flash-tts",
+    "hash": "671d48ff9572",
+    "bytes": 2540
+  },
+  "sink_rate": {
+    "phrase": "SINK RATE",
+    "file": "audio/gpws/sink_rate.mp3",
+    "voice": "Orus",
+    "model": "gemini-3.8-flash-tts",
+    "hash": "874c1a1db077",
+    "bytes": 4124
+  },
+  "windshear": {
+    "phrase": "WINDSHEAR",
+    "file": "audio/gpws/windshear.mp3",
+    "voice": "Orus",
+    "model": "gemini-3.8-flash-tts",
+    "hash": "4d49b532561a",
+    "bytes": 4412
+  },
+  "terrain": {
+    "phrase": "TERRAIN",
+    "file": "audio/gpws/terrain.mp3",
+    "voice": "Orus",
+    "model": "gemini-3.8-flash-tts",
+    "hash": "7f621018ce3d",
+    "bytes": 4412
+  },
+  "too_low_gear": {
+    "phrase": "TOO LOW, GEAR",
+    "file": "audio/gpws/too_low_gear.mp3",
+    "voice": "Orus",
+    "model": "gemini-3.8-flash-tts",
+    "hash": "67d21d82594a",
+    "bytes": 9308
+  },
+  "engine_fire": {
+    "phrase": "ENGINE FIRE",
+    "file": "audio/gpws/engine_fire.mp3",
+    "voice": "Orus",
+    "model": "gemini-3.8-flash-tts",
+    "hash": "3f1184249c0e",
+    "bytes": 4988
+  },
+  "overspeed": {
+    "phrase": "OVERSPEED",
+    "file": "audio/gpws/overspeed.mp3",
+    "voice": "Orus",
+    "model": "gemini-3.8-flash-tts",
+    "hash": "6acf2c3aca34",
+    "bytes": 6860
+  }
+}
