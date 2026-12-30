@@ -253,6 +253,11 @@
     game.triggerExplosion(cause, { crashGroundY });
   }
 
+  function getCalibratedDemBias(game) {
+    const bias = game?._geoTilesSurfaceCache?.demBias;
+    return Number.isFinite(bias) ? bias : 0;
+  }
+
   function resolveCrashFloorY(game, planePos) {
     if (Number.isFinite(game._lastCrashGroundY)) return game._lastCrashGroundY;
     const tileCache = game._geoTilesSurfaceCache;
@@ -266,7 +271,7 @@
     if (tp?.isReady?.(planePos.x, planePos.z)) {
       if (tp.isWater?.(planePos.x, planePos.z)) return 0;
       const simH = tp.getHeight?.(planePos.x, planePos.z);
-      if (Number.isFinite(simH)) return 2.12 + simH;
+      if (Number.isFinite(simH)) return 2.12 + simH + getCalibratedDemBias(game);
     }
     return NaN;
   }
@@ -275,7 +280,7 @@
     const tp = game.terrainProvider;
     if (!tp?.isReady?.(x, z) || tp.isWater?.(x, z)) return baseFloorY;
     const simH = tp.getHeight?.(x, z);
-    return Number.isFinite(simH) ? Math.max(baseFloorY, 2.12 + simH) : baseFloorY;
+    return Number.isFinite(simH) ? Math.max(baseFloorY, 2.12 + simH + getCalibratedDemBias(game)) : baseFloorY;
   }
 
   function initCrashOverviewState(game, cs, opts) {
@@ -961,7 +966,7 @@
       if (providerWater) {
         return Number.isFinite(simH) ? Math.min(SEA_SURFACE_Y, simH) : SEA_SURFACE_Y;
       }
-      if (Number.isFinite(simH)) return RUNWAY_SURFACE_Y + simH;
+      if (Number.isFinite(simH)) return RUNWAY_SURFACE_Y + simH + getCalibratedDemBias(this);
     }
     return RUNWAY_SURFACE_Y;
   },
@@ -1283,7 +1288,11 @@
       getGroundHeight: (sx, sz) => {
         const baseH = surface.getGroundHeight(sx, sz);
         const tileSurf = getTileSurfaceFor(sx, sz);
-        if (!tileSurf) return baseH;
+        if (!tileSurf) {
+          if (surface.isWater(sx, sz) === true) return baseH;
+          const bias = getCalibratedDemBias(this);
+          return bias !== 0 ? Math.max(this._terrainSurfaceMinY, baseH + bias) : baseH;
+        }
         if (surface.isWater(sx, sz) === true && tileSurf.surfaceY <= 4.0) return baseH;
         return Math.max(this._terrainSurfaceMinY, tileSurf.surfaceY - 2.12);
       },
@@ -2036,7 +2045,7 @@
       const simH = this.terrainProvider.getHeight(pos.x, pos.z);
       const overSea = Boolean(this.terrainProvider.isWater?.(pos.x, pos.z));
       isOverWater = overSea;
-      surfaceRefY = overSea ? Math.min(baseGroundY, -0.3) : (baseGroundY + (Number.isFinite(simH) ? simH : 0));
+      surfaceRefY = overSea ? Math.min(baseGroundY, -0.3) : (baseGroundY + (Number.isFinite(simH) ? simH : 0) + getCalibratedDemBias(this));
     }
     const tileCache = this._geoTilesSurfaceCache;
     if (tileCache && tileCache.valid && Number.isFinite(tileCache.surfaceY)
@@ -2064,7 +2073,7 @@
           const gpwsTerrain = this._gpwsTerrainProxy ??= {
             getHeight: (x, z) => {
               const h = this.terrainProvider?.isReady?.(x, z) ? this.terrainProvider.getHeight(x, z) : null;
-              return 2.12 + (Number.isFinite(h) ? h : 0);
+              return 2.12 + (Number.isFinite(h) ? h : 0) + getCalibratedDemBias(this);
             }
           };
           terrainAheadSeconds = f3d.terrainConflictSeconds(pos, this.velocity, gpwsTerrain, isNormalRunwayTouchdown);

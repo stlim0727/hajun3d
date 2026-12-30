@@ -104,6 +104,11 @@
     }
   }
 
+  function getCalibratedDemBias(game) {
+    const bias = game?._geoTilesSurfaceCache?.demBias;
+    return Number.isFinite(bias) ? bias : 0;
+  }
+
   Object.assign(AirplaneGame.prototype, {
   // 공용 소프트 연기·화염 텍스처 (1회 생성 캐시, Zero-GC)
   getSoftSmokeTexture() {
@@ -351,7 +356,7 @@
         return { surfaceY: Number.isFinite(simH) ? Math.min(-1.5, simH) : -1.5, isWater: true };
       }
       if (Number.isFinite(simH)) {
-        return { surfaceY: 2.12 + simH, isWater: false };
+        return { surfaceY: 2.12 + simH + getCalibratedDemBias(this), isWater: false };
       }
     }
     if (x >= -700 && x <= 700 && z >= -2200 && z <= 2200) {
@@ -1633,7 +1638,7 @@
       && this.terrainProvider.isReady(this.planeGroup.position.x, this.planeGroup.position.z)
       && !(typeof this.terrainProvider.isWater === 'function' && this.terrainProvider.isWater(this.planeGroup.position.x, this.planeGroup.position.z))) {
       const simH = this.terrainProvider.getHeight(this.planeGroup.position.x, this.planeGroup.position.z);
-      if (Number.isFinite(simH)) this._lastCrashGroundY = 2.12 + simH;
+      if (Number.isFinite(simH)) this._lastCrashGroundY = 2.12 + simH + getCalibratedDemBias(this);
     }
     this.clearGPWS();
     this.stopJetSound();

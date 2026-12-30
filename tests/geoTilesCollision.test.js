@@ -304,3 +304,113 @@ test('physics.js uses 3D Tiles surface for ground height and GPWS while guarding
   };
   assert.ok(Math.abs(env.getGroundHeight(-8300, 4050) - 18.73) < 1e-6);
 });
+
+test('frustum-culled tile beneath aircraft never teleports ground upward to uncalibrated DEM (Haneda MD500 airborne crash regression)', () => {
+  const sandbox = loadSandbox([
+    'web/js/flightsim_core_bundle.js',
+    'web/js/tile_engine.js',
+    'web/js/terrain_provider.js',
+    'web/js/core.js',
+    'web/js/environment.js',
+    'web/js/physics.js',
+    'web/js/effects.js',
+  ]);
+  const AirplaneGame = vm.runInContext('AirplaneGame', sandbox);
+  const game = Object.create(AirplaneGame.prototype);
+
+  const scene = new THREE.Scene();
+  const tilesGroup = new THREE.Group();
+  scene.add(tilesGroup);
+
+  // Adjacent visible 3D Tile tarmac strip 12m ahead (-Z) at Y = -6.0m, with a hole directly at (1311, 317)
+  // simulating 3d-tiles-renderer frustum-culling the tile directly underneath a pitched-up helicopter.
+  const nearbyTarmac = new THREE.Mesh(
+    new THREE.PlaneGeometry(80, 40),
+    new THREE.MeshBasicMaterial()
+  );
+  nearbyTarmac.rotation.x = -Math.PI / 2;
+  nearbyTarmac.position.set(1311, -6.0, 290); // covers z in [270, 310], misses z = 317 directly, hits at z = 305 (-12m)
+  tilesGroup.add(nearbyTarmac);
+
+  // Nearby terminal building roof 12m to the right (+X) at Y = +18.0m — ring fallback must pick ground (-6m), NOT roof (+18m)!
+  const terminalRoof = new THREE.Mesh(
+    new THREE.BoxGeometry(20, 24, 20),
+    new THREE.MeshBasicMaterial()
+  );
+  terminalRoof.position.set(1330, 6.0, 317); // x in [1320, 1340], top at Y = +18.0m
+  tilesGroup.add(terminalRoof);
+
+  const applyOrigin = (px, py, pz) => {
+    scene.position.set(-px, -py, -pz);
+    scene.updateMatrixWorld(true);
+  };
+
+  game.scene = scene;
+  game._geoTilesGroup = tilesGroup;
+  game.geoLayer = { active: true };
+  game.geoAnchor = { lat: 35.5528, lon: 139.79584, headingDeg: 150, height: 45.47876 };
+  game.defaultGeoAnchor = { lat: 35.165199, lon: 128.938995, headingDeg: 353.9, height: 33.25 };
+  game.groundY = 6.84;
+  game.isOverAirport = () => false;
+  // Haneda Terrarium DEM reads +8.82m (and +14.72m on nearby terminal DSM spike) relative to 0m coastal datum
+  let demHeight = 8.82326586438886;
+  game.terrainProvider = {
+    isReady: () => true,
+    isWater: () => false,
+    getHeight: () => demHeight,
+    getNormal: () => ({ x: 0, y: 1, z: 0 }),
+  };
+  game.planeGroup = {
+    position: new THREE.Vector3(1311.04, 12.53, 317.39),
+    quaternion: new THREE.Quaternion(),
+  };
+
+  // 1) Center ray at (1311.04, 317.39) misses frustum-culled tile -> fallback ring hits nearby tarmac at -6.0m (NOT +18m roof!)
+  applyOrigin(1311.04, 12.53, 317.39);
+  const surf = game.sampleGeoTilesSurface(1311.04, 12.53, 317.39);
+  assert.ok(surf && surf.valid, 'Fallback ring must recover nearby visual tarmac surface');
+  assert.ok(Math.abs(surf.surfaceY - (-6.0)) < 1e-3, `Expected visual tarmac -6.0m, got ${surf.surfaceY}`);
+  assert.equal(surf.isBelowSurface, false, 'Fallback ring must never mark aircraft as underground');
+  assert.ok(Math.abs(game.getHelicopterGroundSurfaceY(1311.04, 317.39) - (-6.0)) < 1e-3);
+
+  // Verify no phantom rotor strike at Y = 12.53m with pitch +14.1 deg, roll +27.3 deg
+  const euler = new THREE.Euler(14.11 * Math.PI / 180, -32.4 * Math.PI / 180, 27.26 * Math.PI / 180, 'YXZ');
+  const q = new THREE.Quaternion().setFromEuler(euler);
+  const strike = sandbox.FlightSimCore.detectRotorStrike(
+    { position: [1311.04, 12.53, 317.39], quaternion: [q.x, q.y, q.z, q.w], agl: 17.15 },
+    (x, z) => game.getHelicopterGroundSurfaceY(x, z),
+    sandbox.FlightSimCore.MD500_SPECS
+  );
+  assert.equal(strike, null, 'Airborne helicopter 18m above tarmac must NOT trigger rotor strike');
+
+  // 2) Steep climb where ALL visible tiles leave frustum -> recent cache stays valid within 80m
+  tilesGroup.visible = false;
+  const miss = game.sampleGeoTilesSurface(1311.04, 15.0, 330.0);
+  assert.equal(miss, null, 'Transient miss returns null so penetration guard cannot false-fire');
+  assert.equal(game._geoTilesSurfaceCache.valid, true, 'Recent visual surface cache must be preserved across transient miss');
+  assert.ok(Math.abs(game.getHelicopterGroundSurfaceY(1311.04, 330.0) - (-6.0)) < 1e-3);
+
+  // 3) Even after flying >120m away with no visible tiles, calibrated demBias keeps DEM fallback aligned (~ -6.0m, NOT +10.94m!)
+  game.planeGroup.position.set(1311.04, 12.53, 500.0);
+  applyOrigin(1311.04, 12.53, 500.0);
+  game.sampleGeoTilesSurface(1311.04, 12.53, 500.0);
+  assert.equal(game._geoTilesSurfaceCache.valid, false, 'Stale cache >120m away expires');
+  const fallbackHeliY = game.getHelicopterGroundSurfaceY(1311.04, 500.0);
+  assert.ok(Math.abs(fallbackHeliY - (-6.0)) < 0.2, `Expected calibrated DEM fallback ~ -6.0m, got ${fallbackHeliY}`);
+  const env = game.buildFlight3dEnvironment();
+  assert.ok(Math.abs(env.getGroundHeight(1311.04, 500.0) - (-6.0 - 2.12)) < 0.2, 'Fixed-wing DEM fallback must also respect calibrated demBias');
+  assert.ok(Math.abs(game.getSurfaceUnderPlane(1311.04, 500.0).surfaceY - (-6.0)) < 0.2);
+
+  // 4) SRTM terminal DSM spike (+14.72m) must NOT trigger phantom mountain collision in getTerrainColliderHit
+  demHeight = 14.72;
+  assert.equal(game.getTerrainColliderHit(1000, 12.53, 200), null, 'Calibrated DEM spike over flat Haneda tarmac must not trigger mountain collision');
+
+  // 5) Flying directly over a tall building rooftop (+18m) must NOT corrupt demBias upward
+  tilesGroup.visible = true;
+  demHeight = 8.82326586438886;
+  const biasBefore = game._geoTilesSurfaceCache.demBias;
+  applyOrigin(1330, 30, 317);
+  const roofSurf = game.sampleGeoTilesSurface(1330, 30, 317);
+  assert.ok(roofSurf && Math.abs(roofSurf.surfaceY - 18.0) < 1e-2);
+  assert.equal(game._geoTilesSurfaceCache.demBias, biasBefore, 'Rooftop hit above DEM must not shift demBias upward');
+});

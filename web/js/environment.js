@@ -6,6 +6,112 @@
 (function() {
   'use strict';
 
+  const GEO_SURFACE_RING_DIRS = Object.freeze([
+    [0, -1], [1, 0], [-1, 0], [0, 1],
+    [0.7071, -0.7071], [-0.7071, -0.7071], [0.7071, 0.7071], [-0.7071, 0.7071],
+  ]);
+  const GEO_SURFACE_RING_RADII = Object.freeze([12, 28]);
+
+  function updateGeoDemBias(game, cache, simX, simZ, surfaceY, normalY, isBelowSurface) {
+    if (isBelowSurface || normalY < 0.75) return;
+    const tp = game.terrainProvider;
+    if (!tp?.isReady?.(simX, simZ) || tp.isWater?.(simX, simZ)) return;
+    const simH = tp.getHeight?.(simX, simZ);
+    if (!Number.isFinite(simH)) return;
+    const delta = surfaceY - (2.12 + simH);
+    // Ignore positive spikes (building rooftops/bridges above bare-earth DEM) so DEM fallback never floats upward.
+    if (delta > 4.0) return;
+    const clamped = Math.min(0, Math.max(-80, delta));
+    cache.demBias = Number.isFinite(cache.demBias) ? (cache.demBias * 0.8 + clamped * 0.2) : clamped;
+  }
+
+  function handleGeoSurfaceMiss(cache, simX, simZ) {
+    const keepRecent = Boolean(
+      cache.valid && !cache.isBelowSurface && Number.isFinite(cache.surfaceY)
+      && Math.hypot(simX - cache.x, simZ - cache.z) <= 120
+    );
+    if (!keepRecent) cache.valid = false;
+    return null;
+  }
+
+  function pickRingCandidate(ringHits, hasPrev, prevY) {
+    if (ringHits.length === 0) return null;
+    if (hasPrev) {
+      let best = null;
+      let bestDiff = Infinity;
+      for (let i = 0; i < ringHits.length; i++) {
+        const cand = ringHits[i];
+        if (cand.surfaceY > prevY + 4.0) continue;
+        const diff = Math.abs(cand.surfaceY - prevY);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          best = cand;
+        }
+      }
+      if (best) return best;
+    }
+    let lowest = ringHits[0];
+    for (let i = 1; i < ringHits.length; i++) {
+      if (ringHits[i].surfaceY < lowest.surfaceY) lowest = ringHits[i];
+    }
+    return lowest;
+  }
+
+  function probeSingleRingPoint(game, candidates, raycaster, hits, tmpNormal, ox, ry, oz, offY, splitY) {
+    hits.length = 0;
+    raycaster.ray.origin.set(ox, ry + 220, oz);
+    raycaster.ray.direction.set(0, -1, 0);
+    raycaster.near = 0;
+    raycaster.far = 560;
+    for (let i = 0; i < candidates.length; i++) {
+      candidates[i].raycast(raycaster, hits);
+    }
+    let bestY = -Infinity;
+    let bestHit = null;
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i];
+      if (!h?.point || !Number.isFinite(h.point.y)) continue;
+      const hitSimY = h.point.y - offY;
+      if (hitSimY <= splitY && hitSimY > bestY) {
+        bestY = hitSimY;
+        bestHit = h;
+      }
+    }
+    if (!bestHit) return null;
+    game._extractGeoHitWorldNormal(bestHit, tmpNormal);
+    if (tmpNormal.y < 0.65) return null;
+    return { surfaceY: bestY, normalX: tmpNormal.x, normalY: tmpNormal.y, normalZ: tmpNormal.z };
+  }
+
+  function sampleGeoTilesFallbackRing(game, simX, simY, simZ, rx, ry, rz, offY, cache) {
+    const candidates = game._collectNearbyGeoTileMeshes(rx, ry, rz, 36, 360);
+    if (candidates.length === 0) return null;
+    const raycaster = game._geoTileRaycaster || (game._geoTileRaycaster = new THREE.Raycaster());
+    const hits = game._geoTileRayHits || (game._geoTileRayHits = []);
+    const tmpNormal = game._geoTileHitNormal || (game._geoTileHitNormal = new THREE.Vector3());
+    const splitY = simY + 2.0;
+    const hasPrev = Boolean(
+      cache.valid && !cache.isBelowSurface && Number.isFinite(cache.surfaceY)
+      && Math.hypot(simX - cache.x, simZ - cache.z) <= 120
+    );
+
+    for (let rIdx = 0; rIdx < GEO_SURFACE_RING_RADII.length; rIdx++) {
+      const radius = GEO_SURFACE_RING_RADII[rIdx];
+      const ringHits = [];
+      for (let dIdx = 0; dIdx < GEO_SURFACE_RING_DIRS.length; dIdx++) {
+        const dir = GEO_SURFACE_RING_DIRS[dIdx];
+        const sample = probeSingleRingPoint(
+          game, candidates, raycaster, hits, tmpNormal,
+          rx + dir[0] * radius, ry, rz + dir[1] * radius, offY, splitY
+        );
+        if (sample) ringHits.push(sample);
+      }
+      const picked = pickRingCandidate(ringHits, hasPrev, cache.surfaceY);
+      if (picked) return picked;
+    }
+    return null;
+  }
+
   Object.assign(AirplaneGame.prototype, {
   // 조명 설정 (주간 쨍한 태양광 & 난반사 억제 & 야간 달빛 & 1024 고속 섀도우 맵)
   initLights() {
@@ -1249,8 +1355,17 @@
         return null;
       }
       const simH = this.terrainProvider.getHeight(worldX, worldZ);
-      if (!Number.isFinite(simH) || simH <= 10.0) return null;
-      const terrainY = 2.12 + simH;
+      if (!Number.isFinite(simH)) return null;
+      const tileCache = this._geoTilesSurfaceCache;
+      const demBias = Number.isFinite(tileCache?.demBias) ? tileCache.demBias : 0;
+      const adjustedSimH = simH + demBias;
+      if (adjustedSimH <= 10.0) return null;
+      const hasTileGround = Boolean(
+        tileCache?.valid && !tileCache.isBelowSurface && Number.isFinite(tileCache.surfaceY)
+        && Math.hypot(worldX - tileCache.x, worldZ - tileCache.z) <= 80
+        && !(this.getGeoTilesFlattenFactor(worldX, worldZ) > 0.05)
+      );
+      const terrainY = hasTileGround ? Math.min(2.12 + adjustedSimH, tileCache.surfaceY) : (2.12 + adjustedSimH);
       if (worldY <= terrainY) {
         return { collider: { name: '산악 지형' }, terrainY };
       }
@@ -1428,29 +1543,40 @@
     const rz = simZ + offZ;
 
     const candidates = this._collectNearbyGeoTileMeshes(rx, ry, rz, 6, 360);
-    if (candidates.length === 0) {
-      cache.valid = false;
-      return null;
-    }
-
     const raycaster = this._geoTileRaycaster || (this._geoTileRaycaster = new THREE.Raycaster());
     const hits = this._geoTileRayHits || (this._geoTileRayHits = []);
     const tmpNormal = this._geoTileHitNormal || (this._geoTileHitNormal = new THREE.Vector3());
     hits.length = 0;
 
-    const startOffsetUp = 220;
-    const maxRayDist = 560;
-    raycaster.ray.origin.set(rx, ry + startOffsetUp, rz);
-    raycaster.ray.direction.set(0, -1, 0);
-    raycaster.near = 0;
-    raycaster.far = maxRayDist;
+    if (candidates.length > 0) {
+      const startOffsetUp = 220;
+      const maxRayDist = 560;
+      raycaster.ray.origin.set(rx, ry + startOffsetUp, rz);
+      raycaster.ray.direction.set(0, -1, 0);
+      raycaster.near = 0;
+      raycaster.far = maxRayDist;
 
-    for (let i = 0; i < candidates.length; i++) {
-      candidates[i].raycast(raycaster, hits);
+      for (let i = 0; i < candidates.length; i++) {
+        candidates[i].raycast(raycaster, hits);
+      }
     }
     if (hits.length === 0) {
-      cache.valid = false;
-      return null;
+      const ringHit = sampleGeoTilesFallbackRing(this, simX, simY, simZ, rx, ry, rz, offY, cache);
+      if (!ringHit) {
+        return handleGeoSurfaceMiss(cache, simX, simZ);
+      }
+      cache.valid = true;
+      cache.x = simX;
+      cache.z = simZ;
+      cache.surfaceY = ringHit.surfaceY;
+      cache.normalX = ringHit.normalX;
+      cache.normalY = ringHit.normalY;
+      cache.normalZ = ringHit.normalZ;
+      cache.isBelowSurface = false;
+      cache.highestBelowY = ringHit.surfaceY;
+      cache.lowestAboveY = null;
+      updateGeoDemBias(this, cache, simX, simZ, ringHit.surfaceY, ringHit.normalY, false);
+      return cache;
     }
 
     let highestBelowHit = null;
@@ -1476,8 +1602,7 @@
 
     const activeHit = highestBelowHit || lowestAboveHit;
     if (!activeHit) {
-      cache.valid = false;
-      return null;
+      return handleGeoSurfaceMiss(cache, simX, simZ);
     }
     const isBelowSurface = Boolean(!highestBelowHit && lowestAboveHit);
     const surfaceY = highestBelowHit ? highestBelowY : lowestAboveY;
@@ -1493,6 +1618,7 @@
     cache.isBelowSurface = isBelowSurface;
     cache.highestBelowY = highestBelowHit ? highestBelowY : null;
     cache.lowestAboveY = lowestAboveHit ? lowestAboveY : null;
+    updateGeoDemBias(this, cache, simX, simZ, surfaceY, tmpNormal.y, isBelowSurface);
     return cache;
   },
 
