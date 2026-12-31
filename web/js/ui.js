@@ -60,7 +60,10 @@
 
   function updateHeadingAndClockHud(game) {
     if (game.scoreDisplay) game.scoreDisplay.textContent = game.score;
-    if (game.paxDisplay) game.paxDisplay.textContent = `${game.passengers}명`;
+    if (game.paxDisplay) {
+      const cap = getAircraftPassengerCapacity(game);
+      game.paxDisplay.textContent = cap <= 0 ? '0명 (단독)' : `${game.passengers}명`;
+    }
 
     let headingDeg = null;
     let cardinal = '';
@@ -135,6 +138,37 @@
     return registry ? registry.get(type ?? game?.currentPlaneType) : null;
   }
 
+  function getAircraftPassengerCapacity(game, type) {
+    const desc = getUiAircraftDesc(game, type);
+    const cap = desc?.cabin?.capacity;
+    return Number.isFinite(cap) ? Math.max(0, cap) : 180;
+  }
+
+  function syncPassengerCapacityUI(game, type) {
+    const capacity = getAircraftPassengerCapacity(game, type);
+    game.passengers = capacity;
+    if (game.paxDisplay) {
+      game.paxDisplay.textContent = capacity > 0 ? `${capacity}명` : '0명 (단독)';
+    }
+    if (typeof document !== 'undefined') {
+      const paxBadge = document.getElementById('pax-reaction-badge');
+      if (paxBadge) {
+        paxBadge.textContent = capacity > 0
+          ? `👥 탑승 승객 ${capacity}명 (정원 ${capacity}명) 실시간 반응`
+          : '🛩️ 단독 조종 기체 (승객 정원 0명)';
+      }
+      const paxBox = document.getElementById('passenger-reaction-box');
+      if (paxBox && capacity <= 0) paxBox.classList.add('hidden');
+      const deplaneBtn = document.getElementById('deplane-btn');
+      if (deplaneBtn) {
+        deplaneBtn.textContent = capacity > 0
+          ? `🚪 승객 ${capacity}명 하선 시작하기 (Enter)`
+          : '🚪 비행 임무 완료하기 (Enter)';
+      }
+    }
+    return capacity;
+  }
+
   function resetFlightSessionForPlace(game) {
     game.placePickerPanel?.classList.add('hidden');
     game.overlay?.classList.add('hidden');
@@ -156,7 +190,7 @@
     if (engBtnText) engBtnText.textContent = '엔진 ON';
     if (engBtn) engBtn.classList.remove('engine-off-btn');
     game.hullIntegrity = 100;
-    game.passengers = 285;
+    syncPassengerCapacityUI(game);
     game.gearExtended = false;
     game.gearPhase = 'UP';
     game.gearPhaseTimer = 0.0;
@@ -308,6 +342,7 @@
 
     const prevPlaneType = this.currentPlaneType;
     this.currentPlaneType = type;
+    syncPassengerCapacityUI(this, type);
     if (!(options && options.skipPersist) && typeof this.persistPlaneType === 'function') {
       this.persistPlaneType();
     }
@@ -356,6 +391,7 @@
     this.scoreDisplay = document.getElementById('score-display');
     this.phaseDisplay = document.getElementById('flight-phase-display');
     this.paxDisplay = document.getElementById('pax-display');
+    syncPassengerCapacityUI(this, this.currentPlaneType);
     this.timeDisplay = document.getElementById('time-display');
     this.speedBar = document.getElementById('speed-bar');
     this.speedVal = document.getElementById('speed-val');
@@ -781,7 +817,7 @@
     if (engBtnText) engBtnText.textContent = '엔진 ON';
     if (engBtn) engBtn.classList.remove('engine-off-btn');
     this.hullIntegrity = 100;
-    this.passengers = 285;
+    syncPassengerCapacityUI(this);
     this.groundY = (this.currentPlaneType === 'ancestor') ? 1.65 : 6.84;
     this.gearExtended = true;
     this.gearPhase = 'DOWN';
@@ -880,7 +916,7 @@
     if (engBtnText) engBtnText.textContent = '엔진 ON';
     if (engBtn) engBtn.classList.remove('engine-off-btn');
     this.hullIntegrity = 100;
-    this.passengers = 285;
+    syncPassengerCapacityUI(this);
     this.groundY = (this.currentPlaneType === 'ancestor') ? 1.65 : 6.84;
     this.gearExtended = true;
     this.gearPhase = 'DOWN';
@@ -916,9 +952,12 @@
     this.updateFlapsUI();
     this.updateSpoilerUI();
     this.updateReverserUI();
-    this.showPopup(isFromDest 
-      ? '📢 새 승객 285명 탑승 완료! 다음 비행 임무를 시작합니다. 0~9 키로 출력을 올려 이동하세요.' 
-      : '📢 승객 285명 탑승 완료! 0~9 키로 출력을 올려 유도로(황색선)로 이동하세요.');
+    const boardedPax = this.passengers;
+    this.showPopup(boardedPax > 0
+      ? (isFromDest
+        ? `📢 새 승객 ${boardedPax}명 탑승 완료! 다음 비행 임무를 시작합니다. 0~9 키로 출력을 올려 이동하세요.`
+        : `📢 승객 ${boardedPax}명 탑승 완료! 0~9 키로 출력을 올려 유도로(황색선)로 이동하세요.`)
+      : '📢 단독 조종 기체 준비 완료! 0~9 키로 출력을 올려 유도로(황색선)로 이동하세요.');
     this.startJetSound();
   },
   // 로비 페이즈 시작: 상공 순항 (Selected destination or place)
@@ -1083,7 +1122,7 @@
     if (engBtnText) engBtnText.textContent = '엔진 ON';
     if (engBtn) engBtn.classList.remove('engine-off-btn');
     this.hullIntegrity = 100;
-    this.passengers = 285;
+    syncPassengerCapacityUI(this);
     this.gearExtended = opts.gearDown === true;
     this.gearPhase = this.gearExtended ? 'DOWN' : 'UP';
     this.gearPhaseTimer = 0.0;
@@ -1190,7 +1229,7 @@
     if (engBtn) engBtn.classList.remove('engine-off-btn');
 
     this.hullIntegrity = 100;
-    this.passengers = 285;
+    syncPassengerCapacityUI(this);
     this.gearExtended = false;
     this.gearPhase = 'UP';
     this.gearPhaseTimer = 0.0;
@@ -1254,7 +1293,7 @@
     if (engBtn) engBtn.classList.remove('engine-off-btn');
 
     this.hullIntegrity = 100;
-    this.passengers = 285;
+    syncPassengerCapacityUI(this);
     this.gearExtended = false;
     this.gearPhase = 'UP';
     this.gearPhaseTimer = 0.0;
@@ -2329,6 +2368,11 @@
         const engShutdownBtn = document.getElementById('gate-engine-shutdown-btn');
         const deplaneBtn = document.getElementById('deplane-btn');
 
+        if (deplaneBtn) {
+          deplaneBtn.textContent = this.passengers > 0
+            ? `🚪 승객 ${this.passengers}명 하선 시작하기 (Enter)`
+            : '🚪 비행 임무 완료하기 (Enter)';
+        }
         if (engBadge) {
           if (this.isEngineOff) {
             engBadge.textContent = '완전 정지 (OFF)';
@@ -2464,13 +2508,21 @@
     this.throttle = 0;
     this.stopJetSound();
     this.playCautionChime();
-    this.showPopup('🚪 게이트 1번 탑승교 연결 완료! 엔진 정지 확인. 승객 285명이 하선(Deplaning) 중입니다.');
+    const initialPax = Math.max(0, Number.isFinite(this.passengers) ? this.passengers : getAircraftPassengerCapacity(this));
+    if (initialPax <= 0) {
+      this.showPopup('🚪 게이트 1번 도착 및 엔진 정지 확인! 단독 비행 임무를 완료합니다.');
+      this.completeFlightMission();
+      return;
+    }
+
+    this.showPopup(`🚪 게이트 1번 탑승교 연결 완료! 엔진 정지 확인. 승객 ${initialPax}명이 하선(Deplaning) 중입니다.`);
     this.triggerPassengerReaction('deplaning');
 
-    // 승객 하선 애니메이션 카운트다운
-    let remainingPax = this.passengers;
+    // 승객 하선 애니메이션 카운트다운 (기종별 정원에 비례한 스텝)
+    let remainingPax = initialPax;
+    const stepPax = Math.max(1, Math.ceil(initialPax / 7));
     const deplaneInterval = setInterval(() => {
-      remainingPax = Math.max(0, remainingPax - 45);
+      remainingPax = Math.max(0, remainingPax - stepPax);
       this.passengers = remainingPax;
       if (this.paxDisplay) this.paxDisplay.textContent = `${this.passengers}명 (하기 중)`;
       if (remainingPax <= 0) {
@@ -2508,6 +2560,13 @@
       md500: 'MD 500 헬리콥터'
     };
     const planeName = names[this.currentPlaneType] || '항공기';
+    const capacity = getAircraftPassengerCapacity(this);
+    const paxSummaryHtml = capacity > 0
+      ? `<span style="color:#10b981; font-weight:700;">${capacity}명 전원 안전 하선 완료 (만족도 100%)</span>`
+      : '<span style="color:#10b981; font-weight:700;">단독 조종 기체 (승객 0명 · 안전 도착)</span>';
+    const nextLabel = capacity > 0
+      ? `🛫 다음 비행 임무 준비하기 (새 승객 ${capacity}명 탑승)`
+      : '🛫 다음 비행 임무 준비하기';
 
     setTimeout(() => {
       this.showLobbyResult({
@@ -2519,16 +2578,16 @@
               • <strong>운항 노선:</strong> 김해국제공항 (RKPK/PUS) ➔ 인천국제공항 (RKSI/ICN) [${Math.round(window.AirportIndicators.routeDistanceKm)}km 대륙 횡단 정기편]<br>
               • <strong>운항 기종:</strong> ${planeName}<br>
               • <strong>비행 시간:</strong> ${m}분 ${s}초<br>
-              • <strong>승객 수송:</strong> <span style="color:#10b981; font-weight:700;">285명 전원 안전 하선 완료 (만족도 100%)</span><br>
+              • <strong>승객 수송:</strong> ${paxSummaryHtml}<br>
               • <strong>최종 운항 점수:</strong> <span style="color:#f59e0b; font-weight:800;">${this.score}점</span> (+2,000점 정시 도착 보너스 포함)
             </div>
           </div>
           <div style="font-size:13px; color:#94a3b8; line-height:1.6;">
-            승객들이 탑승교를 통해 모두 터미널로 들어갔습니다.<br>
-            새로운 승객 탑승 및 기체 정비를 마치고 <strong>다음 비행 임무</strong>를 시작하세요!
+            ${capacity > 0 ? '승객들이 탑승교를 통해 모두 터미널로 들어갔습니다.<br>' : ''}
+            기체 정비를 마치고 <strong>다음 비행 임무</strong>를 시작하세요!
           </div>
         `,
-        primaryLabel: '🛫 다음 비행 임무 준비하기 (새 승객 285명 탑승)',
+        primaryLabel: nextLabel,
         phaseLabel: '다음 이륙'
       });
     }, 600);

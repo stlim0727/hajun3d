@@ -6,15 +6,105 @@
 (function() {
   'use strict';
 
+  function resolveCabinState(game) {
+    const reg = game?.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
+    const cabin = reg?.getCabinProfile?.(game?.currentPlaneType);
+    const capacity = Math.max(0, Number.isFinite(cabin?.capacity) ? cabin.capacity : 180);
+    const onboard = capacity <= 0
+      ? 0
+      : (Number.isFinite(game?.passengers) ? Math.max(0, Math.min(Math.round(game.passengers), capacity)) : capacity);
+    return {
+      capacity,
+      onboard,
+      maxRow: Math.max(0, cabin?.maxRow || 0),
+      seatLetters: typeof cabin?.seatLetters === 'string' ? cabin.seatLetters : 'ABCDEF',
+      hasCabinCrew: Boolean(cabin ? cabin.hasCabinCrew : true),
+      hasPremiumCabin: Boolean(cabin ? cabin.hasPremiumCabin : false)
+    };
+  }
+
+  function formatPaxBadge(cabinState) {
+    if (cabinState.capacity <= 0) return '🛩️ 단독 조종 기체 (승객 정원 0명)';
+    if (cabinState.onboard !== cabinState.capacity) {
+      return `👥 탑승 승객 ${cabinState.onboard}/${cabinState.capacity}명 실시간 반응`;
+    }
+    return `👥 탑승 승객 ${cabinState.onboard}명 (정원 ${cabinState.capacity}명) 실시간 반응`;
+  }
+
+  function adaptSeatCode(rawRow, rawLetter, cabinState) {
+    if (cabinState.capacity <= 0) return '조종석';
+    const parsedRow = Math.max(1, parseInt(rawRow, 10) || 1);
+    if (cabinState.maxRow <= 0 || !cabinState.seatLetters) {
+      const seatCount = Math.max(1, cabinState.onboard || cabinState.capacity);
+      const seatNum = ((parsedRow - 1) % seatCount) + 1;
+      return `${seatNum}번 좌석`;
+    }
+    const row = ((parsedRow - 1) % cabinState.maxRow) + 1;
+    const letters = cabinState.seatLetters;
+    const letter = letters.includes(rawLetter)
+      ? rawLetter
+      : letters[(rawLetter.charCodeAt(0) - 65) % letters.length];
+    return `${String(row).padStart(2, '0')}${letter}`;
+  }
+
+  function adaptDialogueForCabin(dialogueText, cabinState) {
+    if (typeof dialogueText !== 'string' || !dialogueText) return '';
+    const countLabel = `${cabinState.onboard}명`;
+    let adapted = dialogueText.replace(/285명/g, countLabel);
+    adapted = adapted.replace(/(\[[^\]]*?)\b(\d{1,2})([A-K])\b/g, (_, prefix, row, letter) => (
+      `${prefix}${adaptSeatCode(row, letter, cabinState)}`
+    ));
+    adapted = adapted.replace(/\b(\d{1,2})([A-K])(?=\s*(?:좌석|비즈니스|일등석|창가|승객|어린이|여행객|VIP))/g, (_, row, letter) => (
+      adaptSeatCode(row, letter, cabinState)
+    ));
+    adapted = adapted.replace(/(\[[^\]]*?)(\d{1,2})열/g, (_, prefix, row) => {
+      if (cabinState.maxRow <= 0) return `${prefix}창가`;
+      const clampedRow = ((Math.max(1, parseInt(row, 10) || 1) - 1) % cabinState.maxRow) + 1;
+      return `${prefix}${clampedRow}열`;
+    });
+    if (!cabinState.hasCabinCrew) {
+      const crewReplacement = cabinState.capacity >= 10 ? '안전 요원' : '동승객';
+      adapted = adapted
+        .replace(/객실 승무원 긴급 방송/g, `${crewReplacement} 긴급 안내`)
+        .replace(/객실 승무원 방송/g, `${crewReplacement} 안내`)
+        .replace(/객실 승무원/g, crewReplacement);
+    }
+    if (!cabinState.hasPremiumCabin) {
+      adapted = adapted
+        .replace(/일등석 VIP/g, '앞좌석 승객')
+        .replace(/비즈니스석/g, '앞좌석 승객');
+    }
+    if (cabinState.capacity <= 6) {
+      adapted = adapted
+        .replace(/\[객실 승객/g, '[동승객')
+        .replace(/\[객실 일동/g, '[동승객 일동')
+        .replace(/\[객실 (\d+명)/g, '[동승객 $1');
+    }
+    return adapted;
+  }
+
+  function hidePassengerReactionBox() {
+    if (typeof document === 'undefined') return;
+    document.getElementById('passenger-reaction-box')?.classList?.add('hidden');
+  }
+
   Object.assign(AirplaneGame.prototype, {
   triggerMovementPassengerReaction(motionType, kmh, alt) {
+    const cabinState = resolveCabinState(this);
+    if (cabinState.capacity <= 0 || cabinState.onboard <= 0) {
+      hidePassengerReactionBox();
+      return;
+    }
+
     const movementDialoguePool = {
       STALL_PANIC: [
         "🚨 [객실 285명 극심한 공포] '꺄아아악! 비행기 속도가 뚝 떨어지더니 아래로 곤두박질쳐요! 실속이다!'",
         "😱 [14A 승객 비명] '양력을 잃었어! 자유낙하하고 있어요! 기장님 제발 스로틀 끝까지 올리고 기수 내려주세요!'",
         "💺 [객실 승무원 긴급 방송] '승객 여러분! 전원 머리를 숙이고 충격 방지 자세(Brace)를 유지하십시오! 실속 급강하 중입니다!'",
         "📉 [22C 승객] '고도계가 미친 듯이 곤두박질친다! 바다가 무섭게 다가와요! 하준 기장님 살려주세요!'",
-        "🙏 [가족 승객들 울음] '엔진 파워 최대로 올려주세요! 우리 모두 살고 싶어요!'"
+        "🙏 [가족 승객들 울음] '엔진 파워 최대로 올려주세요! 우리 모두 살고 싶어요!'",
+        "⚠️ [객실 승객들] '어? 비행기가 부들부들 떨려요! 기장님 속도 올려주세요!'",
+        "😨 [15B 승객] '스티크 셰이커 진동 온다! 하준 기장님 기수 숙이고 파워 업!'"
       ],
       WINDSHEAR_PANIC: [
         "🌪️ [객실 285명 절규] '으아아악! 몸이 천장으로 솟구칠 것 같아요! 강력한 하강 기류다!'",
@@ -91,10 +181,6 @@
       TAKEOFF_ACCEL: [
         "🛫 [승객 285명] '우와아아! 이륙 가속이다! 활주로를 총알처럼 질주 중!'",
         "🔥 [15D 승객] '몸이 시트에 파묻힌다! 제트 엔진 파워 풀가동!'"
-      ],
-      STALL_PANIC: [
-        "⚠️ [객실 승객들] '어? 비행기가 부들부들 떨려요! 기장님 속도 올려주세요!'",
-        "😨 [15B 승객] '스티크 셰이커 진동 온다! 하준 기장님 기수 숙이고 파워 업!'"
       ],
       SMOOTH_CRUISE: [
         "☕ [09B 승객] '구름 위를 미끄러지듯 날아가네요. 커피 한 잔 마시며 힐링 중~'",
@@ -185,7 +271,10 @@
       if (isAtc && info) {
         paText.textContent = `"📡 ${info.short || info.icao} 타워(${info.towerMHz}MHz) 송신 대기 중 — 하준 001편으로 말씀하세요!"`;
       } else {
-        paText.textContent = '"기장님, 지금 마이크로 편하게 말씀하세요! 승객 285명이 실시간 AI로 반응합니다."';
+        const cabinState = resolveCabinState(this);
+        paText.textContent = cabinState.capacity <= 0
+          ? '"단독 조종 기체(승객 정원 0명)입니다. 관제탑(ATC) 무전 모드를 이용해보세요!"'
+          : `"기장님, 지금 마이크로 편하게 말씀하세요! 탑승 승객 ${cabinState.onboard}명(정원 ${cabinState.capacity}명)이 실시간 AI로 반응합니다."`;
       }
     }
   },
@@ -608,6 +697,16 @@
     const paText = document.getElementById('pa-speech-text');
     if (paText) paText.textContent = `"${text}"`;
 
+    const cabinState = resolveCabinState(this);
+    if (cabinState.capacity <= 0) {
+      const preview = text.length > 18 ? `${text.slice(0, 18)}...` : text;
+      this.displayPassengerDialogue(
+        `🛩️ [단독 조종 기체 (정원 0명)] "탑승 승객이 없는 1인승 기체입니다. 기장님 안내('${preview}')가 조종석에 울려 퍼집니다!"`,
+        { allowZeroPax: true }
+      );
+      return;
+    }
+
     // 문장 의도(Intent) 분석
     let intent = 'GENERAL';
     const lower = text.toLowerCase();
@@ -859,10 +958,24 @@
     this.displayPassengerDialogue(selected);
   },
 
-  displayPassengerDialogue(dialogueText) {
+  displayPassengerDialogue(dialogueText, options = {}) {
     const box = document.getElementById('passenger-reaction-box');
     const bubble = document.getElementById('pax-bubble');
     if (!box || !bubble) return;
+
+    const cabinState = resolveCabinState(this);
+    const allowZeroPax = Boolean(options && options.allowZeroPax);
+    if ((cabinState.capacity <= 0 || (cabinState.onboard <= 0 && this.flightPhase !== 'DEPLANING')) && !allowZeroPax) {
+      box.classList.add('hidden');
+      return;
+    }
+
+    const badge = document.getElementById('pax-reaction-badge') || box.querySelector?.('.pax-badge');
+    if (badge) badge.textContent = formatPaxBadge(cabinState);
+
+    const renderedText = (allowZeroPax && cabinState.capacity <= 0)
+      ? dialogueText
+      : adaptDialogueForCabin(dialogueText, cabinState);
 
     box.classList.remove('hidden');
     // 통통 튀는 AI 반응 팝업 애니메이션 리트리거
@@ -870,7 +983,7 @@
     void box.offsetWidth; // DOM Reflow
     box.classList.add('pax-pop');
 
-    bubble.textContent = dialogueText;
+    bubble.textContent = renderedText;
 
     if (this.passengerReactionTimer) clearTimeout(this.passengerReactionTimer);
     // 마이크가 켜져 있는 동안에는 대화가 길게 유지되어 상호작용 체감 향상
@@ -883,6 +996,12 @@
   },
 
   triggerPassengerReaction(type) {
+    const cabinState = resolveCabinState(this);
+    if (cabinState.capacity <= 0 || (cabinState.onboard <= 0 && type !== 'deplaning')) {
+      hidePassengerReactionBox();
+      return;
+    }
+
     const defaultReactions = {
       pa_start: "🎙️ [객실 285명] '어? 기장님 안내 방송 나온다! 다들 조용히 하고 들어보자!'",
       voice_active: "🗣️ [승객들] '쉿! 조종실에서 하준 기장님이 말씀하고 계셔! 집중해봐!'",

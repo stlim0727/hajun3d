@@ -151,6 +151,30 @@
     });
   }
 
+  function resolveDefaultCapacity(capabilities) {
+    if (capabilities.isVintage) return 0;
+    if (capabilities.isHelicopter) return 4;
+    if (capabilities.isAmphibious) return 18;
+    return 180;
+  }
+
+  function buildCabinProfile(rawCabin, capabilities) {
+    const c = rawCabin || {};
+    const defaultCap = resolveDefaultCapacity(capabilities);
+    const capacity = Math.max(0, Math.round(Number.isFinite(c.capacity) ? c.capacity : defaultCap));
+    const defaultMaxRow = capacity >= 30 ? Math.max(1, Math.ceil(capacity / 6)) : 0;
+    const maxRow = Math.max(0, Math.round(Number.isFinite(c.maxRow) ? c.maxRow : defaultMaxRow));
+    const fallbackLetters = maxRow > 0 ? 'ABCDEF' : '';
+    const seatLetters = typeof c.seatLetters === 'string' ? c.seatLetters : fallbackLetters;
+    return Object.freeze({
+      capacity,
+      maxRow,
+      seatLetters,
+      hasCabinCrew: typeof c.hasCabinCrew === 'boolean' ? c.hasCabinCrew : capacity >= 30,
+      hasPremiumCabin: typeof c.hasPremiumCabin === 'boolean' ? c.hasPremiumCabin : capacity >= 200,
+    });
+  }
+
   function normalizeDescriptor(raw) {
     const id = String(raw.id).toLowerCase();
     const category = raw.category || 'jet';
@@ -166,6 +190,7 @@
         defaultRegCode: meta.defaultRegCode || 'RESCUE-01',
         displayTitle: meta.displayTitle || id.toUpperCase(),
       }),
+      cabin: buildCabinProfile(raw.cabin, capabilities),
       geometry: buildGeometry(raw.geometry, capabilities.isHelicopter),
       capabilities,
       spawn: buildSpawnProfile(raw.spawn, capabilities),
@@ -242,6 +267,14 @@
       };
     }
 
+    getCabinProfile(type) {
+      return this.get(type).cabin;
+    }
+
+    getPassengerCapacity(type) {
+      return this.get(type).cabin.capacity;
+    }
+
     resolveHelicopterConfig(type, f3dCore) {
       const d = this.get(type);
       if (!d.capabilities.isHelicopter || !f3dCore) return null;
@@ -262,6 +295,7 @@
       aliases: ['a320_simplified', 'a320_detailed', 'airbus_a320'],
       category: 'jet',
       metadata: { defaultRegCode: 'HL8031', displayTitle: 'AIRBUS A320' },
+      cabin: { capacity: 180, maxRow: 30, seatLetters: 'ABCDEF', hasCabinCrew: true, hasPremiumCabin: false },
       geometry: { wingspanM: 35.80, lengthM: 37.57, waterShadowSpanM: 34 },
       glbNormalize: { targetLengthM: 37.6, alignMode: 'center', yOffset: 1.83, yawRad: Math.PI },
       audio: { avionicsKey: 'airbus' },
@@ -273,6 +307,7 @@
       aliases: ['airbus_a350'],
       category: 'jet',
       metadata: { defaultRegCode: 'HL8500', displayTitle: 'AIRBUS A350-900 XWB' },
+      cabin: { capacity: 325, maxRow: 42, seatLetters: 'ABCDEFGHK', hasCabinCrew: true, hasPremiumCabin: true },
       geometry: { wingspanM: 64.75, lengthM: 66.80, waterShadowSpanM: 58 },
       glbNormalize: { targetLengthM: 66.8, alignMode: 'center', yOffset: 5.26, yawRad: Math.PI },
       audio: { avionicsKey: 'airbus' },
@@ -283,6 +318,7 @@
       aliases: ['b738', 'b737_800'],
       category: 'jet',
       metadata: { defaultRegCode: 'HL8378', displayTitle: 'BOEING 737-800' },
+      cabin: { capacity: 189, maxRow: 32, seatLetters: 'ABCDEF', hasCabinCrew: true, hasPremiumCabin: false },
       geometry: { wingspanM: 35.80, lengthM: 39.47, waterShadowSpanM: 34 },
       glbNormalize: { targetLengthM: 39.5, alignMode: 'center', yOffset: 1.2, yawRad: 0 },
       audio: { avionicsKey: 'boeing' },
@@ -293,6 +329,7 @@
       aliases: ['b737_max'],
       category: 'jet',
       metadata: { defaultRegCode: 'HL8378', displayTitle: 'BOEING 737 MAX 8' },
+      cabin: { capacity: 189, maxRow: 32, seatLetters: 'ABCDEF', hasCabinCrew: true, hasPremiumCabin: false },
       geometry: { wingspanM: 35.92, lengthM: 39.52, waterShadowSpanM: 34 },
       glbNormalize: { targetLengthM: 39.5, alignMode: 'center', yOffset: 1.2, yawRad: 0 },
       audio: { avionicsKey: 'boeing' },
@@ -302,6 +339,7 @@
       flight3dId: 'B738',
       category: 'jet',
       metadata: { defaultRegCode: 'HL7237', displayTitle: 'BOEING 737-200 ADV' },
+      cabin: { capacity: 115, maxRow: 20, seatLetters: 'ABCDEF', hasCabinCrew: true, hasPremiumCabin: false },
       geometry: { wingspanM: 28.35, lengthM: 30.53, waterShadowSpanM: 34 },
       capabilities: { hasGravelKit: true },
       landingTolerance: {
@@ -317,6 +355,7 @@
       flight3dId: 'B747',
       category: 'jet',
       metadata: { defaultRegCode: 'HL7472', displayTitle: 'BOEING 747-400' },
+      cabin: { capacity: 416, maxRow: 55, seatLetters: 'ABCDEFGHK', hasCabinCrew: true, hasPremiumCabin: true },
       geometry: { wingspanM: 64.44, lengthM: 70.66, waterShadowSpanM: 58 },
       damageProfile: { tailClipYRatio: 0.46 },
       glbNormalize: { targetLengthM: 70.6, alignMode: 'center', yOffset: 1.2, yawRad: 0 },
@@ -328,6 +367,7 @@
       flight3dId: 'DC10',
       category: 'jet',
       metadata: { defaultRegCode: 'HL7310', displayTitle: 'McDONNELL DOUGLAS DC-10' },
+      cabin: { capacity: 285, maxRow: 38, seatLetters: 'ABCDEFGHJ', hasCabinCrew: true, hasPremiumCabin: true },
       geometry: { wingspanM: 50.40, lengthM: 55.35, waterShadowSpanM: 48 },
       damageProfile: { tailClipYRatio: 0.56 },
       glbNormalize: { targetLengthM: 55.5, alignMode: 'center', yOffset: 3.69, yawRad: 0 },
@@ -339,6 +379,7 @@
       flight3dId: 'MD80',
       category: 'jet',
       metadata: { defaultRegCode: 'HL7204', displayTitle: 'MD-80 TWIN JET' },
+      cabin: { capacity: 155, maxRow: 28, seatLetters: 'ABCDE', hasCabinCrew: true, hasPremiumCabin: false },
       geometry: { wingspanM: 32.82, lengthM: 45.06, waterShadowSpanM: 34 },
       glbNormalize: { targetLengthM: 45.1, alignMode: 'center', yOffset: 1.2, yawRad: 0 },
       audio: { avionicsKey: 'mcdonnell' },
@@ -349,6 +390,7 @@
       flight3dId: 'CONCORDE',
       category: 'jet',
       metadata: { defaultRegCode: 'F-BTSC', displayTitle: 'CONCORDE SST' },
+      cabin: { capacity: 100, maxRow: 25, seatLetters: 'ABCD', hasCabinCrew: true, hasPremiumCabin: true },
       geometry: { wingspanM: 25.60, lengthM: 61.66, waterShadowSpanM: 34 },
       capabilities: { hasFlaps: false },
       glbNormalize: { targetLengthM: 62.1, alignMode: 'center', yOffset: 1.2, yawRad: 0 },
@@ -365,6 +407,7 @@
       aliases: ['cl215'],
       category: 'amphibian',
       metadata: { defaultRegCode: 'RESCUE-01', displayTitle: 'CANADAIR CL-215' },
+      cabin: { capacity: 18, maxRow: 6, seatLetters: 'ABC', hasCabinCrew: false, hasPremiumCabin: false },
       geometry: { wingspanM: 28.60, lengthM: 19.82, waterShadowSpanM: 29 },
       capabilities: { isAmphibious: true, isFixedGear: true },
       spawn: { cruiseSpeedMs: 75 },
@@ -380,6 +423,7 @@
       flight3dId: 'ATR72',
       category: 'turboprop',
       metadata: { defaultRegCode: 'HL5210', displayTitle: 'ATR 72-600' },
+      cabin: { capacity: 72, maxRow: 18, seatLetters: 'ABCD', hasCabinCrew: true, hasPremiumCabin: false },
       geometry: { wingspanM: 27.05, lengthM: 27.17, waterShadowSpanM: 34 },
       capabilities: { canFeatherProp: true },
       glbNormalize: { targetLengthM: 27.2, alignMode: 'bottom', yOffset: -6.84, yawRad: Math.PI },
@@ -390,6 +434,7 @@
       flight3dId: 'ANCESTOR',
       category: 'piston',
       metadata: { defaultRegCode: 'RESCUE-01', displayTitle: '1903 WRIGHT FLYER' },
+      cabin: { capacity: 0, maxRow: 0, seatLetters: '', hasCabinCrew: false, hasPremiumCabin: false },
       geometry: { wingspanM: 12.29, lengthM: 6.43, gearDownClearanceM: 1.0, gearUpClearanceM: 1.0, waterShadowSpanM: 24 },
       capabilities: { isVintage: true, isFixedGear: true, hasFlaps: false },
       spawn: { cruiseSpeedMs: 55 },
@@ -412,6 +457,7 @@
       flight3dId: 'MD500',
       category: 'helicopter',
       metadata: { defaultRegCode: 'HL9500', displayTitle: 'MD 500 HELICOPTER' },
+      cabin: { capacity: 4, maxRow: 0, seatLetters: '', hasCabinCrew: false, hasPremiumCabin: false },
       geometry: { wingspanM: 8.04, lengthM: 9.40, gearDownClearanceM: 1.26, gearUpClearanceM: 1.26, waterShadowSpanM: 9.5, skidBottomY: -1.378 },
       capabilities: { isFixedGear: true, hasFlaps: false },
       spawn: { cruiseSpeedMs: 50 },

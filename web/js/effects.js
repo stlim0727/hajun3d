@@ -46,6 +46,16 @@
     game.updateCameraFromPhysics?.(0, 0.016);
   }
 
+  function resolveActivePaxCount(game) {
+    const reg = game?.aircraftRegistry || globalThis.DEFAULT_AIRCRAFT_REGISTRY;
+    const capacity = reg?.getPassengerCapacity?.(game?.currentPlaneType);
+    if (Number.isFinite(capacity)) {
+      if (capacity <= 0) return 0;
+      return Number.isFinite(game?.passengers) ? Math.max(0, Math.min(game.passengers, capacity)) : capacity;
+    }
+    return Number.isFinite(game?.passengers) ? Math.max(0, game.passengers) : 180;
+  }
+
   function isCompactCrashAircraft(game) {
     const reg = game.aircraftRegistry || globalThis.DEFAULT_AIRCRAFT_REGISTRY;
     const caps = reg?.get?.(game.currentPlaneType)?.capabilities;
@@ -1439,12 +1449,10 @@
   },
 
   // ----------------------------------------------------------------
-  // 사고 강도 정밀 분석 및 인명 피해 집계 시스템 (Crash Severity & Casualty Analyzer)
+  // 사고 강도 정밀 분석 시스템 (Crash Severity & Impact Analyzer)
   // - 충돌 당시 속도, 수직 강하율, 충격 대상 및 추정 충격 가속도(G-Force) 분석
-  // - 탑승객 285명의 피해(사망, 중상, 경상, 무사 구조)를 정밀 산출
   // ----------------------------------------------------------------
   analyzeCrashSeverity(cause, impactKmh, sinkRate) {
-    const totalPassengers = 285;
     const isObstacle = cause.includes('건물') || cause.includes('충돌') || cause.includes('정면');
     const isWater = cause.includes('바다') || cause.includes('수면') || cause.includes('해상');
 
@@ -1454,9 +1462,10 @@
     if (isWater && impactKmh > 200) estimatedG *= 1.25; // 고속 수면 충돌 표면장력 충격 증폭
     estimatedG = parseFloat(Math.max(4.5, estimatedG).toFixed(1));
 
-    // 충격 운동에너지 (MJ, 약 150톤 제트 여객기 기준)
+    // 충격 운동에너지 (MJ, 기종별 중량 기준)
     const velocityMs = impactKmh / 3.6;
-    const kineticEnergy = Math.max(12, Math.round(0.5 * 150000 * (velocityMs * velocityMs) / 1000000));
+    const specMass = this.getAircraftSpecs?.(this.currentPlaneType)?.mass || 150000;
+    const kineticEnergy = Math.max(1, Math.round(0.5 * specMass * (velocityMs * velocityMs) / 1000000));
 
     let severityGrade = 1;
     let gradeTitle = 'GRADE 1 (파국적 전파 파괴)';
@@ -1464,36 +1473,21 @@
     let severityColor = '#ef4444';
     let finding = '';
 
-    let fatalities = 0;
-    let seriousInjuries = 0;
-    let minorInjuries = 0;
-    let unharmed = 0;
-
     if (estimatedG >= 40 || impactKmh >= 320 || (isObstacle && impactKmh >= 160)) {
-      // 1등급: 파국적 전파 파괴 (Catastrophic Obliteration)
+      // 1등급: 파국적 전파 파괴 (Catastrophic Airframe Loss)
       severityGrade = 1;
-      gradeTitle = 'GRADE 1: 파국적 전파 파괴 (Catastrophic Obliteration)';
+      gradeTitle = 'GRADE 1: 파국적 기체 파손 (Catastrophic Airframe Loss)';
       severityPercent = Math.min(100, Math.round(92 + (estimatedG - 40) * 0.35));
       severityColor = '#ef4444';
-
-      fatalities = Math.min(285, 276 + Math.floor(Math.random() * 10)); // 276~285명
-      seriousInjuries = Math.min(285 - fatalities, Math.floor(Math.random() * 8));
-      minorInjuries = Math.min(285 - fatalities - seriousInjuries, Math.floor(Math.random() * 3));
-      unharmed = totalPassengers - (fatalities + seriousInjuries + minorInjuries);
-      finding = `시속 ${impactKmh}km/h(충격 ${estimatedG}G, 충격에너지 ${kineticEnergy}MJ)의 극단적 충격력으로 기체 프레임과 객실 룸이 산산조각 분해되며 대폭발이 일어났습니다.`;
+      finding = `시속 ${impactKmh}km/h(충격 ${estimatedG}G, 충격에너지 ${kineticEnergy}MJ)의 극단적 충격력으로 기체 프레임과 동체 구조가 크게 파손되었습니다.`;
 
     } else if (estimatedG >= 25 || impactKmh >= 210) {
-      // 2등급: 대형 기체 분쇄 참사 (Severe Airframe Breakup)
+      // 2등급: 대형 기체 분쇄 (Severe Airframe Breakup)
       severityGrade = 2;
-      gradeTitle = 'GRADE 2: 대형 기체 분쇄 (Severe Airframe Breakup)';
+      gradeTitle = 'GRADE 2: 대형 기체 파손 (Severe Airframe Breakup)';
       severityPercent = Math.round(72 + ((estimatedG - 25) / 15) * 18);
       severityColor = '#f97316';
-
-      fatalities = 175 + Math.floor(Math.random() * 45); // 175~219명
-      seriousInjuries = 40 + Math.floor(Math.random() * 25); // 40~64명
-      minorInjuries = Math.min(285 - fatalities - seriousInjuries, 15 + Math.floor(Math.random() * 20));
-      unharmed = totalPassengers - (fatalities + seriousInjuries + minorInjuries);
-      finding = `고속 격돌로 주익 연료 탱크가 파열되고 중앙 동체가 두 동강 났습니다. 기체 후미 일부 좌석에서 소수의 생존자가 기적적으로 구조되었습니다.`;
+      finding = `고속 격돌로 주익 연료 탱크와 중앙 동체 구조가 크게 손상되었습니다. 긴급 비상 정지 및 구조 절차가 가동되었습니다.`;
 
     } else if (estimatedG >= 13 || impactKmh >= 130) {
       // 3등급: 중형 구조 파손 (Heavy Structural Damage)
@@ -1501,30 +1495,15 @@
       gradeTitle = 'GRADE 3: 중형 구조 파손 (Heavy Structural Damage)';
       severityPercent = Math.round(42 + ((estimatedG - 13) / 12) * 26);
       severityColor = '#f59e0b';
-
-      fatalities = 25 + Math.floor(Math.random() * 40); // 25~64명
-      seriousInjuries = 75 + Math.floor(Math.random() * 45); // 75~119명
-      minorInjuries = 65 + Math.floor(Math.random() * 35); // 65~99명
-      unharmed = totalPassengers - (fatalities + seriousInjuries + minorInjuries);
-      finding = `강한 하강 강하율(${sinkRate.toFixed(1)}m/s)과 지면 충돌로 동체 하부가 압착되었으나, 캐빈 내 안전벨트 및 완충 시트 덕분에 과반수 승객이 생존했습니다.`;
+      finding = `강한 수직 강하율(${sinkRate.toFixed(1)}m/s)과 지면 충돌로 동체 하부와 착륙장치 구조가 크게 손상되었습니다.`;
 
     } else {
-      // 4등급: 저속 경질 불시착 (Survivable Hard Impact)
+      // 4등급: 저속 경질 불시착 (Hard Impact Damage)
       severityGrade = 4;
-      gradeTitle = 'GRADE 4: 연성 충돌 및 경질 불시착 (Survivable Hard Impact)';
+      gradeTitle = 'GRADE 4: 연성 충돌 및 경질 불시착 (Hard Impact)';
       severityPercent = Math.max(18, Math.round(18 + (estimatedG / 13) * 22));
       severityColor = '#eab308';
-
-      fatalities = Math.floor(Math.random() * 6); // 0~5명
-      seriousInjuries = 25 + Math.floor(Math.random() * 30); // 25~54명
-      minorInjuries = 110 + Math.floor(Math.random() * 40); // 110~149명
-      unharmed = totalPassengers - (fatalities + seriousInjuries + minorInjuries);
-      finding = `비교적 저속(시속 ${impactKmh}km/h)에서 충돌하여 기체 외피 파손에 그쳤으며, 신속한 비상탈출 슬라이드 전개로 대부분의 승객이 안전하게 대피했습니다.`;
-    }
-
-    // 승객 285명 오차 보정
-    if (fatalities + seriousInjuries + minorInjuries + unharmed !== totalPassengers) {
-      unharmed = Math.max(0, totalPassengers - (fatalities + seriousInjuries + minorInjuries));
+      finding = `비교적 저속(시속 ${impactKmh}km/h)에서 충돌하여 기체 외피 및 착륙장치 파손에 그쳤으며, 비상 정지 절차가 완료되었습니다.`;
     }
 
     return {
@@ -1537,12 +1516,7 @@
       gradeTitle,
       severityPercent,
       severityColor,
-      finding,
-      fatalities,
-      seriousInjuries,
-      minorInjuries,
-      unharmed,
-      totalPassengers
+      finding
     };
   },
 
@@ -1585,31 +1559,6 @@
           </div>
           <div class="sev-bar-bg">
             <div class="sev-bar-fill" style="width:${report.severityPercent}%; background:${report.severityColor};"></div>
-          </div>
-        </div>
-
-        <div class="casualty-box">
-          <div class="cas-header">
-            <span>👥 탑승객 285명 피해자 집계 현황</span>
-            <small>긴급 인명 구조 현황</small>
-          </div>
-          <div class="cas-cards-grid">
-            <div class="cas-card fatal">
-              <div class="cas-count">${report.fatalities}명</div>
-              <div class="cas-label">사망 (Fatal)</div>
-            </div>
-            <div class="cas-card serious">
-              <div class="cas-count">${report.seriousInjuries}명</div>
-              <div class="cas-label">중상 (Serious)</div>
-            </div>
-            <div class="cas-card minor">
-              <div class="cas-count">${report.minorInjuries}명</div>
-              <div class="cas-label">경상 (Minor)</div>
-            </div>
-            <div class="cas-card unharmed">
-              <div class="cas-count">${report.unharmed}명</div>
-              <div class="cas-label">무사 구조 (Unharmed)</div>
-            </div>
           </div>
         </div>
 
@@ -1664,9 +1613,12 @@
     // 거대한 다단계 화염구 & 충격파 & 짙은 연기 기둥 분출
     this.createMassiveExplosion(this.planeGroup.position);
 
-    // 긴급 속보 팝업 및 승객 절규 표출
-    this.showPopup(`🚨 [사고 분석] 충격 ${report.estimatedG}G! 사망 ${report.fatalities}명, 부상 ${report.seriousInjuries + report.minorInjuries}명, 무사 ${report.unharmed}명`);
-    this.displayPassengerDialogue(`💥 [객실 탑승객 285명] "쿵!! (충격 ${report.estimatedG}G로 기체 대폭발! 사망 ${report.fatalities}명, 부상 ${report.seriousInjuries + report.minorInjuries}명 발생!)"`);
+    // 긴급 속보 팝업 및 (탑승 승객이 있는 기종에 한해) 객실 반응 표출
+    this.showPopup(`🚨 [사고 분석] ${report.cause} · 충격 ${report.estimatedG}G (강도 ${report.severityPercent}%)`);
+    const paxCount = resolveActivePaxCount(this);
+    if (paxCount > 0) {
+      this.displayPassengerDialogue(`💥 [객실 승객 ${paxCount}명] "쿵!! 충격 ${report.estimatedG}G 발생! 비상 대피 절차를 시작합니다!"`);
+    }
 
     beginCrashSiteOverview(this, false, {
       title: '🚨 CRASH INVESTIGATION REPORT',
@@ -1735,12 +1687,15 @@
     this.spawnAirframeDebris(this.planeGroup.position, this.planeGroup.rotation);
     this.createMassiveWaterGeyser(this.planeGroup.position);
 
-    // 긴급 속보 팝업 및 승객 절규 표출
-    this.showPopup(`🚨 [해상 사고 분석] 충격 ${report.estimatedG}G! 사망 ${report.fatalities}명, 부상 ${report.seriousInjuries + report.minorInjuries}명, 무사 ${report.unharmed}명`);
-    this.displayPassengerDialogue(`🌊 [객실 탑승객 285명] "바다로 격돌!! (충격 ${report.estimatedG}G! 사망 ${report.fatalities}명, 부상 ${report.seriousInjuries + report.minorInjuries}명 발생!)"`);
+    // 긴급 속보 팝업 및 (탑승 승객이 있는 기종에 한해) 객실 반응 표출
+    this.showPopup(`🚨 [해상 사고 분석] ${report.cause} · 충격 ${report.estimatedG}G (강도 ${report.severityPercent}%)`);
+    const paxCount = resolveActivePaxCount(this);
+    if (paxCount > 0) {
+      this.displayPassengerDialogue(`🌊 [객실 승객 ${paxCount}명] "수면 충돌!! 충격 ${report.estimatedG}G! 구명조끼를 착용하고 비상 대피합니다!"`);
+    }
 
     beginCrashSiteOverview(this, true, {
-      title: '🌊 SEA IMPACT & CASUALTY REPORT',
+      title: '🌊 SEA IMPACT INVESTIGATION REPORT',
       html: this.renderCrashReportHTML(report),
       primaryLabel: '게이트에서 다시 시작 🔄',
       phaseLabel: '다시 이륙'

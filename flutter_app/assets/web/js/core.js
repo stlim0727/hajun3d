@@ -147,7 +147,7 @@ class AirplaneGame {
 
     // 운항 상태 (FLIGHT PHASES)
     this.flightPhase = 'BOARDING'; // BOARDING, TAXI_OUT, TAKEOFF_RUN, CLIMB_CRUISE, APPROACH, TOUCHDOWN, TAXI_IN
-    this.passengers = 285;
+    this.passengers = this.aircraftRegistry?.getPassengerCapacity?.(this.currentPlaneType) ?? 180;
     this.score = 0;
     this.startTime = 0;
     this.isPlaying = false;
@@ -491,6 +491,7 @@ class AirplaneGame {
       if (savedPlane && allowedPlanes.includes(savedPlane)) {
         this.currentPlaneType = savedPlane;
       }
+      this.passengers = this.aircraftRegistry?.getPassengerCapacity?.(this.currentPlaneType) ?? 180;
       globalThis.CockpitPov?.applySavedToGame(this, this.currentPlaneType);
     } catch (_) {
       // Storage may be unavailable in restricted WebView contexts.

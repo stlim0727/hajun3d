@@ -12,6 +12,7 @@
   const AIRCRAFT_SPECS_DB = {
       a320: {
         name: 'Airbus A320-200',
+        passengerCapacity: 180,
         emptyWeightKg: 42600, // OEW (kg)
         mtowKg: 77000,        // MTOW (kg)
         mass: 68000,          // Typical Takeoff Mass (kg)
@@ -42,6 +43,7 @@
       },
       a350: {
         name: 'Airbus A350-900 XWB',
+        passengerCapacity: 325,
         emptyWeightKg: 142400,// OEW (kg)
         mtowKg: 280000,       // MTOW (kg)
         mass: 240000,         // Typical Long-Haul Takeoff Mass (kg)
@@ -72,6 +74,7 @@
       },
       b737: {
         name: 'Boeing 737-800',
+        passengerCapacity: 189,
         emptyWeightKg: 41413, // OEW (kg)
         mtowKg: 79010,        // MTOW (kg)
         mass: 66000,          // Typical Takeoff Mass (kg)
@@ -102,6 +105,7 @@
       },
       b747: {
         name: 'Boeing 747-400',
+        passengerCapacity: 416,
         emptyWeightKg: 179014,// OEW 394,150 lb
         mtowKg: 396893,       // MTOW 875,000 lb
         mass: 320000,         // Typical Long-Haul Takeoff Mass (kg)
@@ -132,6 +136,7 @@
       },
       dc10: {
         name: 'McDonnell Douglas DC-10-30',
+        passengerCapacity: 285,
         emptyWeightKg: 121563,// OEW 267,990 lb
         mtowKg: 259460,       // MTOW 572,000 lb
         mass: 215000,         // Typical Takeoff Mass (kg)
@@ -162,6 +167,7 @@
       },
       md80: {
         name: 'McDonnell Douglas MD-82',
+        passengerCapacity: 155,
         emptyWeightKg: 37300, // OEW ~82,200 lb
         mtowKg: 67812,        // MTOW 149,500 lb
         mass: 58000,          // Typical Takeoff Mass (kg)
@@ -192,6 +198,7 @@
       },
       b737_200: {
         name: 'Boeing 737-200 Gravel Kit (Unpaved STOL)',
+        passengerCapacity: 115,
         gravelKit: true,
         emptyWeightKg: 28150, // OEW + Gravel Kit deflector/vortex dissipator reinforcement
         mtowKg: 52390,        // MTOW 115,500 lb
@@ -223,6 +230,7 @@
       },
       b737_max8: {
         name: 'Boeing 737 MAX 8',
+        passengerCapacity: 189,
         emptyWeightKg: 45070, // OEW ~99,360 lb
         mtowKg: 82191,        // MTOW 181,200 lb
         mass: 71500,          // Typical Takeoff Mass (kg)
@@ -253,6 +261,7 @@
       },
       concorde: {
         name: 'Aérospatiale/BAC Concorde',
+        passengerCapacity: 100,
         emptyWeightKg: 78700, // OEW 173,500 lb
         mtowKg: 185070,       // MTOW 408,000 lb
         mass: 150000,         // Typical Takeoff Mass (kg)
@@ -283,6 +292,7 @@
       },
       amphibian: {
         name: 'Canadair CL-215 Amphibian',
+        passengerCapacity: 18,
         emptyWeightKg: 12220, // OEW 26,941 lb
         mtowKg: 19731,        // Land MTOW 43,500 lb (Water: 17,100 kg / 37,700 lb)
         mass: 17100,          // Typical Operating Mass (kg)
@@ -313,6 +323,7 @@
       },
       atr72: {
         name: 'ATR 72-600',
+        passengerCapacity: 72,
         emptyWeightKg: 13600, // OEW (kg)
         mtowKg: 23000,        // MTOW (kg)
         mass: 21000,          // Typical Takeoff Mass (kg)
@@ -343,6 +354,7 @@
       },
       ancestor: {
         name: '1903 Wright Flyer',
+        passengerCapacity: 0,
         emptyWeightKg: 274,   // 605 lb empty without pilot
         mtowKg: 340,          // ~750 lb gross with pilot
         mass: 338,            // 745 lb loaded weight
@@ -373,6 +385,7 @@
       },
       md500: {
         name: 'MD 500 Helicopter',
+        passengerCapacity: 4,
         type: 'helicopter',
         category: 'helicopter',
         isHelicopter: true,
