@@ -203,9 +203,26 @@
     return ll;
   }
 
-  function getGroundFloorY() {
+  function getGroundFloorY(x, z) {
+    const gs = root.GroundSurface;
+    const isGlobalTiles = Boolean(
+      gs && typeof gs.isGlobalLiveTilesAnchor === 'function' && gs.isGlobalLiveTilesAnchor(game)
+    );
+    if (gs && typeof gs.resolveSurface === 'function' && Number.isFinite(x) && Number.isFinite(z)) {
+      const surf = gs.resolveSurface(game, x, z, { ignoreCustomHook: true, fallbackMode: 'none' });
+      if (surf && Number.isFinite(surf.worldY) && !surf.isWater) {
+        return surf.worldY;
+      }
+    }
+    if (isGlobalTiles) {
+      const cache = game && game._geoTilesSurfaceCache;
+      if (cache && cache.valid && Number.isFinite(cache.surfaceY)) {
+        return cache.surfaceY;
+      }
+      return 0.0;
+    }
     if (game && Number.isFinite(game.groundY)) {
-      return Math.max(0, game.groundY - 4.7);
+      return game.groundY - 4.7;
     }
     return 2.12;
   }
@@ -216,15 +233,17 @@
     const a = anchor();
     const base = simBase();
     const local = geodesy.wgs84ToGame(ac.lat, ac.lon, a);
+    const x = local.x + base.x;
+    const z = local.z + (base.z || 0);
     const groundRef = Number(a.height) || 0;
-    const groundY = getGroundFloorY();
+    const groundY = getGroundFloorY(x, z);
     const rawY = ac.onGround
       ? groundY
       : Math.max(groundY, (Number(ac.altM) || 0) - groundRef + groundY);
     return {
-      x: local.x + base.x,
+      x,
       y: rawY,
-      z: local.z + (base.z || 0),
+      z,
     };
   }
 
@@ -735,8 +754,10 @@
       const { vx, vz } = headingToWorldVelocity(ac.headingDeg, ac.onGround ? 0 : (ac.speedMs || 0));
       const targetX = track.anchorPos.x + vx * elapsedSec;
       const targetZ = track.anchorPos.z + vz * elapsedSec;
-      const groundY = getGroundFloorY();
-      const targetY = Math.max(groundY, track.anchorPos.y + (ac.onGround ? 0 : (ac.verticalRateMs || 0) * elapsedSec));
+      const groundY = getGroundFloorY(targetX, targetZ);
+      const targetY = ac.onGround
+        ? groundY
+        : Math.max(groundY, track.anchorPos.y + (ac.verticalRateMs || 0) * elapsedSec);
 
       const p = track.node.position;
       p.x += (targetX - p.x) * alpha;
