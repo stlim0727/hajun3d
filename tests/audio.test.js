@@ -164,6 +164,7 @@ function loadAudioSubsystem(windowOverrides = {}) {
   vm.createContext(sandbox);
   sandbox.globalThis = sandbox;
   vm.runInContext(readFileSync('web/js/aircraft_registry.js', 'utf8'), sandbox);
+  vm.runInContext(readFileSync('web/js/audio_nodes.js', 'utf8'), sandbox);
   vm.runInContext(readFileSync('web/js/flight_dynamics.js', 'utf8'), sandbox);
   vm.runInContext(code, sandbox);
 

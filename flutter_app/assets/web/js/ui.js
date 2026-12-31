@@ -774,58 +774,41 @@
       if (typeof window.LocationPicker.recordRecent === 'function') window.LocationPicker.recordRecent(selectedPlace);
       if (typeof window.LocationPicker.syncLobbyLabel === 'function') window.LocationPicker.syncLobbyLabel(selectedPlace);
     }
-    const needsDefaultRetarget = this.defaultGeoAnchor && this.geoAnchor && (
-      this.geoAnchor.lat !== this.defaultGeoAnchor.lat
-      || this.geoAnchor.lon !== this.defaultGeoAnchor.lon
-      || (typeof this.isGimhaeGlbAligned === 'function' && !this.isGimhaeGlbAligned())
-    );
-    if (needsDefaultRetarget) {
-      if (typeof this.retargetGeo === 'function' && (this.geoLayer || this.geoIonToken)) {
-        this.retargetGeo(this.defaultGeoAnchor, {
-          simAnchor: { x: 160, y: 0, z: 1600 },
-          flatZones: [
-            { minX: -900, maxX: 900, minZ: -2600, maxZ: 2600, height: 0, blendMargin: 500 },
-            { minX: -2400, maxX: 2200, minZ: -49500, maxZ: -40500, height: 0, blendMargin: 1400 }
-          ]
-        });
-      } else {
-        Object.assign(this.geoAnchor, this.defaultGeoAnchor);
-        if (window.GEO_ANCHOR) Object.assign(window.GEO_ANCHOR, this.defaultGeoAnchor);
-        if (window.GEO_SIM_ANCHOR) {
-          window.GEO_SIM_ANCHOR.x = 160;
-          window.GEO_SIM_ANCHOR.z = 0;
-        }
-      }
+    const sessionMod = typeof globalThis !== 'undefined' ? globalThis.FlightSessionState : null;
+    if (sessionMod) {
+      sessionMod.retargetDefaultGimhaeIfNeeded(this);
+      sessionMod.resetFlightSessionState(this, {
+        isJejuFlyover: false,
+        gearDown: true,
+        updateGroundY: true,
+        resetStartTime: true,
+        clearGpws: true,
+      });
+    } else {
+      this.isJejuFlyover = false;
+      this.showGateActionPrompt(false);
+      this.isPlaying = true;
+      this.isDestroyed = false;
+      this.isBellySliding = false;
+      this.resetPartialDamageState?.();
+      this.isWaterLanding = false;
+      this.waterSuccessShown = false;
+      this.currentEmergency = null;
+      this.resetTailstrikeState?.();
+      this.emergencyBonusGiven = false;
+      this.isEngineOff = false;
+      this.isJetwayDocked = false;
+      this.hullIntegrity = 100;
+      this.groundY = getUiAircraftDesc(this)?.capabilities?.isVintage ? 1.65 : 6.84;
+      this.gearExtended = true;
+      this.gearPhase = 'DOWN';
+      this.gearPhaseTimer = 0.0;
+      this.updateGearUI('DOWN', 'gear-down');
+      this.startTime = Date.now();
+      this.isStalling = false;
+      this.clearGPWS();
     }
-    this.isJejuFlyover = false;
-    this.showGateActionPrompt(false);
-    this.isPlaying = true;
-    this.isDestroyed = false;
-    this.isBellySliding = false;
-    if (typeof this.resetPartialDamageState === 'function') {
-      this.resetPartialDamageState();
-    }
-    this.isWaterLanding = false;
-    this.waterSuccessShown = false;
-    this.currentEmergency = null;
-    if (typeof this.resetTailstrikeState === 'function') this.resetTailstrikeState();
-    this.emergencyBonusGiven = false;
-    this.isEngineOff = false;
-    this.isJetwayDocked = false;
-    const engBtnText = document.getElementById('engine-status-text');
-    const engBtn = document.getElementById('engine-shutdown-btn');
-    if (engBtnText) engBtnText.textContent = '엔진 ON';
-    if (engBtn) engBtn.classList.remove('engine-off-btn');
-    this.hullIntegrity = 100;
     syncPassengerCapacityUI(this);
-    this.groundY = (this.currentPlaneType === 'ancestor') ? 1.65 : 6.84;
-    this.gearExtended = true;
-    this.gearPhase = 'DOWN';
-    this.gearPhaseTimer = 0.0;
-    this.updateGearUI('DOWN', 'gear-down');
-    this.startTime = Date.now();
-    this.isStalling = false;
-    this.clearGPWS();
 
     const isFromDest = (typeof window !== 'undefined' && window.RouteModel && this.planeGroup)
       ? window.RouteModel.isFromDestination(this.selectedDestinationIcao || 'RKSI', this.planeGroup.position.x, this.planeGroup.position.z, !this.geoLayer)
@@ -873,58 +856,41 @@
       this.startAtPlace({ ...selectedPlace, spawnMode: 'runway' });
       return;
     }
-    const needsDefaultRetarget = this.defaultGeoAnchor && this.geoAnchor && (
-      this.geoAnchor.lat !== this.defaultGeoAnchor.lat
-      || this.geoAnchor.lon !== this.defaultGeoAnchor.lon
-      || (typeof this.isGimhaeGlbAligned === 'function' && !this.isGimhaeGlbAligned())
-    );
-    if (needsDefaultRetarget) {
-      if (typeof this.retargetGeo === 'function' && (this.geoLayer || this.geoIonToken)) {
-        this.retargetGeo(this.defaultGeoAnchor, {
-          simAnchor: { x: 160, y: 0, z: 1600 },
-          flatZones: [
-            { minX: -900, maxX: 900, minZ: -2600, maxZ: 2600, height: 0, blendMargin: 500 },
-            { minX: -2400, maxX: 2200, minZ: -49500, maxZ: -40500, height: 0, blendMargin: 1400 }
-          ]
-        });
-      } else {
-        Object.assign(this.geoAnchor, this.defaultGeoAnchor);
-        if (window.GEO_ANCHOR) Object.assign(window.GEO_ANCHOR, this.defaultGeoAnchor);
-        if (window.GEO_SIM_ANCHOR) {
-          window.GEO_SIM_ANCHOR.x = 160;
-          window.GEO_SIM_ANCHOR.z = 0;
-        }
-      }
+    const sessionMod = typeof globalThis !== 'undefined' ? globalThis.FlightSessionState : null;
+    if (sessionMod) {
+      sessionMod.retargetDefaultGimhaeIfNeeded(this);
+      sessionMod.resetFlightSessionState(this, {
+        isJejuFlyover: false,
+        gearDown: true,
+        updateGroundY: true,
+        resetStartTime: true,
+        clearGpws: true,
+      });
+    } else {
+      this.isJejuFlyover = false;
+      this.showGateActionPrompt(false);
+      this.isPlaying = true;
+      this.isDestroyed = false;
+      this.isBellySliding = false;
+      this.resetPartialDamageState?.();
+      this.isWaterLanding = false;
+      this.waterSuccessShown = false;
+      this.currentEmergency = null;
+      this.resetTailstrikeState?.();
+      this.emergencyBonusGiven = false;
+      this.isEngineOff = false;
+      this.isJetwayDocked = false;
+      this.hullIntegrity = 100;
+      this.groundY = getUiAircraftDesc(this)?.capabilities?.isVintage ? 1.65 : 6.84;
+      this.gearExtended = true;
+      this.gearPhase = 'DOWN';
+      this.gearPhaseTimer = 0.0;
+      this.updateGearUI('DOWN', 'gear-down');
+      this.startTime = Date.now();
+      this.isStalling = false;
+      this.clearGPWS();
     }
-    this.isJejuFlyover = false;
-    this.showGateActionPrompt(false);
-    this.isPlaying = true;
-    this.isDestroyed = false;
-    this.isBellySliding = false;
-    if (typeof this.resetPartialDamageState === 'function') {
-      this.resetPartialDamageState();
-    }
-    this.isWaterLanding = false;
-    this.waterSuccessShown = false;
-    this.currentEmergency = null;
-    if (typeof this.resetTailstrikeState === 'function') this.resetTailstrikeState();
-    this.emergencyBonusGiven = false;
-    this.isEngineOff = false;
-    this.isJetwayDocked = false;
-    const engBtnText = document.getElementById('engine-status-text');
-    const engBtn = document.getElementById('engine-shutdown-btn');
-    if (engBtnText) engBtnText.textContent = '엔진 ON';
-    if (engBtn) engBtn.classList.remove('engine-off-btn');
-    this.hullIntegrity = 100;
     syncPassengerCapacityUI(this);
-    this.groundY = (this.currentPlaneType === 'ancestor') ? 1.65 : 6.84;
-    this.gearExtended = true;
-    this.gearPhase = 'DOWN';
-    this.gearPhaseTimer = 0.0;
-    this.updateGearUI('DOWN', 'gear-down');
-    this.startTime = Date.now();
-    this.isStalling = false;
-    this.clearGPWS();
 
     const isFromDest = (typeof window !== 'undefined' && window.RouteModel && this.planeGroup)
       ? window.RouteModel.isFromDestination(this.selectedDestinationIcao || 'RKSI', this.planeGroup.position.x, this.planeGroup.position.z, !this.geoLayer)

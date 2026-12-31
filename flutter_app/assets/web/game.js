@@ -14,6 +14,31 @@ function debounceAction(actionKey, delayMs = 180) {
   return true;
 }
 
+const hajunCommands = typeof globalThis !== 'undefined' && typeof globalThis.createCommandBus === 'function'
+  ? globalThis.createCommandBus({
+      onError: (commandId, err) => console.error(`Command "${commandId}" failed:`, err),
+    })
+  : null;
+if (typeof window !== 'undefined' && hajunCommands) {
+  window.hajunCommands = hajunCommands;
+}
+
+function bindGameCommand(commandId, methodName, { delayMs = 200, keyOf = null } = {}) {
+  const exec = (payload) => {
+    const key = keyOf ? keyOf(payload) : commandId;
+    if (delayMs > 0 && !debounceAction(key, delayMs)) return;
+    if (!window.airplaneGame) initGame();
+    const fn = window.airplaneGame && window.airplaneGame[methodName];
+    if (typeof fn === 'function') return fn.call(window.airplaneGame, payload);
+    return undefined;
+  };
+  if (hajunCommands) {
+    hajunCommands.register(commandId, exec, { owner: 'core', replace: true });
+    return (payload) => hajunCommands.execute(commandId, payload).value;
+  }
+  return exec;
+}
+
 // Top-level screen state. Every lobby / game / settings transition goes through here.
 const SCREEN_PANELS = {
   lobby: 'overlay-screen',
@@ -353,77 +378,18 @@ window.toggleEmergencyPanel = function() {
   }
 };
 
-window.triggerEmergency = function(type) {
-  if (!debounceAction('triggerEmergency', 200)) return;
-  if (!window.airplaneGame) initGame();
-  if (window.airplaneGame) {
-    window.airplaneGame.triggerEmergency(type);
-  }
-};
-
-window.startDeplaning = function() {
-  if (!debounceAction('startDeplaning', 250)) return;
-  if (!window.airplaneGame) initGame();
-  if (window.airplaneGame) {
-    window.airplaneGame.startDeplaning();
-  }
-};
-
-window.toggleTimeOfDay = function() {
-  if (!debounceAction('toggleTimeOfDay', 200)) return;
-  if (!window.airplaneGame) initGame();
-  if (window.airplaneGame) {
-    window.airplaneGame.toggleTimeOfDay();
-  }
-};
-
-window.toggleLandingGear = function() {
-  if (!debounceAction('toggleLandingGear', 250)) return;
-  if (!window.airplaneGame) initGame();
-  if (window.airplaneGame) {
-    window.airplaneGame.toggleLandingGear();
-  }
-};
-
-window.toggleFlaps = function() {
-  if (!debounceAction('toggleFlaps', 200)) return;
-  if (!window.airplaneGame) initGame();
-  if (window.airplaneGame) {
-    window.airplaneGame.toggleFlaps();
-  }
-};
-
-window.toggleSpoilers = function() {
-  if (!debounceAction('toggleSpoilers', 200)) return;
-  if (!window.airplaneGame) initGame();
-  if (window.airplaneGame) {
-    window.airplaneGame.toggleSpoilers();
-  }
-};
-
-window.toggleReverseThrust = function() {
-  if (!debounceAction('toggleReverseThrust', 200)) return;
-  if (!window.airplaneGame) initGame();
-  if (window.airplaneGame) {
-    window.airplaneGame.toggleReverseThrust();
-  }
-};
-
-window.togglePropFeather = function(mode) {
-  if (!debounceAction(`togglePropFeather_${mode || 'cycle'}`, 160)) return;
-  if (!window.airplaneGame) initGame();
-  if (window.airplaneGame && typeof window.airplaneGame.togglePropFeather === 'function') {
-    window.airplaneGame.togglePropFeather(mode);
-  }
-};
-
-window.toggleCruiseSpeed = function() {
-  if (!debounceAction('toggleCruiseSpeed', 180)) return;
-  if (!window.airplaneGame) initGame();
-  if (window.airplaneGame) {
-    window.airplaneGame.toggleCruiseSpeed();
-  }
-};
+window.triggerEmergency = bindGameCommand('emergency.trigger', 'triggerEmergency', { delayMs: 200 });
+window.startDeplaning = bindGameCommand('session.deplaning', 'startDeplaning', { delayMs: 250 });
+window.toggleTimeOfDay = bindGameCommand('environment.toggleTimeOfDay', 'toggleTimeOfDay', { delayMs: 200 });
+window.toggleLandingGear = bindGameCommand('flight.toggleGear', 'toggleLandingGear', { delayMs: 250 });
+window.toggleFlaps = bindGameCommand('flight.toggleFlaps', 'toggleFlaps', { delayMs: 200 });
+window.toggleSpoilers = bindGameCommand('flight.toggleSpoilers', 'toggleSpoilers', { delayMs: 200 });
+window.toggleReverseThrust = bindGameCommand('flight.toggleReverser', 'toggleReverseThrust', { delayMs: 200 });
+window.togglePropFeather = bindGameCommand('flight.togglePropFeather', 'togglePropFeather', {
+  delayMs: 160,
+  keyOf: (mode) => `togglePropFeather_${mode || 'cycle'}`,
+});
+window.toggleCruiseSpeed = bindGameCommand('flight.toggleCruiseSpeed', 'toggleCruiseSpeed', { delayMs: 180 });
 
 window.toggleMicrophone = function() {
   if (!debounceAction('toggleMicrophone', 250)) return;

@@ -3,6 +3,44 @@
  * Manages main loop, class definition, Three.js instance, and core properties.
  */
 
+const fixedStepTimingMap = new WeakMap();
+
+function getFixedStepTiming(game) {
+  let state = fixedStepTimingMap.get(game);
+  if (!state && typeof globalThis !== 'undefined' && globalThis.PhysicsTiming) {
+    const { FixedStepClock, RenderPose } = globalThis.PhysicsTiming;
+    state = {
+      clock: new FixedStepClock({ fixedDt: 1 / 120, maxFrameDelta: 0.05, maxSubsteps: 8 }),
+      renderPose: new RenderPose(),
+    };
+    fixedStepTimingMap.set(game, state);
+  }
+  return state || null;
+}
+
+function stepFixedActiveFlightPhysics(game, dt) {
+  const timing = getFixedStepTiming(game);
+  if (!timing || !game.planeGroup) {
+    if (game.currentEmergency) game.updateEmergency(dt);
+    game.updateFlightPhysics(dt);
+    return;
+  }
+  if (timing.renderPose.initialized) {
+    timing.renderPose.restoreAuthoritative(game.planeGroup);
+  } else {
+    timing.renderPose.reset(game.planeGroup.position, game.planeGroup.quaternion);
+  }
+  const { steps, alpha } = timing.clock.advance(dt, (fixedDt) => {
+    timing.renderPose.capturePrevious(game.planeGroup.position, game.planeGroup.quaternion);
+    if (game.currentEmergency) game.updateEmergency(fixedDt);
+    game.updateFlightPhysics(fixedDt);
+    timing.renderPose.captureAuthoritative(game.planeGroup.position, game.planeGroup.quaternion);
+  });
+  if (steps > 0) {
+    timing.renderPose.applyInterpolated(game.planeGroup, alpha);
+  }
+}
+
 function bindDomainEventSubscribers(game) {
   if (!game?.eventBus) return;
   game.eventBus.on('flight:liftoff', ({ aircraftName }) => {
@@ -1409,17 +1447,19 @@ class AirplaneGame {
     }
 
     if (this.isFixed) {
+      getFixedStepTiming(this)?.clock.reset();
+      if (this.planeGroup) getFixedStepTiming(this)?.renderPose.reset(this.planeGroup.position, this.planeGroup.quaternion);
       this.updateControlSurfaces(dt);
       this.updateLandingGearAnimation(dt);
       this.updateHUD();
       this.updateCameraFromPhysics(0, dt);
     } else if (this.isPlaying && !this.isDestroyed && !this.screenPaused) {
       if (this._aircraftModelPending) {
+        getFixedStepTiming(this)?.clock.reset();
         this.updateHUD();
         this.updateCameraFromPhysics((this.speed || 0) * 280, dt);
       } else {
-        if (this.currentEmergency) this.updateEmergency(dt);
-        this.updateFlightPhysics(dt);
+        stepFixedActiveFlightPhysics(this, dt);
         this.updateControlSurfaces(dt);
         this.updateLandingGearAnimation(dt);
         const currentKmh = this.speed * 280;
@@ -1437,6 +1477,8 @@ class AirplaneGame {
         }
       }
     } else {
+      getFixedStepTiming(this)?.clock.reset();
+      if (this.planeGroup) getFixedStepTiming(this)?.renderPose.reset(this.planeGroup.position, this.planeGroup.quaternion);
       stepInactiveOrDestroyedFrame(this, dt);
     }
 

@@ -20,6 +20,16 @@
   };
 
   const audioRouters = new WeakMap();
+  const audioNodeSets = new WeakMap();
+
+  function getAudioNodeSet(game) {
+    let set = audioNodeSets.get(game);
+    if (!set) {
+      set = {};
+      audioNodeSets.set(game, set);
+    }
+    return set;
+  }
 
   function getDescriptor(game, type) {
     const registry = game?.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
@@ -42,32 +52,37 @@
       }
       this.audioCtx = context || new AudioCtx();
 
-      // 1. Master Dynamics Compressor (스튜디오 마스터링 리미터 - 터치다운/폭발/다중 경보 시 클리핑/디스토션 원천 차단)
-      this.compressor = this.audioCtx.createDynamicsCompressor();
-      this.compressor.threshold.setValueAtTime(-12, this.audioCtx.currentTime);
-      this.compressor.knee.setValueAtTime(8, this.audioCtx.currentTime);
-      this.compressor.ratio.setValueAtTime(6, this.audioCtx.currentTime);
-      this.compressor.attack.setValueAtTime(0.002, this.audioCtx.currentTime);
-      this.compressor.release.setValueAtTime(0.18, this.audioCtx.currentTime);
+      // 1-3. 마스터링 리미터 & 엔진 버스 (AudioNodes.MasterMixerChain 컴포지션 위임)
+      const MixerClass = typeof globalThis !== 'undefined' && globalThis.AudioNodes?.MasterMixerChain;
+      if (MixerClass) {
+        const mixer = new MixerClass(this.audioCtx, { soundEnabled: this.soundEnabled });
+        this.compressor = mixer.compressor;
+        this.makeupGain = mixer.makeupGain;
+        this.masterGain = mixer.masterGain;
+        this.engineBus = mixer.engineBus;
+        getAudioNodeSet(this).mixer = mixer;
+      } else {
+        this.compressor = this.audioCtx.createDynamicsCompressor();
+        this.compressor.threshold.setValueAtTime(-12, this.audioCtx.currentTime);
+        this.compressor.knee.setValueAtTime(8, this.audioCtx.currentTime);
+        this.compressor.ratio.setValueAtTime(6, this.audioCtx.currentTime);
+        this.compressor.attack.setValueAtTime(0.002, this.audioCtx.currentTime);
+        this.compressor.release.setValueAtTime(0.18, this.audioCtx.currentTime);
 
-      // 2. Makeup Gain (유니티 출력단)
-      this.makeupGain = this.audioCtx.createGain();
-      this.makeupGain.gain.setValueAtTime(1.0, this.audioCtx.currentTime);
+        this.makeupGain = this.audioCtx.createGain();
+        this.makeupGain.gain.setValueAtTime(1.0, this.audioCtx.currentTime);
 
-      // 3. Master Gain Node (전체 볼륨 및 무음 처리)
-      this.masterGain = this.audioCtx.createGain();
-      const initialGain = this.soundEnabled ? 1.0 : 0.0;
-      this.masterGain.gain.setValueAtTime(initialGain, this.audioCtx.currentTime);
+        this.masterGain = this.audioCtx.createGain();
+        this.masterGain.gain.setValueAtTime(this.soundEnabled ? 1.0 : 0.0, this.audioCtx.currentTime);
 
-      // 신호 체인: 모든 음원 -> masterGain -> compressor -> makeupGain -> destination
-      this.masterGain.connect(this.compressor);
-      this.compressor.connect(this.makeupGain);
-      this.makeupGain.connect(this.audioCtx.destination);
+        this.masterGain.connect(this.compressor);
+        this.compressor.connect(this.makeupGain);
+        this.makeupGain.connect(this.audioCtx.destination);
 
-      // 엔진 전용 버스: 전체 엔진음 레벨 및 카메라 시점 감쇠를 한곳에서 제어
-      this.engineBus = this.audioCtx.createGain();
-      this.engineBus.gain.setValueAtTime(1.0, this.audioCtx.currentTime);
-      this.engineBus.connect(this.masterGain);
+        this.engineBus = this.audioCtx.createGain();
+        this.engineBus.gain.setValueAtTime(1.0, this.audioCtx.currentTime);
+        this.engineBus.connect(this.masterGain);
+      }
 
       // 4. 모바일/블루투스 오디오 경로 변경 및 일시정지 상태 복구 리스너
       if (typeof this.audioCtx.onstatechange !== 'undefined') {
@@ -552,47 +567,49 @@
       this.updateJetSynth(now, isRunning);
     }
 
-    // 3. 고속 공기역학 풍절음 (IAS 비속도 및 스포일러 난류 연동 — 엔진 정지/활공 중에도 유지)
+    // 3. 고속 공기역학 풍절음 (AudioNodes.WindSlipstreamNode 위임)
+    const nodes = getAudioNodeSet(this);
+    const WindClass = typeof globalThis !== 'undefined' && globalThis.AudioNodes?.WindSlipstreamNode;
     if (this.cockpitWindFilter && this.cockpitWindGain) {
-      const currentKmh = (this.speed || 0) * 280;
-      const iasKnots = currentKmh / 1.852;
-      const spoilerTurbulence = this.spoilerExtended ? 0.14 * Math.min(1.0, iasKnots / 40.0) : 0.0;
-      const takeoffWindBoost = iasKnots > 35 ? Math.min(0.30, ((iasKnots - 35) / 135.0) * 0.28) : 0.0;
-      const baseWind = Math.min(0.76, Math.pow(iasKnots / 300.0, 1.5) * 0.58 + takeoffWindBoost);
-      const targetWindVol = (this.soundEnabled && !this.isDestroyed && (this.jetSoundActive || this.isEngineOff))
-        ? Math.min(0.85, baseWind + spoilerTurbulence)
-        : 0.0;
-      const targetWindCutoff = 450 + Math.min(3200, iasKnots * 9.5) + (this.spoilerExtended ? 300 : 0);
-      this.cockpitWindFilter.frequency.setTargetAtTime(targetWindCutoff, now, 0.10);
-      this.cockpitWindGain.gain.setTargetAtTime(targetWindVol, now, 0.10);
+      if (WindClass) {
+        if (!nodes.wind || nodes.wind.filter !== this.cockpitWindFilter) {
+          nodes.wind = new WindClass(this.cockpitWindFilter, this.cockpitWindGain);
+        }
+        nodes.wind.update({
+          speedNorm: this.speed || 0,
+          spoilerExtended: Boolean(this.spoilerExtended),
+          active: Boolean(this.soundEnabled && !this.isDestroyed && (this.jetSoundActive || this.isEngineOff)),
+        }, now);
+      } else {
+        const iasKnots = ((this.speed || 0) * 280) / 1.852;
+        const spoilerTurbulence = this.spoilerExtended ? 0.14 * Math.min(1.0, iasKnots / 40.0) : 0.0;
+        const takeoffWindBoost = iasKnots > 35 ? Math.min(0.30, ((iasKnots - 35) / 135.0) * 0.28) : 0.0;
+        const baseWind = Math.min(0.76, Math.pow(iasKnots / 300.0, 1.5) * 0.58 + takeoffWindBoost);
+        const targetWindVol = (this.soundEnabled && !this.isDestroyed && (this.jetSoundActive || this.isEngineOff))
+          ? Math.min(0.85, baseWind + spoilerTurbulence)
+          : 0.0;
+        const targetWindCutoff = 450 + Math.min(3200, iasKnots * 9.5) + (this.spoilerExtended ? 300 : 0);
+        this.cockpitWindFilter.frequency.setTargetAtTime(targetWindCutoff, now, 0.10);
+        this.cockpitWindGain.gain.setTargetAtTime(targetWindVol, now, 0.10);
+      }
     }
 
-    // 4. 활주로/유도로 지상 굴림 럼블 및 저고도 지면/수면 근접 에어 쿠션 사운드
+    // 4. 활주로/유도로 지상 굴림 럼블 및 저고도 지면/수면 근접 에어 쿠션 (AudioNodes.GroundRumbleNode 위임)
+    const RumbleClass = typeof globalThis !== 'undefined' && globalThis.AudioNodes?.GroundRumbleNode;
     if (this.groundRumbleFilter && this.groundRumbleGain) {
       const groundSpeedKmh = this.groundSpeed ? Math.abs(this.groundSpeed * 3.6) : ((this.speed || 0) * 280);
-      if (this.isOnGround && groundSpeedKmh > 3 && this.soundEnabled && !this.isDestroyed && this.jetSoundActive) {
-        const rumbleRatio = Math.min(1.0, groundSpeedKmh / 220.0);
-        const isWater = Boolean(this._isOverWaterSurface);
-        const targetRumbleVol = isWater
-          ? Math.min(0.55, rumbleRatio * 0.45)
-          : Math.min(0.85, 0.12 + Math.pow(rumbleRatio, 0.85) * 0.68);
-        const targetRumbleCutoff = isWater ? (320 + rumbleRatio * 280) : (190 + rumbleRatio * 280);
-        this.groundRumbleFilter.frequency.setTargetAtTime(targetRumbleCutoff, now, 0.08);
-        this.groundRumbleGain.gain.setTargetAtTime(targetRumbleVol, now, 0.08);
-      } else if (!this.isOnGround && this.soundEnabled && !this.isDestroyed && this.jetSoundActive) {
-        const clearance = typeof this._surfaceClearance === 'number' ? this._surfaceClearance : 999;
-        const airSpeedKmh = (this.speed || 0) * 280;
-        if (clearance < 35 && airSpeedKmh > 80) {
-          const prox = 1.0 - clearance / 35;
-          const speedRatio = Math.min(1.0, airSpeedKmh / 360);
-          const isWater = Boolean(this._isOverWaterSurface);
-          const targetVol = prox * speedRatio * (isWater ? 0.19 : 0.13);
-          const targetCutoff = (isWater ? 340 : 240) + prox * 220;
-          this.groundRumbleFilter.frequency.setTargetAtTime(targetCutoff, now, 0.08);
-          this.groundRumbleGain.gain.setTargetAtTime(targetVol, now, 0.08);
-        } else {
-          this.groundRumbleGain.gain.setTargetAtTime(0.0, now, 0.08);
+      if (RumbleClass) {
+        if (!nodes.rumble || nodes.rumble.filter !== this.groundRumbleFilter) {
+          nodes.rumble = new RumbleClass(this.groundRumbleFilter, this.groundRumbleGain);
         }
+        nodes.rumble.update({
+          active: Boolean(this.soundEnabled && !this.isDestroyed && this.jetSoundActive),
+          isOnGround: Boolean(this.isOnGround),
+          groundSpeedKmh,
+          airSpeedKmh: (this.speed || 0) * 280,
+          clearance: typeof this._surfaceClearance === 'number' ? this._surfaceClearance : 999,
+          isWater: Boolean(this._isOverWaterSurface),
+        }, now);
       } else {
         this.groundRumbleGain.gain.setTargetAtTime(0.0, now, 0.08);
       }
