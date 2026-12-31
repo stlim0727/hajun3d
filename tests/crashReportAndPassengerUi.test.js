@@ -207,29 +207,33 @@ test('AircraftRegistry defines realistic passenger capacities and speech reactio
   assert.ok(paxBubble.textContent.includes('0명'));
 });
 
-test('passenger reaction box CSS keeps clear of HUD instruments, telemetry, and mobile controls', () => {
+test('passenger reaction box CSS uses transparent subtitle styling along the bottom edge clear of HUD and controls', () => {
   const css = readFileSync('web/style.css', 'utf8');
 
   const baseMatch = css.match(/\.passenger-reaction-box\s*\{([^}]+)\}/);
   assert.ok(baseMatch, 'Base .passenger-reaction-box rule must exist');
   const baseBlock = baseMatch[1];
   assert.ok(baseBlock.includes('pointer-events: none'), 'Passenger reaction box must not block pointer input');
-  assert.ok(/bottom:\s*178px/.test(baseBlock), 'Desktop passenger reaction box must sit above basic telemetry (bottom: 142px)');
-  assert.ok(/left:\s*0/.test(baseBlock) && /right:\s*0/.test(baseBlock), 'Desktop passenger reaction box must center clear of left instruments');
-  assert.ok(/z-index:\s*4[0-4]\b/.test(baseBlock), 'Passenger reaction box z-index must stay below HUD telemetry/controls');
+  assert.ok(/background:\s*transparent/.test(baseBlock), 'Passenger reaction box must use transparent background');
+  assert.ok(/border:\s*none/.test(baseBlock), 'Passenger reaction box must not draw an opaque border box');
+  assert.ok(/bottom:\s*166px/.test(baseBlock), 'Desktop passenger reaction must hug bottom edge right above basic telemetry');
+  assert.ok(/left:\s*0/.test(baseBlock) && /right:\s*0/.test(baseBlock), 'Desktop passenger reaction must center clear of left instruments');
+  assert.ok(/z-index:\s*4[0-4]\b/.test(baseBlock), 'Passenger reaction z-index must stay below HUD telemetry/controls');
   assert.ok(css.includes('#hud:has(#gate-action-container:not(.hidden)) .passenger-reaction-box'));
 
-  // Mobile portrait must NOT sit at top: 80px (which overlapped target-indicator, instruments, airport-indicators)
+  // Mobile portrait: transparent bottom-edge subtitle above controls, clear of left telemetry & center view
   const portraitSection = css.split('@media (max-width: 768px) and (orientation: portrait)')[1] || '';
   const portraitPax = portraitSection.match(/#passenger-reaction-box\s*\{([^}]+)\}/);
   assert.ok(portraitPax, 'Portrait #passenger-reaction-box rule must exist');
-  assert.equal(/top:\s*80px/.test(portraitPax[1]), false, 'Portrait passenger reaction box must not overlap top HUD at top: 80px');
-  assert.ok(/bottom:\s*calc\(env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*256px\)/.test(portraitPax[1]));
+  assert.equal(/top:\s*80px/.test(portraitPax[1]), false, 'Portrait passenger reaction must not overlap top HUD at top: 80px');
+  assert.ok(/background:\s*transparent/.test(portraitPax[1]), 'Portrait passenger reaction must be transparent');
+  assert.ok(/bottom:\s*calc\(env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*178px\)/.test(portraitPax[1]));
 
-  // Mobile landscape must NOT sit at bottom: 8px (which overlapped brake/rudder controls)
+  // Mobile landscape: transparent bottom-center subtitle right above brake/rudder controls
   const landscapeSection = css.split('@media (orientation: landscape) and (max-height: 550px)')[1] || '';
   const landscapePax = landscapeSection.match(/#passenger-reaction-box\s*\{([^}]+)\}/);
   assert.ok(landscapePax, 'Landscape #passenger-reaction-box rule must exist');
-  assert.equal(/bottom:\s*8px/.test(landscapePax[1]), false, 'Landscape passenger reaction box must not overlap bottom brake/rudder controls');
-  assert.ok(/bottom:\s*calc\(env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*84px\)/.test(landscapePax[1]));
+  assert.equal(/bottom:\s*8px/.test(landscapePax[1]), false, 'Landscape passenger reaction must not overlap bottom brake/rudder controls');
+  assert.ok(/background:\s*transparent/.test(landscapePax[1]), 'Landscape passenger reaction must be transparent');
+  assert.ok(/bottom:\s*calc\(env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*74px\)/.test(landscapePax[1]));
 });
