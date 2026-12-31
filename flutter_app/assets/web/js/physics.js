@@ -169,6 +169,17 @@
     return false;
   }
 
+  function buildWaterDitchRescueLine(game) {
+    const reg = game.aircraftRegistry || globalThis.DEFAULT_AIRCRAFT_REGISTRY;
+    const paxCapacity = reg?.getPassengerCapacity?.(game.currentPlaneType);
+    const rescuedPax = Number.isFinite(paxCapacity)
+      ? (paxCapacity <= 0 ? 0 : Math.min(game.passengers ?? paxCapacity, paxCapacity))
+      : (game.passengers ?? 180);
+    return rescuedPax > 0
+      ? `${rescuedPax}명의 승객 전원이 구명정으로 안전하게 구조되었습니다!`
+      : '조종사가 구명정으로 안전하게 구조되었습니다!';
+  }
+
   function handleWaterEvent(game, ev) {
     if (ev.type === 'waterCrash') {
       game.clearGPWS?.();
@@ -197,14 +208,7 @@
     }
     if (ev.type === 'landingStopped' && game.isWaterLanding && !game.waterSuccessShown) {
       game.waterSuccessShown = true;
-      const reg = game.aircraftRegistry || globalThis.DEFAULT_AIRCRAFT_REGISTRY;
-      const paxCapacity = reg?.getPassengerCapacity?.(game.currentPlaneType);
-      const rescuedPax = Number.isFinite(paxCapacity)
-        ? (paxCapacity <= 0 ? 0 : Math.min(game.passengers ?? paxCapacity, paxCapacity))
-        : (game.passengers ?? 180);
-      const rescueLine = rescuedPax > 0
-        ? `${rescuedPax}명의 승객 전원이 구명정으로 안전하게 구조되었습니다!`
-        : '조종사가 구명정으로 안전하게 구조되었습니다!';
+      const rescueLine = buildWaterDitchRescueLine(game);
       setTimeout(() => {
         game.showLobbyResult?.({
           title: '🌊 MIRACLE DITCHING SUCCESS!',

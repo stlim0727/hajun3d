@@ -83,6 +83,14 @@
     return adapted;
   }
 
+  function formatPaPromptText(game) {
+    const cabinState = resolveCabinState(game);
+    if (cabinState.capacity <= 0) {
+      return '"단독 조종 기체(승객 정원 0명)입니다. 관제탑(ATC) 무전 모드를 이용해보세요!"';
+    }
+    return `"기장님, 지금 마이크로 편하게 말씀하세요! 탑승 승객 ${cabinState.onboard}명(정원 ${cabinState.capacity}명)이 실시간 AI로 반응합니다."`;
+  }
+
   function hidePassengerReactionBox() {
     if (typeof document === 'undefined') return;
     document.getElementById('passenger-reaction-box')?.classList?.add('hidden');
@@ -271,10 +279,7 @@
       if (isAtc && info) {
         paText.textContent = `"📡 ${info.short || info.icao} 타워(${info.towerMHz}MHz) 송신 대기 중 — 하준 001편으로 말씀하세요!"`;
       } else {
-        const cabinState = resolveCabinState(this);
-        paText.textContent = cabinState.capacity <= 0
-          ? '"단독 조종 기체(승객 정원 0명)입니다. 관제탑(ATC) 무전 모드를 이용해보세요!"'
-          : `"기장님, 지금 마이크로 편하게 말씀하세요! 탑승 승객 ${cabinState.onboard}명(정원 ${cabinState.capacity}명)이 실시간 AI로 반응합니다."`;
+        paText.textContent = formatPaPromptText(this);
       }
     }
   },
