@@ -1608,6 +1608,12 @@
     const sinkRate = Number.isFinite(options?.sinkRate) ? Math.abs(options.sinkRate) : Math.abs(this.verticalSpeed || 0);
     const report = this.analyzeCrashSeverity(cause, impactKmh, sinkRate, options);
     if (options && options.finding) report.finding = options.finding;
+    globalThis.FlightBlackbox?.recordEvent?.(this, 'crash', {
+      cause: report.cause,
+      impactKmh: report.impactKmh,
+      sinkRate: Number(report.sinkRate),
+      estimatedG: report.estimatedG,
+    });
 
     this.hullIntegrity = 0;
     this.speed = 0;
@@ -1688,6 +1694,13 @@
     const impactKmh = Math.max(options?.isHelicopter ? 10 : 35, rawImpactKmh);
     const sinkRate = Number.isFinite(options?.sinkRate) ? Math.abs(options.sinkRate) : Math.abs(this.verticalSpeed || 0);
     const report = this.analyzeCrashSeverity(cause, impactKmh, sinkRate, { ...options, isWater: true });
+    globalThis.FlightBlackbox?.recordEvent?.(this, 'waterCrash', {
+      cause: report.cause,
+      impactKmh: report.impactKmh,
+      sinkRate: Number(report.sinkRate),
+      estimatedG: report.estimatedG,
+      strikePart: options?.strikePart || null,
+    });
 
     this.hullIntegrity = 0;
     this.speed = 0;

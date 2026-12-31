@@ -75,6 +75,219 @@
 
   window.problemReportLogs = logs;
 
+  const FDR_SAMPLE_HZ = 5;
+  const FDR_SAMPLE_INTERVAL_S = 1 / FDR_SAMPLE_HZ;
+  const FDR_MAX_SAMPLES = 300; // 60 seconds at 5 Hz
+  const FDR_MAX_EVENTS = 80;
+  const RAD_TO_DEG = 180 / Math.PI;
+  const blackboxByGame = new WeakMap();
+
+  function roundTo(val, digits) {
+    if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+    const p = Math.pow(10, digits);
+    return Math.round(val * p) / p;
+  }
+
+  function extractAttitudeDeg(quat, rot, headingBaseDeg = 0) {
+    let pitchRad = null;
+    let yawRad = null;
+    let rollRad = null;
+    const EulerCtor = globalThis.THREE?.Euler;
+    if (quat && EulerCtor && Number.isFinite(quat.w)) {
+      const euler = new EulerCtor(0, 0, 0, 'YXZ').setFromQuaternion(quat, 'YXZ');
+      pitchRad = euler.x;
+      yawRad = euler.y;
+      rollRad = euler.z;
+    } else if (rot) {
+      pitchRad = rot.x;
+      yawRad = rot.y;
+      rollRad = rot.z;
+    }
+    const pitchDeg = pitchRad != null ? roundTo(pitchRad * RAD_TO_DEG, 2) : null;
+    const rollDeg = rollRad != null ? roundTo(rollRad * RAD_TO_DEG, 2) : null;
+    const yawDeg = yawRad != null ? roundTo(yawRad * RAD_TO_DEG, 2) : null;
+    const headingDeg = yawRad != null
+      ? roundTo((((headingBaseDeg - yawRad * RAD_TO_DEG) % 360) + 360) % 360, 2)
+      : null;
+    return { pitchDeg, rollDeg, yawDeg, headingDeg };
+  }
+
+  function createBlackboxState() {
+    return {
+      elapsedS: 0,
+      accumS: FDR_SAMPLE_INTERVAL_S,
+      frozen: false,
+      prevEngineOn: null,
+      prevThrottle: null,
+      prevOnGround: null,
+      prevOnWater: null,
+      prevDestroyed: false,
+      samples: [],
+      events: [],
+    };
+  }
+
+  function getBlackboxState(game) {
+    if (!game || typeof game !== 'object') return null;
+    let st = blackboxByGame.get(game);
+    if (!st) {
+      st = createBlackboxState();
+      blackboxByGame.set(game, st);
+    }
+    return st;
+  }
+
+  function resolveWaterTelemetry(game) {
+    const heliTel = game._helicopterTelemetry;
+    const waterDitch = game._flight3dCore?.waterDitching;
+    const onWater = Boolean(heliTel?.onWater || waterDitch?.onWater);
+    const submersion = heliTel?.waterSubmersion ?? waterDitch?.submersion ?? 0;
+    const flooding = heliTel?.waterFlooding ?? waterDitch?.flooding ?? 0;
+    return { onWater, submersion, flooding };
+  }
+
+  function buildBlackboxSample(game, tSec, inputs) {
+    const pos = game.planeGroup?.position || null;
+    const quat = game.planeGroup?.quaternion || null;
+    const rot = game.planeGroup?.rotation || null;
+    const headingBaseDeg = Number.isFinite(game.geoAnchor?.headingDeg) ? game.geoAnchor.headingDeg : 0;
+    const att = extractAttitudeDeg(quat, rot, headingBaseDeg);
+    const water = resolveWaterTelemetry(game);
+    const heliTel = game._helicopterTelemetry;
+    const sample = {
+      t: roundTo(tSec, 2),
+      agl: roundTo(Number.isFinite(game.agl) ? game.agl : (pos ? pos.y - (game.groundY || 0) : null), 2),
+      alt: pos ? roundTo(pos.y, 2) : null,
+      gs: roundTo(game.groundSpeed ?? 0, 2),
+      vsi: roundTo(game.verticalSpeed ?? 0, 2),
+      pitch: roundTo(att.pitchDeg, 1),
+      roll: roundTo(att.rollDeg, 1),
+      hdg: roundTo(att.headingDeg, 1),
+      thr: roundTo(game.throttle ?? 0, 2),
+      eng: game.isEngineOff ? 0 : 1,
+      nr: roundTo(game.n1 ?? 0, 1),
+      onG: game.isOnGround ? 1 : 0,
+      onW: water.onWater ? 1 : 0,
+    };
+    if (heliTel && Number.isFinite(heliTel.torquePct)) sample.tq = roundTo(heliTel.torquePct, 1);
+    if (inputs) {
+      sample.elev = roundTo(inputs.elevator ?? 0, 2);
+      sample.ail = roundTo(inputs.aileron ?? 0, 2);
+      sample.rud = roundTo(inputs.rudder ?? 0, 2);
+    }
+    if (water.submersion > 0.01) sample.sub = roundTo(water.submersion, 2);
+    if (water.flooding > 0.005) sample.flood = roundTo(water.flooding, 2);
+    return sample;
+  }
+
+  function pushBlackboxSample(st, sample) {
+    st.samples.push(sample);
+    if (st.samples.length > FDR_MAX_SAMPLES) st.samples.shift();
+  }
+
+  function pushBlackboxEvent(st, type, detail) {
+    const entry = { t: roundTo(st.elapsedS, 2), type };
+    if (detail && typeof detail === 'object') Object.assign(entry, detail);
+    st.events.push(entry);
+    if (st.events.length > FDR_MAX_EVENTS) st.events.shift();
+  }
+
+  function detectBlackboxTransitions(st, game, water) {
+    const engOn = !game.isEngineOff;
+    const thr = Number.isFinite(game.throttle) ? game.throttle : 0;
+    const onG = Boolean(game.isOnGround);
+
+    if (st.prevEngineOn !== null && st.prevEngineOn !== engOn) {
+      pushBlackboxEvent(st, engOn ? 'engine_on' : 'engine_off', { thr: roundTo(thr, 2), nr: roundTo(game.n1 ?? 0, 1) });
+    }
+    if (st.prevThrottle !== null && st.prevThrottle > 0.05 && thr <= 0.02) {
+      pushBlackboxEvent(st, 'throttle_zero', { eng: engOn ? 1 : 0, agl: roundTo(game.agl ?? 0, 2), gs: roundTo(game.groundSpeed ?? 0, 1) });
+    }
+    if (st.prevOnWater !== null && !st.prevOnWater && water.onWater) {
+      pushBlackboxEvent(st, 'water_contact', { gs: roundTo(game.groundSpeed ?? 0, 1), vsi: roundTo(game.verticalSpeed ?? 0, 2) });
+    } else if (st.prevOnGround !== null && st.prevOnGround !== onG && !water.onWater) {
+      pushBlackboxEvent(st, onG ? 'touchdown' : 'liftoff', { gs: roundTo(game.groundSpeed ?? 0, 1), vsi: roundTo(game.verticalSpeed ?? 0, 2) });
+    }
+
+    st.prevEngineOn = engOn;
+    st.prevThrottle = thr;
+    st.prevOnGround = onG;
+    st.prevOnWater = water.onWater;
+  }
+
+  const FlightBlackbox = Object.freeze({
+    SAMPLE_HZ: FDR_SAMPLE_HZ,
+    MAX_SAMPLES: FDR_MAX_SAMPLES,
+
+    reset(game) {
+      if (!game || typeof game !== 'object') return;
+      blackboxByGame.set(game, createBlackboxState());
+    },
+
+    recordEvent(game, type, detail) {
+      const st = getBlackboxState(game);
+      if (!st || !type) return;
+      if (st.frozen && type !== 'crash' && type !== 'waterCrash') return;
+      pushBlackboxEvent(st, type, detail);
+      if (type === 'crash' || type === 'waterCrash') {
+        pushBlackboxSample(st, buildBlackboxSample(game, st.elapsedS, null));
+        st.frozen = true;
+      }
+    },
+
+    recordFrame(game, dt, inputs) {
+      const st = getBlackboxState(game);
+      if (!st || !Number.isFinite(dt) || dt <= 0) return;
+      if (st.prevDestroyed && !game.isDestroyed) {
+        this.reset(game);
+        return;
+      }
+      if (st.frozen) return;
+
+      st.elapsedS += dt;
+      st.accumS += dt;
+      const water = resolveWaterTelemetry(game);
+      detectBlackboxTransitions(st, game, water);
+
+      const justDestroyed = Boolean(game.isDestroyed && !st.prevDestroyed);
+      st.prevDestroyed = Boolean(game.isDestroyed);
+      if (st.accumS >= FDR_SAMPLE_INTERVAL_S || justDestroyed) {
+        st.accumS = 0;
+        pushBlackboxSample(st, buildBlackboxSample(game, st.elapsedS, inputs));
+      }
+      if (justDestroyed) {
+        st.frozen = true;
+      }
+    },
+
+    exportHistory(game) {
+      const st = game ? blackboxByGame.get(game) : null;
+      if (!st) {
+        return {
+          sampleRateHz: FDR_SAMPLE_HZ,
+          durationSec: 0,
+          sampleCount: 0,
+          frozen: false,
+          events: [],
+          samples: [],
+        };
+      }
+      const firstT = st.samples.length ? st.samples[0].t : 0;
+      const lastT = st.samples.length ? st.samples[st.samples.length - 1].t : 0;
+      return {
+        sampleRateHz: FDR_SAMPLE_HZ,
+        durationSec: roundTo(Math.max(0, lastT - firstT), 2),
+        sampleCount: st.samples.length,
+        frozen: Boolean(st.frozen),
+        events: st.events.slice(),
+        samples: st.samples.slice(),
+      };
+    },
+  });
+
+  globalThis.FlightBlackbox = FlightBlackbox;
+  if (typeof window !== 'undefined') window.FlightBlackbox = FlightBlackbox;
+
   const encoder = new TextEncoder();
   let crcTable = null;
 
@@ -716,8 +929,9 @@
       }
 
       const headingBaseDeg = (this.geoAnchor && Number.isFinite(this.geoAnchor.headingDeg)) ? this.geoAnchor.headingDeg : 0;
-      const yawDeg = rot ? rot.y * radToDeg : null;
-      const headingDeg = yawDeg != null ? round2(((headingBaseDeg - yawDeg) % 360 + 360) % 360) : null;
+      const attitude = extractAttitudeDeg(quat, rot, headingBaseDeg);
+      const waterTel = resolveWaterTelemetry(this);
+      const heliTel = this._helicopterTelemetry || null;
       const groundYM = typeof this.groundY === 'number' ? round2(this.groundY) : null;
       const tileCache = this._geoTilesSurfaceCache;
       const geoTilesSurfaceY = (
@@ -779,14 +993,19 @@
           altitudeM: pos ? round2(pos.y) : null,
           groundYM,
           aglM: (pos && refGroundY != null) ? round2(pos.y - refGroundY) : null,
-          pitchDeg: rot ? round2(rot.x * radToDeg) : null,
-          rollDeg: rot ? round2(rot.z * radToDeg) : null,
-          yawDeg: round2(yawDeg),
-          headingDeg,
+          pitchDeg: attitude.pitchDeg,
+          rollDeg: attitude.rollDeg,
+          yawDeg: attitude.yawDeg,
+          headingDeg: attitude.headingDeg,
           quaternion: quat && typeof quat.toArray === 'function' ? quat.toArray().map(round2) : null,
           velocity: vel ? { x: vel.x, y: vel.y, z: vel.z } : null,
           throttle: this.throttle,
+          engineOn: !this.isEngineOff,
           n1: this.n1,
+          torquePct: heliTel && Number.isFinite(heliTel.torquePct) ? round2(heliTel.torquePct) : null,
+          onWater: waterTel.onWater,
+          waterSubmersion: waterTel.submersion > 0 ? round2(waterTel.submersion) : 0,
+          waterFlooding: waterTel.flooding > 0 ? round2(waterTel.flooding) : 0,
           gear: this.gearPhase,
           flapsIndex: this.flapIndex,
           spoilers: this.spoilerExtended,
@@ -826,6 +1045,7 @@
           })()
         },
         loading: collectLoadingDiagnostics(this, round2),
+        blackbox: FlightBlackbox.exportHistory(this),
         logs: logs.slice(-MAX_LOG_ENTRIES)
       };
     },
@@ -841,7 +1061,7 @@
           { name: 'README.txt', data: 'Hajun Plane 3D problem report\n\n' +
             'screenshot.webp (or .png) - composite screenshot including 3D world + on-screen UI overlay\n' +
             'ui-layout.json - on-screen DOM UI layout bounds, coordinates and text\n' +
-            'report.json - full structured diagnostics (geo, flight, environment, loading, sceneVisibility)\n' +
+            'report.json - full structured diagnostics (geo, flight, blackbox FDR history, environment, loading, sceneVisibility)\n' +
             'logs.txt - recent console messages and errors\n\n' +
             'Review the files before sharing: they can include your browser details and local URLs.\n' },
           { name: 'ui-layout.json', data: JSON.stringify(this._lastCapturedUIRects || [], null, 2) },

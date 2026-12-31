@@ -476,6 +476,12 @@
   function handleWaterCrashEvent(game, ev) {
     game.clearGPWS?.();
     const cause = classifyWaterCrashCause(ev);
+    root.FlightBlackbox?.recordEvent?.(game, 'waterCrash', {
+      cause,
+      strikePart: ev.strikePart || null,
+      sinkRate: Number.isFinite(ev.sinkRate) ? Math.round(ev.sinkRate * 100) / 100 : null,
+      speedMs: Number.isFinite(ev.speedMs) ? Math.round(ev.speedMs * 10) / 10 : null,
+    });
     const p = game.planeGroup?.position;
     const crashGroundY = Number.isFinite(ev.waterY)
       ? ev.waterY
@@ -493,6 +499,10 @@
 
   function handleWaterTouchdownEvent(game, ev) {
     const isAmphib = ev.type === 'amphibianWaterTouchdown';
+    root.FlightBlackbox?.recordEvent?.(game, ev.type, {
+      sinkRate: Number.isFinite(ev.sinkRate) ? Math.round(ev.sinkRate * 100) / 100 : null,
+      speedMs: Number.isFinite(ev.speedMs) ? Math.round(ev.speedMs * 10) / 10 : null,
+    });
     if (isAmphib) game.clearGPWS?.();
     else game.isWaterLanding = true;
     game.triggerWaterTouchdownSplash?.(ev.sinkRate || 2.0);
@@ -514,6 +524,7 @@
   function handleWaterStoppedEvent(game) {
     if (!game.isWaterLanding || game.waterSuccessShown) return false;
     game.waterSuccessShown = true;
+    root.FlightBlackbox?.recordEvent?.(game, 'landingStopped', { onWater: true });
     const rescueLine = buildWaterDitchRescueLine(game);
     setTimeout(() => {
       game.showLobbyResult?.({

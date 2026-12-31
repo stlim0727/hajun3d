@@ -513,6 +513,7 @@
     });
     applyHelicopterTelemetry(game, stepOut, effectiveDt);
     dispatchHelicopterOutcomes(game, stepOut, groundAt);
+    globalThis.FlightBlackbox?.recordFrame?.(game, effectiveDt, inputs);
 
     game.checkFlightMovementReactions?.(dt);
     game.updateCameraFromPhysics((game.speed || 0) * 280, dt);
@@ -1022,6 +1023,7 @@
   },
 
   initFlight3dPhysics() {
+    globalThis.FlightBlackbox?.reset?.(this);
     const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
     if (!f3d) return null;
 
@@ -1594,6 +1596,7 @@
     }
 
     this.handleFlight3dEvents(result.events, result);
+    globalThis.FlightBlackbox?.recordFrame?.(this, effectiveDt, inputs);
 
     // 이륙 활주 과도 기수 들림 테일스트라이크 감지 & 고고도 격벽 파열 체크
     if (!this.isDestroyed) {

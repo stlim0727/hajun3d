@@ -376,3 +376,72 @@ test('addRunwayVisualDetails batches repetitive markings with InstancedMesh and 
   assert.ok(!fetchedUrls.some((u) => u.includes('terrain')), 'startup with 3D Tiles should skip hidden terrain.glb');
   assert.ok(!fetchedUrls.some((u) => u.includes('gimpo_airport')), 'startup at Gimhae should defer distant gimpo_airport.glb');
 });
+
+test('collectProblemReportData computes true YXZ pitch/roll/heading without 180deg flip when flying south and exports FDR blackbox history', () => {
+  const sandbox = loadProblemReportEnv();
+  const { AirplaneGame, THREE, FlightBlackbox } = sandbox;
+  const game = new AirplaneGame();
+
+  game.geoAnchor = { lat: 35.5528, lon: 139.79584, headingDeg: 150, height: 45.48 };
+  game.groundY = 6.84;
+  game.planeGroup = new THREE.Group();
+  game.planeGroup.position.set(-328.7, -9.75, 318.7);
+  // South-facing flared helicopter quaternion that previously produced flipped XYZ Euler (163.37 / 161.56)
+  game.planeGroup.quaternion.set(-0.13, 0.97, -0.12, -0.18).normalize();
+  game.planeGroup.rotation.setFromQuaternion(game.planeGroup.quaternion, 'XYZ');
+  game.velocity = new THREE.Vector3(12.9, -8.98, 26.2);
+  game.groundSpeed = 29.23;
+  game.verticalSpeed = -8.98;
+  game.agl = 1.52;
+  game.throttle = 0.6;
+  game.n1 = 100.0;
+  game.isEngineOff = false;
+  game.isOnGround = false;
+  game.isDestroyed = false;
+  game._helicopterTelemetry = { torquePct: 54.2, onWater: false, waterSubmersion: 0, waterFlooding: 0 };
+
+  // Record 2 seconds of flight, cut engine & throttle to 0, then crash
+  FlightBlackbox.reset(game);
+  for (let i = 0; i < 60; i++) {
+    FlightBlackbox.recordFrame(game, 1 / 60, { elevator: 0.1, aileron: -0.05, rudder: 0.0 });
+  }
+  game.isEngineOff = true;
+  game.throttle = 0;
+  game.n1 = 102.5;
+  game._helicopterTelemetry.torquePct = 0;
+  for (let i = 0; i < 60; i++) {
+    FlightBlackbox.recordFrame(game, 1 / 60, { elevator: 0.55, aileron: 0.0, rudder: -0.15 });
+  }
+  game._helicopterTelemetry.onWater = true;
+  game._helicopterTelemetry.waterSubmersion = 0.13;
+  game.isDestroyed = true;
+  FlightBlackbox.recordEvent(game, 'waterCrash', { cause: '해상 과속 강하 격돌 추락', sinkRate: 8.98 });
+
+  // Post-crash frames must NOT overwrite or append to frozen FDR buffer
+  const countAfterCrash = FlightBlackbox.exportHistory(game).sampleCount;
+  for (let i = 0; i < 60; i++) {
+    FlightBlackbox.recordFrame(game, 1 / 60, { elevator: 0, aileron: 0, rudder: 0 });
+  }
+
+  const report = game.collectProblemReportData();
+
+  assert.ok(report.flight.pitchDeg > 14 && report.flight.pitchDeg < 19, `Expected true pitch ~16.2 deg, got ${report.flight.pitchDeg}`);
+  assert.ok(report.flight.rollDeg < -10 && report.flight.rollDeg > -15, `Expected true roll ~-12.5 deg, got ${report.flight.rollDeg}`);
+  assert.ok(report.flight.headingDeg > 305 && report.flight.headingDeg < 320, `Expected true heading ~311 deg, got ${report.flight.headingDeg}`);
+  assert.equal(report.flight.engineOn, false);
+  assert.equal(report.flight.torquePct, 0);
+  assert.equal(report.flight.onWater, true);
+
+  assert.equal(report.blackbox.sampleRateHz, 5);
+  assert.equal(report.blackbox.frozen, true);
+  assert.equal(report.blackbox.sampleCount, countAfterCrash, 'Frozen blackbox must not change after crash');
+  assert.ok(report.blackbox.sampleCount >= 10, `Expected >= 10 FDR samples, got ${report.blackbox.sampleCount}`);
+  assert.ok(report.blackbox.events.some((e) => e.type === 'engine_off'), 'FDR must record engine_off transition');
+  assert.ok(report.blackbox.events.some((e) => e.type === 'throttle_zero'), 'FDR must record throttle_zero transition');
+  assert.ok(report.blackbox.events.some((e) => e.type === 'waterCrash'), 'FDR must record waterCrash event');
+  const flareSample = report.blackbox.samples.find((s) => s.elev === 0.55);
+  assert.ok(flareSample, 'FDR samples must preserve pilot cyclic/pedal inputs');
+  assert.equal(flareSample.eng, 0);
+  assert.equal(flareSample.thr, 0);
+  assert.equal(flareSample.tq, 0);
+});
