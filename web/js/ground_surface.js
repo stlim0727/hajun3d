@@ -125,7 +125,7 @@
     if (opts.fallbackMode === 'none') {
       return null;
     }
-    return buildResult(RUNWAY_SURFACE_Y, false, 'airport-flat');
+    return buildResult(resolveLandBaseY(ctx), false, 'airport-flat');
   }
 
   function updateDemBias(ctx, cache, sample) {

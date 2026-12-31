@@ -205,26 +205,10 @@
 
   function getGroundFloorY(x, z) {
     const gs = root.GroundSurface;
-    const isGlobalTiles = Boolean(
-      gs && typeof gs.isGlobalLiveTilesAnchor === 'function' && gs.isGlobalLiveTilesAnchor(game)
-    );
-    if (gs && typeof gs.resolveSurface === 'function' && Number.isFinite(x) && Number.isFinite(z)) {
-      const surf = gs.resolveSurface(game, x, z, { ignoreCustomHook: true, fallbackMode: 'none' });
-      if (surf && Number.isFinite(surf.worldY) && !surf.isWater) {
-        return surf.worldY;
-      }
+    if (gs && typeof gs.resolveSurface === 'function') {
+      return gs.resolveSurface(game, x, z, { ignoreCustomHook: true }).worldY;
     }
-    if (isGlobalTiles) {
-      const cache = game && game._geoTilesSurfaceCache;
-      if (cache && cache.valid && Number.isFinite(cache.surfaceY)) {
-        return cache.surfaceY;
-      }
-      return 0.0;
-    }
-    if (game && Number.isFinite(game.groundY)) {
-      return game.groundY - 4.7;
-    }
-    return 2.12;
+    return 0.0;
   }
 
   function worldFromTrack(ac) {
