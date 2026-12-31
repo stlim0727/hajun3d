@@ -172,18 +172,133 @@
     return smoothstep(0.285, 0.385, effectiveMu);
   }
 
-  function evaluateHardLanding(state, core, telemetry) {
+  function evaluateHardLanding(state, core, telemetry, onWater = false) {
     const wasAirborne = !state.prevOnGround;
-    const nowOnGround = Boolean(core.onGround);
+    const nowOnGround = Boolean(core.onGround || onWater);
     const impactSink = Math.max(0, -state.prevVsi);
     state.prevOnGround = nowOnGround;
     state.prevVsi = telemetry.vsi ?? core.velocity?.[1] ?? 0;
 
-    if (!wasAirborne || !nowOnGround || impactSink < 3.6) return null;
+    if (onWater || !wasAirborne || !nowOnGround || impactSink < 3.6) return null;
     if (impactSink >= 5.8) {
       return { severity: 'crash', sinkRate: impactSink };
     }
     return { severity: 'hard', sinkRate: impactSink };
+  }
+
+  function capturePreStepSnapshot(core) {
+    if (!core) return null;
+    return {
+      rotorOmega: Number.isFinite(core.rotorOmega) ? core.rotorOmega : (core.omegaNominal || 51.52),
+      engineOn: Boolean(core.engineOn),
+      agl: core.agl || 0,
+      onGround: Boolean(core.onGround),
+    };
+  }
+
+  function airDensityApprox(altM) {
+    const h = Math.max(0, Number.isFinite(altM) ? altM : 0);
+    return RHO0 * Math.pow(Math.max(0.1, 1 - 0.0000225577 * h), 4.25588);
+  }
+
+  function applyWindmillAutorotationLift(core, ctx, dt) {
+    if (!ctx.airborne || ctx.descentFlow <= 1.5 || ctx.rpmRatio <= 0.50 || !Array.isArray(core.velocity)) return;
+    const windmillCoeff = 0.55 * clamp((ctx.rpmRatio - 0.50) / 0.45, 0, 1.1) * (0.55 + 0.45 * ctx.lowColFactor);
+    const extraLiftN = Math.min(ctx.massKg * G * 0.72, 0.5 * ctx.rho * ctx.discArea * ctx.descentFlow * ctx.descentFlow * windmillCoeff);
+    const discUp = quatRotate(core.quaternion || [0, 0, 0, 1], [0, 1, 0]);
+    core.velocity[0] += (discUp[0] * extraLiftN / ctx.massKg) * dt;
+    core.velocity[1] += (discUp[1] * extraLiftN / ctx.massKg) * dt;
+    core.velocity[2] += (discUp[2] * extraLiftN / ctx.massKg) * dt;
+    core.thrustN = (core.thrustN || 0) + extraLiftN;
+  }
+
+  /**
+   * Corrects vendor HelicopterPhysics drivetrain limitations without modifying the bundle:
+   *  - Removes the artificial 18 kW governor minimum floor (adds realistic freewheeling clutch)
+   *  - Enables true aerodynamic autorotation windmilling (negative net load sustains NR at low collective)
+   */
+  function applyDrivetrainAndAutorotation(core, preStep, filtered, terms, dt, specs) {
+    if (!preStep || dt <= 0) return;
+    const omegaNom = core.omegaNominal || 51.52;
+    const omega0 = clamp(preStep.rotorOmega, 0, omegaNom * 1.18);
+    const radius = specs?.rotorRadiusM || 4.025;
+    const discArea = Math.PI * radius * radius;
+    const solidity = ((specs?.rotorBlades || 5) * (specs?.bladeChordM || 0.171)) / (Math.PI * radius);
+    const maxPowerW = specs?.maxEnginePowerW || 313e3;
+    const rho = airDensityApprox(core.position?.[1] ?? 0);
+    const tipSpeed = omega0 * radius;
+    const thrustN = Math.max(0, core.thrustN || 0);
+    const inducedV = Math.max(0, core.inducedVelocity || 0);
+
+    const inducedPowerW = thrustN * Math.max(0, 1.15 * inducedV + Math.max(0, terms.vUp));
+    const profilePowerW = rho * discArea * tipSpeed * tipSpeed * tipSpeed * (solidity * (specs?.bladeCd0 || 0.011) / 8);
+
+    const lowColFactor = clamp(1 - filtered.collective * 2.2, 0, 1);
+    const descentFlow = Math.max(0, -terms.vUp - 0.5);
+    const rpmRatio = omega0 / Math.max(1, omegaNom);
+    const inflowAngleGain = clamp((1.06 - rpmRatio) / 0.06, 0, 1.4);
+    const autoDriveBase = descentFlow > 0
+      ? descentFlow * (thrustN * 0.68 + rho * discArea * descentFlow * descentFlow * 0.16 * lowColFactor)
+      : 0;
+    const autoDrivePowerW = autoDriveBase * inflowAngleGain;
+
+    const netAeroPowerW = (inducedPowerW + profilePowerW - autoDrivePowerW) / 0.88;
+    const aeroTorqueNm = omega0 > 1 ? (netAeroPowerW / omega0) : 0;
+
+    const availableEnginePowerW = maxPowerW * Math.pow(clamp(rho / RHO0, 0.15, 1), 0.75);
+    let enginePowerW = 0;
+    if (core.engineOn) {
+      const governorDemand = netAeroPowerW + (omegaNom - omega0) * 82e3;
+      enginePowerW = clamp(governorDemand, 0, availableEnginePowerW);
+      core.torquePct = clamp((enginePowerW / maxPowerW) * 100, 0, 125);
+    } else {
+      core.torquePct = 0;
+    }
+
+    const engineTorqueNm = omega0 > 2
+      ? (enginePowerW / omega0)
+      : (core.engineOn && enginePowerW > 0 ? 1400 : 0);
+    const netRotorTorque = engineTorqueNm - aeroTorqueNm - omega0 * 1.4;
+    core.rotorOmega = clamp(omega0 + (netRotorTorque / (specs?.rotorInertiaKgM2 || 320)) * dt, 0, omegaNom * 1.12);
+
+    applyWindmillAutorotationLift(core, {
+      airborne: terms.airborne,
+      descentFlow,
+      rpmRatio,
+      lowColFactor,
+      rho,
+      discArea,
+      massKg: specs?.massKg || 1150,
+    }, dt);
+  }
+
+  /**
+   * Adds T-tail horizontal stabilizer pitch stability and tames the bundle's excessive
+   * linear forward-speed blowback (`mPitch += vForward * 18`) so collective-0 descent
+   * does not uncontrollably pitch to +50+ degrees nose-up.
+   */
+  function applyTailStabilizerPitchCorrection(core, preStep, terms, dt, specs) {
+    if (!preStep || !terms.airborne || dt <= 0 || !Array.isArray(core.angularVelocity)) return;
+    const ixx = specs?.ixx || 1100;
+    const q = core.quaternion || [0, 0, 0, 1];
+    const fwdWorld = quatRotate(q, [0, 0, -1]);
+    const pitchRad = Math.asin(clamp(fwdWorld[1], -1, 1));
+    const vFwdPos = Math.max(0, terms.vForward);
+    if (vFwdPos < 1.0 && Math.abs(pitchRad) < 0.02) return;
+
+    const rho = airDensityApprox(core.position?.[1] ?? 0);
+    const qDyn = 0.5 * rho * vFwdPos * vFwdPos;
+    const rbsRelief = 1 - 0.65 * terms.rbsIntensity;
+    // Counteract 85% of the bundle's unstabilized vForward * 18 blowback, leaving mild authentic flapback
+    const excessBlowbackNm = terms.vForward * 15.2 * rbsRelief;
+    // T-tail stabilizer restores excessive pitch-up and adds aerodynamic pitch damping in forward flight
+    const tailStabNm = (-pitchRad * Math.min(2600, qDyn * 1.35) - core.angularVelocity[0] * Math.min(1800, vFwdPos * 32)) * rbsRelief;
+
+    core.angularVelocity[0] = clamp(
+      core.angularVelocity[0] + ((tailStabNm - excessBlowbackNm) / ixx) * dt,
+      -3.0,
+      3.0
+    );
   }
 
   function selectPrimaryAlert(flags) {
@@ -293,9 +408,10 @@
     const rpmPct = (core.rotorOmega / omegaNom) * 100;
     const torquePct = core.torquePct || 0;
 
-    // Low-RPM aerodynamic blade stall: drag spikes rapidly if pilot keeps pulling collective
-    if (terms.airborne && rpmPct < 90 && filtered.collective > 0.30 && terms.scale > 0.5) {
-      const droopSeverity = smoothstep(90, 72, rpmPct) * (filtered.collective - 0.30);
+    // Low-RPM aerodynamic blade stall: drag spikes rapidly below power-off green arc (~82% NR)
+    // while still allowing pilots to spend stored rotor inertia (102% -> 80%) in an autorotation cushion.
+    if (terms.airborne && rpmPct < 82 && filtered.collective > 0.30 && terms.scale > 0.5) {
+      const droopSeverity = smoothstep(82, 65, rpmPct) * (filtered.collective - 0.30);
       core.rotorOmega = Math.max(0, core.rotorOmega - droopSeverity * 9.5 * dt);
     }
 
@@ -324,14 +440,48 @@
     };
   }
 
-  function applyRealismPostStep(core, telemetry, state, filtered, dt, specs, mode) {
+  function groundEffectFactorApprox(heightM, rotorRadiusM) {
+    const z = Math.max(rotorRadiusM * 0.42, heightM);
+    const ratio = rotorRadiusM / (4 * z);
+    return 1 / Math.max(0.72, 1 - ratio * ratio);
+  }
+
+  /**
+   * Over water, solidGroundAt is placed at seabed depth so skids do not bounce off concrete,
+   * which hides the sea surface from HelicopterPhysics's Cheeseman-Bennett IGE calculation.
+   * Water is an incompressible air boundary, so restore full IGE cushion above the sea surface.
+   */
+  function applyWaterGroundEffect(core, dt, specs, opts) {
+    if (!opts?.overWater || !Number.isFinite(opts.visualAgl) || dt <= 0 || !Array.isArray(core.velocity)) return;
+    const radius = specs?.rotorRadiusM || 4.025;
+    if (opts.visualAgl > radius * 2.5) return;
+    const mastH = specs?.rotorMastHeightM || 1.15;
+    const targetIge = groundEffectFactorApprox(Math.max(0, opts.visualAgl) + mastH, radius);
+    const prevIge = Number.isFinite(core.groundEffect) && core.groundEffect > 0 ? core.groundEffect : 1;
+    if (targetIge <= prevIge + 0.005) return;
+    const thrustN = Math.max(0, core.thrustN || 0);
+    if (thrustN <= 0) return;
+    const massKg = specs?.massKg || 1150;
+    const extraIgeN = thrustN * (targetIge / prevIge - 1);
+    const discUp = quatRotate(core.quaternion || [0, 0, 0, 1], [0, 1, 0]);
+    core.velocity[0] += (discUp[0] * extraIgeN / massKg) * dt;
+    core.velocity[1] += (discUp[1] * extraIgeN / massKg) * dt;
+    core.velocity[2] += (discUp[2] * extraIgeN / massKg) * dt;
+    core.thrustN = thrustN + extraIgeN;
+    core.groundEffect = targetIge;
+  }
+
+  function applyRealismPostStep(core, telemetry, state, filtered, dt, specs, mode, opts = {}) {
     const flags = getAssistFlags(mode);
     state.simTime += dt;
 
     const terms = computeAerodynamicTerms(core, state, filtered, specs, flags);
+    applyWaterGroundEffect(core, dt, specs, opts);
+    applyDrivetrainAndAutorotation(core, opts.preStep, filtered, terms, dt, specs);
+    applyTailStabilizerPitchCorrection(core, opts.preStep, terms, dt, specs);
     applyBodyPerturbations(core, state, filtered, terms, dt);
     const limits = updateRotorAndEngineLimits(core, state, filtered, terms, dt);
-    const hardLanding = evaluateHardLanding(state, core, telemetry);
+    const hardLanding = evaluateHardLanding(state, core, telemetry, Boolean(opts.onWater));
 
     if (Array.isArray(core.velocity)) {
       telemetry.velocity = [...core.velocity];
@@ -343,6 +493,12 @@
     }
     if (Number.isFinite(limits.rpmPct)) {
       telemetry.rotorRpmPct = limits.rpmPct;
+    }
+    if (Number.isFinite(core.torquePct)) {
+      telemetry.torquePct = core.torquePct;
+    }
+    if (Number.isFinite(core.groundEffect)) {
+      telemetry.groundEffect = core.groundEffect;
     }
     telemetry.collectiveInput = filtered.collective;
     telemetry.engineOn = Boolean(core.engineOn);
@@ -585,6 +741,7 @@
     getAssistFlags,
     applyModeToCore,
     createRealismState,
+    capturePreStepSnapshot,
     filterInputs,
     computeVrsIntensity,
     computeRetreatingBladeStall,

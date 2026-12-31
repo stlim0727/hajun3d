@@ -181,6 +181,10 @@
   }
 
   function handleWaterEvent(game, ev) {
+    if (globalThis.WaterContact?.handleWaterEvent) {
+      globalThis.WaterContact.handleWaterEvent(game, ev);
+      return;
+    }
     if (ev.type === 'waterCrash') {
       game.clearGPWS?.();
       const cause = globalThis.FlightDynamics?.classifyWaterCrashCause?.(ev) || '해상 기수 급강하 격돌 추락';
@@ -420,43 +424,36 @@
     game.updateCockpit3D?.(0, safeDt);
   }
 
-  function stepHelicopterFlight(game, effectiveDt, dt) {
-    const inputs = game.collectFlight3dInputs(effectiveDt);
-    if (game.geoLayer && game._geoTilesGroup && game.planeGroup) {
-      const p = game.planeGroup.position;
-      game.sampleGeoTilesSurface?.(p.x, p.y, p.z);
-    }
-    const groundAt = (x, z) => game.getHelicopterGroundSurfaceY(x, z);
-    const engineOn = !(game.isEngineOff || game.currentEmergency === 'bird_strike' || game.isDestroyed);
-    let strategy = helicopterStrategies.get(game);
-    if (!strategy) {
-      const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
-      const StratClass = globalThis.FlightDynamics?.HelicopterDynamicsStrategy;
-      if (StratClass) {
-        strategy = new StratClass({
-          core: game._helicopterCore,
-          config: game._helicopterConfig || {},
-          specs: game._helicopterCore.specs,
-          detectRotorStrike: f3d?.detectRotorStrike,
-        });
-        helicopterStrategies.set(game, strategy);
-      }
-    }
-    if (!strategy) return;
+  function resolveHelicopterSurfaceSample(game, x, z) {
+    const surf = resolveGroundSurface(game, x, z, { fallbackMode: 'legacy-world' });
+    const seabedOffset = globalThis.WaterContact?.SEABED_OFFSET_M ?? 45.0;
+    return {
+      isWater: Boolean(surf?.isWater),
+      waterY: surf?.isWater ? surf.worldY : -Infinity,
+      surfaceY: surf ? surf.worldY : 2.12,
+      seabedY: surf?.isWater ? (surf.worldY - seabedOffset) : (surf ? surf.worldY : 2.12),
+      source: surf?.source || 'airport-flat',
+    };
+  }
 
-    const stepOut = strategy.step(effectiveDt, inputs, {
-      throttle: game.throttle,
-      engineOn,
-      groundAt,
-      isDestroyed: game.isDestroyed,
-    });
-    applyHelicopterTelemetry(game, stepOut, effectiveDt);
-
+  function dispatchHelicopterOutcomes(game, stepOut, groundAt) {
     const realism = stepOut.realism;
     if (realism?.overTorqueFailure && !game.isEngineOff) {
       game.isEngineOff = true;
       game.playCautionChime?.();
       game.showPopup?.('🚨 [과토크 변속기 파손] 엔진 정지! 즉시 콜렉티브를 낮춰 오토로테이션 착륙하세요!');
+    }
+    if (Array.isArray(stepOut.waterEvents) && stepOut.waterEvents.length > 0 && !game.isDestroyed) {
+      for (const ev of stepOut.waterEvents) {
+        if (ev.type === 'waterCrash') {
+          game._md500Visual?.triggerCrashVisuals?.({
+            mainRotorAngle: stepOut.telemetry.mainRotorAngle,
+            rotorRpmPct: stepOut.n1,
+          });
+        }
+        handleWaterEvent(game, ev);
+        if (game.isDestroyed) return;
+      }
     }
     if (realism?.hardLanding && !game.isDestroyed) {
       if (realism.hardLanding.severity === 'crash') {
@@ -469,7 +466,6 @@
         game.showPopup?.(`⚠️ 헬기 하드 랜딩 (${realism.hardLanding.sinkRate.toFixed(1)} m/s)! 스키드 충격 주의`);
       }
     }
-
     if (stepOut.rotorStrike && !game.isDestroyed) {
       const strikeCause = `로터 지상 충돌 (${stepOut.rotorStrike.type}): ${stepOut.rotorStrike.reason}`;
       if (game.eventBus?.hasListeners?.('flight:rotorStrike')) {
@@ -480,6 +476,43 @@
       }
       triggerHelicopterCrash(game, strikeCause, groundAt);
     }
+  }
+
+  function stepHelicopterFlight(game, effectiveDt, dt) {
+    const inputs = game.collectFlight3dInputs(effectiveDt);
+    if (game.geoLayer && game._geoTilesGroup && game.planeGroup) {
+      const p = game.planeGroup.position;
+      game.sampleGeoTilesSurface?.(p.x, p.y, p.z);
+    }
+    const groundAt = (x, z) => game.getHelicopterGroundSurfaceY(x, z);
+    const surfaceAt = (x, z) => resolveHelicopterSurfaceSample(game, x, z);
+    const engineOn = !(game.isEngineOff || game.currentEmergency === 'bird_strike' || game.isDestroyed);
+    let strategy = helicopterStrategies.get(game);
+    if (!strategy) {
+      const f3d = globalThis.FlightSimCore || globalThis.Flight3dPhysics;
+      const StratClass = globalThis.FlightDynamics?.HelicopterDynamicsStrategy;
+      if (StratClass) {
+        strategy = new StratClass({
+          core: game._helicopterCore,
+          config: game._helicopterConfig || {},
+          specs: game._helicopterCore.specs,
+          descriptor: getAircraftDesc(game, game.currentPlaneType),
+          detectRotorStrike: f3d?.detectRotorStrike,
+        });
+        helicopterStrategies.set(game, strategy);
+      }
+    }
+    if (!strategy) return;
+
+    const stepOut = strategy.step(effectiveDt, inputs, {
+      throttle: game.throttle,
+      engineOn,
+      groundAt,
+      surfaceAt,
+      isDestroyed: game.isDestroyed,
+    });
+    applyHelicopterTelemetry(game, stepOut, effectiveDt);
+    dispatchHelicopterOutcomes(game, stepOut, groundAt);
 
     game.checkFlightMovementReactions?.(dt);
     game.updateCameraFromPhysics((game.speed || 0) * 280, dt);
@@ -1051,7 +1084,13 @@
       globalThis.HelicopterRealism?.syncControlsUI?.(this);
       const HeliStrat = typeof globalThis !== 'undefined' && globalThis.FlightDynamics?.HelicopterDynamicsStrategy;
       if (HeliStrat) {
-        helicopterStrategies.set(this, new HeliStrat({ core: heli, config: heliCfg, specs, detectRotorStrike: f3d?.detectRotorStrike }));
+        helicopterStrategies.set(this, new HeliStrat({
+          core: heli,
+          config: heliCfg,
+          specs,
+          descriptor: getAircraftDesc(this, this.currentPlaneType),
+          detectRotorStrike: f3d?.detectRotorStrike,
+        }));
       }
       this._flight3dCore = null;
       this._flight3dConfig = heliCfg;
@@ -1334,8 +1373,13 @@
       isRunwaySafetyArea: (sx, sz) => isOverAirportFn(sx, sz),
       getWaterLevel: (sx, sz) => {
         const tileSurf = getTileSurfaceFor(sx, sz);
-        if (tileSurf && tileSurf.surfaceY > 5.0) return -100.0;
         const overWater = surface.isWater(sx, sz);
+        if (globalThis.WaterContact?.resolveFlight3dWaterLevelSimY) {
+          return globalThis.WaterContact.resolveFlight3dWaterLevelSimY(
+            this, sx, sz, tileSurf, overWater, isOverAirportFn
+          );
+        }
+        if (tileSurf && tileSurf.surfaceY > 5.0) return -100.0;
         if (overWater === true) return this._terrainSurfaceSeaSimY;
         if (overWater === false) return -100.0;
         return isOverAirportFn(sx, sz) ? -100.0 : this._terrainSurfaceSeaSimY;

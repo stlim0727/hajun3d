@@ -37,9 +37,20 @@
       this.core = opts.core;
       this.config = opts.config || {};
       this.specs = opts.specs || (opts.core ? opts.core.specs : null);
+      this.descriptor = opts.descriptor || null;
       this.detectRotorStrike = typeof opts.detectRotorStrike === 'function' ? opts.detectRotorStrike : null;
       this.realism = opts.realism || root.HelicopterRealism || null;
       this.realismState = createHeliRealismState(this.realism, this.core);
+      this._initWaterContact(opts);
+    }
+
+    _initWaterContact(opts) {
+      this.waterContact = opts.waterContact || root.WaterContact || null;
+      this.waterState = this.waterContact?.createState ? this.waterContact.createState() : null;
+      const fallbackDesc = { capabilities: { isHelicopter: true } };
+      this.waterProfile = this.waterContact?.resolveProfile
+        ? this.waterContact.resolveProfile(this.descriptor || fallbackDesc, this.specs)
+        : null;
     }
 
     _prepareInputs(dt, inputs, context) {
@@ -54,35 +65,138 @@
       return { heliInputs, mode };
     }
 
-    _computeAgl(telemetry, groundAt) {
-      if (Number.isFinite(telemetry.agl)) return telemetry.agl;
-      const fallbackGroundY = groundAt(telemetry.position[0], telemetry.position[2]);
+    _computeAgl(telemetry, surfaceAt) {
+      const surf = surfaceAt(telemetry.position[0], telemetry.position[2]);
+      const surfY = Number.isFinite(surf?.surfaceY) ? surf.surfaceY : 0;
       const skidBottomY = this.specs && Number.isFinite(this.specs.skidBottomY) ? this.specs.skidBottomY : -1.378;
-      return Math.max(0, telemetry.position[1] + skidBottomY - fallbackGroundY);
+      return Math.max(0, telemetry.position[1] + skidBottomY - surfY);
+    }
+
+    _resolveSurfaceSampler(context) {
+      if (typeof context.surfaceAt === 'function') return context.surfaceAt;
+      const groundAt = context.groundAt || (() => 0);
+      return (x, z) => {
+        const y = groundAt(x, z);
+        return { isWater: false, waterY: -Infinity, surfaceY: y, seabedY: y };
+      };
+    }
+
+    _stepWaterContact(dt, telemetry, surfaceAt) {
+      if (!this.waterContact || !this.waterState || !this.waterProfile) {
+        return { onWater: false, events: [], submersion: 0, flooding: 0, sprayIntensity: 0 };
+      }
+      const surf = surfaceAt(this.core.position[0], this.core.position[2]);
+      const body = {
+        position: this.core.position,
+        velocity: this.core.velocity,
+        quaternion: this.core.quaternion,
+        angularVelocity: this.core.angularVelocity,
+        ixx: this.specs?.ixx,
+        iyy: this.specs?.iyy,
+        izz: this.specs?.izz,
+      };
+      const out = this.waterContact.stepBodyWaterContact(this.waterState, body, surf, this.waterProfile, dt);
+      if (out.onWater) {
+        telemetry.velocity = [...this.core.velocity];
+        telemetry.angularVelocity = [...this.core.angularVelocity];
+        telemetry.vsi = this.core.velocity[1];
+        telemetry.ias = Math.hypot(this.core.velocity[0], this.core.velocity[2]);
+      }
+      telemetry.onWater = Boolean(out.onWater);
+      telemetry.waterSubmersion = out.submersion || 0;
+      telemetry.waterFlooding = out.flooding || 0;
+      telemetry.waterSprayIntensity = out.sprayIntensity || 0;
+      return { ...out, waterSurface: surf };
+    }
+
+    _buildRotorWaterCrashEvent(strike, telemetry, waterSurface) {
+      const strikePart = strike.reason === 'tail-rotor-strike'
+        ? 'tail-rotor'
+        : (strike.reason === 'rollover' ? 'rollover' : 'main-rotor');
+      return {
+        type: 'waterCrash',
+        strikePart,
+        isHelicopter: true,
+        isAmphibious: false,
+        hasFloats: Boolean(this.waterProfile?.hasFloats),
+        sinkRate: Math.max(0, -(telemetry.vsi ?? telemetry.velocity?.[1] ?? 0)),
+        speedMs: Math.hypot(telemetry.velocity?.[0] || 0, telemetry.velocity?.[2] || 0),
+        waterY: waterSurface?.waterY,
+      };
+    }
+
+    _isControlledWaterSettling(telemetry) {
+      if (!this.waterState?.ditchingContact) return false;
+      return !this.core.engineOn || (telemetry.rotorRpmPct || 0) < 70;
+    }
+
+    _evaluateRotorContact(telemetry, waterOut, waterEvents, visualSurfaceAt, isDestroyed) {
+      if (isDestroyed || !this.detectRotorStrike) return null;
+      if (waterEvents.some((ev) => ev.type === 'waterCrash')) return null;
+      const isWater = Boolean(waterOut.waterSurface?.isWater);
+      if (isWater && this.waterState?.stoppedEmitted) return null;
+
+      const strike = this.detectRotorStrike(telemetry, visualSurfaceAt, this.specs);
+      if (!strike || !isWater) return strike;
+
+      if (this._isControlledWaterSettling(telemetry)) {
+        this.core.rotorOmega = Math.max(0, (this.core.rotorOmega || 0) * 0.72);
+        telemetry.rotorRpmPct = (this.core.rotorOmega / (this.core.omegaNominal || 51.52)) * 100;
+        return null;
+      }
+      waterEvents.push(this._buildRotorWaterCrashEvent(strike, telemetry, waterOut.waterSurface));
+      return null;
+    }
+
+    _stepRealism(telemetry, heliInputs, dt, mode, opts) {
+      if (!this.realism || !this.realismState) return null;
+      return this.realism.applyRealismPostStep(
+        this.core, telemetry, this.realismState, heliInputs, dt, this.specs, mode, opts
+      );
     }
 
     step(dt, inputs, context) {
       const { heliInputs, mode } = this._prepareInputs(dt, inputs, context);
       this.core.engineOn = Boolean(context.engineOn);
 
-      const groundAt = context.groundAt;
-      const telemetry = this.core.step(dt, heliInputs, groundAt);
-      const realismOut = (this.realism && this.realismState)
-        ? this.realism.applyRealismPostStep(this.core, telemetry, this.realismState, heliInputs, dt, this.specs, mode)
-        : null;
-      const rotorStrike = (!context.isDestroyed && this.detectRotorStrike)
-        ? this.detectRotorStrike(telemetry, groundAt, this.specs)
-        : null;
+      const surfaceAt = this._resolveSurfaceSampler(context);
+      const solidGroundAt = (x, z) => {
+        const s = surfaceAt(x, z);
+        return s.isWater ? s.seabedY : s.surfaceY;
+      };
+      const visualSurfaceAt = (x, z) => surfaceAt(x, z).surfaceY;
 
+      const preStep = this.realism?.capturePreStepSnapshot ? this.realism.capturePreStepSnapshot(this.core) : null;
+      const telemetry = this.core.step(dt, heliInputs, solidGroundAt);
+      const agl = this._computeAgl(telemetry, surfaceAt);
+      this.core.agl = agl;
+      const pos = this.core.position || telemetry.position || [0, 0, 0];
+      const currentSurf = surfaceAt(pos[0], pos[2]);
+      const realismOut = this._stepRealism(telemetry, heliInputs, dt, mode, {
+        preStep,
+        onWater: Boolean(this.waterState?.onWater || currentSurf?.isWater),
+        overWater: Boolean(currentSurf?.isWater),
+        visualAgl: agl,
+      });
+      const waterOut = this._stepWaterContact(dt, telemetry, surfaceAt);
+
+      const waterEvents = [...(waterOut.events || [])];
+      const rotorStrike = this._evaluateRotorContact(
+        telemetry, waterOut, waterEvents, visualSurfaceAt, context.isDestroyed
+      );
+
+      telemetry.agl = agl;
       return {
         telemetry,
         realism: realismOut,
-        agl: this._computeAgl(telemetry, groundAt),
+        water: waterOut,
+        waterEvents,
+        agl,
         groundSpeed: Math.hypot(telemetry.velocity[0], telemetry.velocity[2]),
         speed: (telemetry.ias || 0) / 77.777,
         verticalSpeed: Number.isFinite(telemetry.vsi) ? telemetry.vsi : (telemetry.velocity[1] || 0),
         n1: Number.isFinite(telemetry.rotorRpmPct) ? telemetry.rotorRpmPct : 100,
-        isOnGround: Boolean(telemetry.onGround),
+        isOnGround: Boolean(telemetry.onGround || waterOut.onWater),
         rotorStrike,
       };
     }
@@ -155,6 +269,9 @@
   }
 
   function classifyWaterCrashCause(ev) {
+    if (root.WaterContact?.classifyWaterCrashCause) {
+      return root.WaterContact.classifyWaterCrashCause(ev);
+    }
     const maxSink = ev.isAmphibious ? 5.5 : 4.5;
     const maxSpeed = ev.isAmphibious ? 85 : 115;
     const maxRoll = ev.isAmphibious ? 18 : 16;

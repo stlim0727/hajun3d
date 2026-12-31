@@ -1452,20 +1452,27 @@
   // 사고 강도 정밀 분석 시스템 (Crash Severity & Impact Analyzer)
   // - 충돌 당시 속도, 수직 강하율, 충격 대상 및 추정 충격 가속도(G-Force) 분석
   // ----------------------------------------------------------------
-  analyzeCrashSeverity(cause, impactKmh, sinkRate) {
-    const isObstacle = cause.includes('건물') || cause.includes('충돌') || cause.includes('정면');
-    const isWater = cause.includes('바다') || cause.includes('수면') || cause.includes('해상');
-
-    // 충격 가속도 (G-Force) 정밀 추정 공식
-    let estimatedG = (impactKmh * 0.125) + (sinkRate * 2.1);
-    if (isObstacle) estimatedG *= 1.4; // 강성 건물 충돌 충격 증폭
-    if (isWater && impactKmh > 200) estimatedG *= 1.25; // 고속 수면 충돌 표면장력 충격 증폭
-    estimatedG = parseFloat(Math.max(4.5, estimatedG).toFixed(1));
-
-    // 충격 운동에너지 (MJ, 기종별 중량 기준)
-    const velocityMs = impactKmh / 3.6;
+  analyzeCrashSeverity(cause, impactKmh, sinkRate, options = {}) {
     const specMass = this.getAircraftSpecs?.(this.currentPlaneType)?.mass || 150000;
-    const kineticEnergy = Math.max(1, Math.round(0.5 * specMass * (velocityMs * velocityMs) / 1000000));
+    const adjusted = globalThis.WaterContact?.adjustCrashImpactMetrics
+      ? globalThis.WaterContact.adjustCrashImpactMetrics(cause, impactKmh, sinkRate, { ...options, massKg: specMass })
+      : null;
+
+    let isObstacle;
+    let estimatedG;
+    let kineticEnergy;
+    if (adjusted) {
+      ({ isObstacle, estimatedG, kineticEnergy } = adjusted);
+    } else {
+      isObstacle = cause.includes('건물') || cause.includes('충돌') || cause.includes('정면');
+      const isWater = cause.includes('바다') || cause.includes('수면') || cause.includes('해상');
+      estimatedG = (impactKmh * 0.125) + (sinkRate * 2.1);
+      if (isObstacle) estimatedG *= 1.4; // 강성 건물 충돌 충격 증폭
+      if (isWater && impactKmh > 200) estimatedG *= 1.25; // 고속 수면 충돌 표면장력 충격 증폭
+      estimatedG = parseFloat(Math.max(4.5, estimatedG).toFixed(1));
+      const velocityMs = impactKmh / 3.6;
+      kineticEnergy = Math.max(1, Math.round(0.5 * specMass * (velocityMs * velocityMs) / 1000000));
+    }
 
     let severityGrade = 1;
     let gradeTitle = 'GRADE 1 (파국적 전파 파괴)';
@@ -1594,9 +1601,12 @@
     this.isStalling = false;
 
     // 충돌 직전 속도와 강하율로 정밀 사고 강도 및 피해자 분석
-    const impactKmh = Math.max(35, Math.round(this.speed * 280));
-    const sinkRate = Math.abs(this.verticalSpeed);
-    const report = this.analyzeCrashSeverity(cause, impactKmh, sinkRate);
+    const rawImpactKmh = Number.isFinite(options?.speedMs)
+      ? Math.round(options.speedMs * 3.6)
+      : Math.round((this.speed || 0) * 280);
+    const impactKmh = Math.max(options?.isHelicopter ? 10 : 35, rawImpactKmh);
+    const sinkRate = Number.isFinite(options?.sinkRate) ? Math.abs(options.sinkRate) : Math.abs(this.verticalSpeed || 0);
+    const report = this.analyzeCrashSeverity(cause, impactKmh, sinkRate, options);
     if (options && options.finding) report.finding = options.finding;
 
     this.hullIntegrity = 0;
@@ -1672,9 +1682,12 @@
     this.isStalling = false;
 
     // 충돌 직전 속도와 강하율로 정밀 사고 강도 및 피해자 분석
-    const impactKmh = Math.max(35, Math.round(this.speed * 280));
-    const sinkRate = Math.abs(this.verticalSpeed);
-    const report = this.analyzeCrashSeverity(cause, impactKmh, sinkRate);
+    const rawImpactKmh = Number.isFinite(options?.speedMs)
+      ? Math.round(options.speedMs * 3.6)
+      : Math.round((this.speed || 0) * 280);
+    const impactKmh = Math.max(options?.isHelicopter ? 10 : 35, rawImpactKmh);
+    const sinkRate = Number.isFinite(options?.sinkRate) ? Math.abs(options.sinkRate) : Math.abs(this.verticalSpeed || 0);
+    const report = this.analyzeCrashSeverity(cause, impactKmh, sinkRate, { ...options, isWater: true });
 
     this.hullIntegrity = 0;
     this.speed = 0;

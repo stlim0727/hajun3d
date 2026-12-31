@@ -111,6 +111,7 @@
       isHelicopter,
       isPropeller,
       isAmphibious: Boolean(c.isAmphibious),
+      hasFloats: Boolean(c.hasFloats),
       isVintage: Boolean(c.isVintage),
       isFixedGear: Boolean(c.isFixedGear),
       hasFlaps: c.hasFlaps !== false,
