@@ -304,3 +304,54 @@ test('core.js animate loop updates crash overview camera and debris/crash effect
     'core.js animate loop must update debris and sustained crash site effects while destroyed'
   );
 });
+
+test('water crash over depressed global 3D Tiles surface (-25.34m) keeps debris, geyser, smoke, and overview camera on actual surface instead of y=0', () => {
+  const { THREE, proto } = loadCrashRuntime();
+  const game = createMockGame(THREE, proto, {
+    currentPlaneType: 'md500',
+    cameraMode: '3rd',
+    _geoTilesSurfaceCache: {
+      valid: true,
+      x: -1063.04,
+      z: -2264.46,
+      surfaceY: -25.34,
+      isBelowSurface: false,
+    },
+    terrainProvider: {
+      isReady: () => true,
+      isWater: () => true,
+      getHeight: () => -0.001,
+    },
+  });
+  game.planeGroup.position.set(-1063.04, -21.65, -2264.46);
+  const piece = new THREE.Mesh();
+  piece.position.set(-1063.04, -21.65, -2264.46);
+  piece.velocity = new THREE.Vector3(0, -1, 0);
+  game.spawnAirframeDebris = () => { game.debrisPieces.push(piece); };
+
+  game.triggerWaterCrash('로터 지상 충돌 (terrain): rotor-strike', { crashGroundY: -25.34 });
+
+  assert.equal(game._lastCrashGroundY, -25.34, '_lastCrashGroundY must use resolved surface (-25.34m), not hardcoded 0.0');
+  assert.ok(game.cameraState.crashCenter.y < -20, `crashCenter.y must stay near -21.65m, got ${game.cameraState.crashCenter.y}`);
+
+  // Geyser shockwave and splash drops must spawn on -25.34m surface, NOT +0.2m / +0.5m in mid-air
+  assert.ok(game.particles.length > 10, 'Water geyser particles should spawn');
+  for (const p of game.particles) {
+    assert.ok(p.position.y < -24.0, `Water geyser particle must sit near -25.34m surface, got y=${p.position.y}`);
+  }
+
+  // Stepping debris physics at 60 FPS must settle chunks onto -24.94m, NEVER teleporting them up to +0.4m
+  for (let i = 0; i < 120; i++) {
+    game.updateDebrisPhysics(0.016);
+  }
+  assert.ok(
+    Math.abs(piece.position.y - (-25.34 + 0.4)) < 0.05,
+    `Debris must settle on actual -24.94m floor, got y=${piece.position.y}`
+  );
+  // Sustained water smoke emitted during updateDebrisPhysics must also sit near -21.65m, NOT +0.5m
+  const smokeParticles = game.particles.filter(p => p.isSoftSmoke);
+  assert.ok(smokeParticles.length > 0, 'Sustained crash mist sprites should emit');
+  for (const sp of smokeParticles) {
+    assert.ok(sp.position.y < -15, `Crash mist must emit near actual crash site, got y=${sp.position.y}`);
+  }
+});

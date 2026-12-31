@@ -32,7 +32,9 @@
       document.body?.classList?.add('crash-overview-mode');
     }
     const pos = game.planeGroup.position.clone();
-    const minY = isWater ? 0.5 : (Number.isFinite(game._lastCrashGroundY) ? game._lastCrashGroundY + 0.5 : -Infinity);
+    const minY = Number.isFinite(game._lastCrashGroundY)
+      ? game._lastCrashGroundY + 0.5
+      : (isWater ? 0.5 : -Infinity);
     if (pos.y < minY) pos.y = minY;
     const rt = { pos, isWater, elapsed: 0, acc: 0, resultTimer: null };
     rt.resultTimer = setTimeout(() => {
@@ -1634,7 +1636,7 @@
         ignoreCustomHook: true,
         fallbackMode: 'none',
       });
-      if (surf && !surf.isWater && Number.isFinite(surf.worldY)) {
+      if (surf && Number.isFinite(surf.worldY)) {
         this._lastCrashGroundY = surf.worldY;
       }
     }
@@ -1698,11 +1700,21 @@
   },
 
   // 바다 고속 격돌 추락 (Sky-high Water Geyser & Ocean Crash)
-  triggerWaterCrash(cause = '해상 고속 격돌 추락') {
+  triggerWaterCrash(cause = '해상 고속 격돌 추락', options = {}) {
     if (this.isDestroyed) return;
     this.isDestroyed = true;
     this.isPlaying = false;
-    this._lastCrashGroundY = 0.0;
+    if (options && Number.isFinite(options.crashGroundY)) {
+      this._lastCrashGroundY = options.crashGroundY;
+    } else if (this.planeGroup) {
+      const surf = resolveEffectSurface(this, this.planeGroup.position.x, this.planeGroup.position.z, {
+        ignoreCustomHook: true,
+        fallbackMode: 'none',
+      });
+      this._lastCrashGroundY = (surf && Number.isFinite(surf.worldY)) ? surf.worldY : 0.0;
+    } else {
+      this._lastCrashGroundY = 0.0;
+    }
     this.clearGPWS();
     this.stopJetSound();
     this.isStalling = false;
@@ -1737,13 +1749,15 @@
 
   // 바다 비상착수 물보라 스프레이
   createWaterSpray(pos) {
+    const surf = this.getSurfaceUnderPlane ? this.getSurfaceUnderPlane(pos.x, pos.z) : null;
+    const baseY = (surf && Number.isFinite(surf.surfaceY)) ? surf.surfaceY : 0.0;
     const geo = new THREE.DodecahedronGeometry(1.2, 1);
     const mat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 });
     for (let i = 0; i < 4; i++) {
       const p = new THREE.Mesh(geo, mat);
       const offsetX = (Math.random() - 0.5) * 8;
       const offsetZ = (Math.random() - 0.5) * 5;
-      p.position.set(pos.x + offsetX, 0.4, pos.z + offsetZ);
+      p.position.set(pos.x + offsetX, baseY + 0.4, pos.z + offsetZ);
       p.velocity = new THREE.Vector3(
         (Math.random() - 0.5) * 4,
         2.0 + Math.random() * 3.5,
@@ -1757,11 +1771,15 @@
 
   // 거대한 물기둥 & 수면 파동 충격파 (Massive Water Geyser)
   createMassiveWaterGeyser(pos) {
+    const surf = this.getSurfaceUnderPlane ? this.getSurfaceUnderPlane(pos.x, pos.z) : null;
+    const waterY = Number.isFinite(this._lastCrashGroundY)
+      ? this._lastCrashGroundY
+      : ((surf && Number.isFinite(surf.surfaceY)) ? surf.surfaceY : 0.0);
     const ringGeo = new THREE.RingGeometry(2, 8, 32);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.95, side: THREE.DoubleSide });
     const shockRing = new THREE.Mesh(ringGeo, ringMat);
     shockRing.rotation.x = -Math.PI / 2;
-    shockRing.position.set(pos.x, 0.2, pos.z);
+    shockRing.position.set(pos.x, waterY + 0.2, pos.z);
     shockRing.isShockwave = true;
     shockRing.life = 1.2;
     this.scene.add(shockRing);
@@ -1773,7 +1791,7 @@
       const color = dropColors[Math.floor(Math.random() * dropColors.length)];
       const p = new THREE.Mesh(dropGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
       p.position.copy(pos);
-      p.position.y = 0.5;
+      p.position.y = waterY + 0.5;
       const angle = Math.random() * Math.PI * 2;
       const radius = Math.random() * 10.0;
       p.position.x += Math.cos(angle) * radius;

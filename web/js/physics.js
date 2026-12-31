@@ -173,7 +173,9 @@
     if (ev.type === 'waterCrash') {
       game.clearGPWS?.();
       const cause = globalThis.FlightDynamics?.classifyWaterCrashCause?.(ev) || '해상 기수 급강하 격돌 추락';
-      game.triggerWaterCrash?.(cause);
+      const p = game.planeGroup?.position;
+      const crashGroundY = p ? resolveGroundSurface(game, p.x, p.z, { ignoreCustomHook: true }).worldY : undefined;
+      game.triggerWaterCrash?.(cause, { crashGroundY });
       return;
     }
     if (ev.type === 'amphibianWaterTouchdown' || ev.type === 'waterDitching') {
@@ -235,8 +237,9 @@
   }
 
   function isHelicopterOverWater(game, pos) {
-    const tp = game.terrainProvider;
-    return Boolean(pos && tp?.isReady?.(pos.x, pos.z) && tp?.isWater?.(pos.x, pos.z));
+    if (!pos) return false;
+    const surf = resolveGroundSurface(game, pos.x, pos.z, { ignoreCustomHook: true, fallbackMode: 'none' });
+    return Boolean(surf?.isWater);
   }
 
   function triggerHelicopterCrash(game, cause, groundAt) {
@@ -245,11 +248,11 @@
       game.isDestroyed = true;
       return;
     }
+    const crashGroundY = p ? groundAt(p.x, p.z) : undefined;
     if (isHelicopterOverWater(game, p) && typeof game.triggerWaterCrash === 'function') {
-      game.triggerWaterCrash(cause);
+      game.triggerWaterCrash(cause, { crashGroundY });
       return;
     }
-    const crashGroundY = p ? groundAt(p.x, p.z) : undefined;
     game.triggerExplosion(cause, { crashGroundY });
   }
 
@@ -294,8 +297,7 @@
   function resolveCrashFloorY(game, planePos) {
     if (Number.isFinite(game._lastCrashGroundY)) return game._lastCrashGroundY;
     const surf = resolveGroundSurface(game, planePos.x, planePos.z, { ignoreCustomHook: true, fallbackMode: 'none' });
-    if (!surf) return NaN;
-    return surf.isWater && surf.source === 'terrain-dem' ? 0 : surf.worldY;
+    return surf ? surf.worldY : NaN;
   }
 
   function sampleCrashOrbitTerrainFloor(game, x, z, baseFloorY) {
