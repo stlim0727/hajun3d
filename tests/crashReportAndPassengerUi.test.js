@@ -237,3 +237,27 @@ test('passenger reaction box CSS uses transparent subtitle styling along the bot
   assert.ok(/background:\s*transparent/.test(landscapePax[1]), 'Landscape passenger reaction must be transparent');
   assert.ok(/bottom:\s*calc\(env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*74px\)/.test(landscapePax[1]));
 });
+
+test('crash report stays compact and keeps bounded internal scrolling on mobile viewports', () => {
+  const { proto } = loadSubsystems(['aircraft_registry.js', 'config.js', 'effects.js']);
+  const game = Object.create(proto);
+  game.currentPlaneType = 'md500';
+  const report = game.analyzeCrashSeverity('해상 과속 강하 격돌 추락', 105, 9.0, { isWater: true });
+  const html = game.renderCrashReportHTML(report);
+
+  assert.ok(html.includes('crash-grade-pill'), 'Compact grade pill must be rendered inline');
+  assert.ok(html.includes('강하율'), 'Compact metrics grid must display descent rate');
+  assert.equal(html.includes('ARAIB OFFICIAL REPORT'), false, 'Redundant ARAIB banner should be omitted');
+  assert.equal(html.includes('다음 비행에서는'), false, 'Redundant advisory footer should be omitted');
+
+  const css = readFileSync('web/style.css', 'utf8');
+  const mobileLobbyModalIdx = css.lastIndexOf('max-height: none !important;');
+  const crashMobileSectionIdx = css.lastIndexOf('Authoritative Mobile/Responsive Crash Report Floating Window');
+  assert.ok(crashMobileSectionIdx > mobileLobbyModalIdx, 'Mobile crash-report-mode overrides must appear after global mobile .modal-card max-height: none');
+
+  const crashMobileSection = css.slice(crashMobileSectionIdx);
+  assert.ok(/align-items:\s*flex-end\s*!important/.test(crashMobileSection), 'Mobile crash report overlay must stay bottom-aligned');
+  assert.ok(/max-height:\s*min\(64dvh,\s*calc\(100dvh\s*-\s*64px\)\)\s*!important/.test(crashMobileSection), 'Mobile crash report card must cap height inside dvh');
+  assert.ok(/overflow-y:\s*auto\s*!important/.test(crashMobileSection), 'Mobile crash report card must enable internal vertical scroll when needed');
+  assert.ok(css.includes('.overlay.crash-report-mode .lobby-more'), 'Crash report mode must hide secondary lobby-more drawer');
+});

@@ -35,7 +35,13 @@ function syncCrashReportUI(flow) {
   const showWindow = Boolean(flow.crashReportActive && !flow.crashReportDismissed && flow.current === 'lobby');
   const showReopen = Boolean(flow.crashReportActive && flow.crashReportDismissed && flow.current === 'game');
   const overlayEl = document.getElementById(SCREEN_PANELS.lobby);
-  if (overlayEl) overlayEl.classList.toggle('crash-report-mode', showWindow);
+  if (overlayEl) {
+    overlayEl.classList.toggle('crash-report-mode', showWindow);
+    if (showWindow) {
+      const card = overlayEl.querySelector?.('.modal-card');
+      if (card) card.scrollTop = 0;
+    }
+  }
   const closeBtn = document.getElementById('crash-report-close-btn');
   if (closeBtn) closeBtn.classList.toggle('hidden', !showWindow);
   const reopenBtn = document.getElementById('crash-report-reopen-btn');

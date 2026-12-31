@@ -1483,34 +1483,34 @@
     if (estimatedG >= 40 || impactKmh >= 320 || (isObstacle && impactKmh >= 160)) {
       // 1등급: 파국적 전파 파괴 (Catastrophic Airframe Loss)
       severityGrade = 1;
-      gradeTitle = 'GRADE 1: 파국적 기체 파손 (Catastrophic Airframe Loss)';
+      gradeTitle = 'GRADE 1: 파국적 기체 파손';
       severityPercent = Math.min(100, Math.round(92 + (estimatedG - 40) * 0.35));
       severityColor = '#ef4444';
-      finding = `시속 ${impactKmh}km/h(충격 ${estimatedG}G, 충격에너지 ${kineticEnergy}MJ)의 극단적 충격력으로 기체 프레임과 동체 구조가 크게 파손되었습니다.`;
+      finding = `극단적 충격(${impactKmh}km/h · ${estimatedG}G)으로 동체 구조가 크게 파손되었습니다.`;
 
     } else if (estimatedG >= 25 || impactKmh >= 210) {
       // 2등급: 대형 기체 분쇄 (Severe Airframe Breakup)
       severityGrade = 2;
-      gradeTitle = 'GRADE 2: 대형 기체 파손 (Severe Airframe Breakup)';
+      gradeTitle = 'GRADE 2: 대형 기체 파손';
       severityPercent = Math.round(72 + ((estimatedG - 25) / 15) * 18);
       severityColor = '#f97316';
-      finding = `고속 격돌로 주익 연료 탱크와 중앙 동체 구조가 크게 손상되었습니다. 긴급 비상 정지 및 구조 절차가 가동되었습니다.`;
+      finding = `고속 격돌로 주익과 중앙 동체 구조가 크게 손상되었습니다.`;
 
     } else if (estimatedG >= 13 || impactKmh >= 130) {
       // 3등급: 중형 구조 파손 (Heavy Structural Damage)
       severityGrade = 3;
-      gradeTitle = 'GRADE 3: 중형 구조 파손 (Heavy Structural Damage)';
+      gradeTitle = 'GRADE 3: 중형 구조 파손';
       severityPercent = Math.round(42 + ((estimatedG - 13) / 12) * 26);
       severityColor = '#f59e0b';
-      finding = `강한 수직 강하율(${sinkRate.toFixed(1)}m/s)과 지면 충돌로 동체 하부와 착륙장치 구조가 크게 손상되었습니다.`;
+      finding = `강한 강하율(${sinkRate.toFixed(1)}m/s)로 동체 하부와 착륙장치가 손상되었습니다.`;
 
     } else {
       // 4등급: 저속 경질 불시착 (Hard Impact Damage)
       severityGrade = 4;
-      gradeTitle = 'GRADE 4: 연성 충돌 및 경질 불시착 (Hard Impact)';
+      gradeTitle = 'GRADE 4: 경질 불시착';
       severityPercent = Math.max(18, Math.round(18 + (estimatedG / 13) * 22));
       severityColor = '#eab308';
-      finding = `비교적 저속(시속 ${impactKmh}km/h)에서 충돌하여 기체 외피 및 착륙장치 파손에 그쳤으며, 비상 정지 절차가 완료되었습니다.`;
+      finding = `저속(${impactKmh}km/h) 충돌로 외피와 착륙장치가 파손되었습니다.`;
     }
 
     return {
@@ -1531,51 +1531,29 @@
     return `
       <div class="crash-report-card">
         <div class="crash-header">
-          <div class="crash-badge" style="background:${report.severityColor}22; border-color:${report.severityColor}; color:${report.severityColor};">
-            ⚠️ 항공사고 조사 보고서 (ARAIB OFFICIAL REPORT)
-          </div>
           <div class="crash-cause-title">${report.cause}</div>
-          <div style="font-size:12px; font-weight:800; color:${report.severityColor}; margin-top:3px;">
-            ${report.gradeTitle}
-          </div>
+          <span class="crash-grade-pill" style="background:${report.severityColor}22; border-color:${report.severityColor}; color:${report.severityColor};">
+            GRADE ${report.severityGrade} · ${report.severityPercent}%
+          </span>
         </div>
-
+        <div class="sev-bar-bg">
+          <div class="sev-bar-fill" style="width:${report.severityPercent}%; background:${report.severityColor};"></div>
+        </div>
         <div class="crash-metrics-grid">
           <div class="crash-metric-box">
             <span class="m-lbl">충돌 속도</span>
             <span class="m-val" style="color:#ef4444;">${report.impactKmh} km/h</span>
           </div>
           <div class="crash-metric-box">
-            <span class="m-lbl">수직 강하율</span>
+            <span class="m-lbl">강하율</span>
             <span class="m-val" style="color:#f59e0b;">${report.sinkRate} m/s</span>
           </div>
           <div class="crash-metric-box">
             <span class="m-lbl">충격 가속도</span>
-            <span class="m-val" style="color:#ef4444;">${report.estimatedG} G</span>
-          </div>
-          <div class="crash-metric-box">
-            <span class="m-lbl">충격 운동에너지</span>
-            <span class="m-val" style="color:#38bdf8;">${report.kineticEnergy} MJ</span>
+            <span class="m-val" style="color:#38bdf8;">${report.estimatedG} G</span>
           </div>
         </div>
-
-        <div class="crash-sev-bar-wrap">
-          <div class="sev-bar-text">
-            <span>사고 충격 강도 지수</span>
-            <strong style="color:${report.severityColor};">${report.severityPercent}%</strong>
-          </div>
-          <div class="sev-bar-bg">
-            <div class="sev-bar-fill" style="width:${report.severityPercent}%; background:${report.severityColor};"></div>
-          </div>
-        </div>
-
-        <div class="crash-analysis-desc">
-          <strong>📋 사고 원인 및 기체 손상 분석:</strong><br>
-          ${report.finding}
-        </div>
-      </div>
-      <div style="font-size:12.5px; color:#94a3b8; text-align:center; line-height:1.5;">
-        다음 비행에서는 안전한 접근 속도와 적정 강하율을 유지해 보세요!
+        <div class="crash-analysis-desc">${report.finding}</div>
       </div>
     `;
   },
@@ -1637,7 +1615,7 @@
     }
 
     beginCrashSiteOverview(this, false, {
-      title: '🚨 CRASH INVESTIGATION REPORT',
+      title: '🚨 CRASH REPORT',
       html: this.renderCrashReportHTML(report),
       primaryLabel: '게이트에서 다시 시작 🔄',
       phaseLabel: '다시 이륙'
@@ -1721,7 +1699,7 @@
     }
 
     beginCrashSiteOverview(this, true, {
-      title: '🌊 SEA IMPACT INVESTIGATION REPORT',
+      title: '🌊 SEA IMPACT REPORT',
       html: this.renderCrashReportHTML(report),
       primaryLabel: '게이트에서 다시 시작 🔄',
       phaseLabel: '다시 이륙'

@@ -1369,10 +1369,14 @@ a.landmark-name:hover {
 
 .overlay.crash-report-mode .modal-card {
   margin: 0;
-  max-width: min(410px, calc(100vw - 24px));
-  max-height: min(58dvh, 520px);
-  padding: 16px 16px 14px;
-  background: rgba(15, 23, 42, 0.84);
+  max-width: min(390px, calc(100vw - 24px));
+  max-height: min(64dvh, 480px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding: 14px 14px 12px;
+  background: rgba(15, 23, 42, 0.88);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1.5px solid rgba(239, 68, 68, 0.45);
@@ -1382,19 +1386,68 @@ a.landmark-name:hover {
 .overlay.crash-report-mode .badge,
 .overlay.crash-report-mode .build-info,
 .overlay.crash-report-mode .lobby-hint,
-.overlay.crash-report-mode .lobby-phase-note {
-  display: none;
+.overlay.crash-report-mode .lobby-phase-note,
+.overlay.crash-report-mode .lobby-more,
+.overlay.crash-report-mode .setup-sublabel,
+.overlay.crash-report-mode .lobby-phase-btn .phase-desc {
+  display: none !important;
 }
 
 .overlay.crash-report-mode #modal-title {
-  font-size: 16px;
-  margin: 0 40px 8px 0;
+  font-size: 15px !important;
+  line-height: 1.25 !important;
+  margin: 0 38px 8px 0 !important;
   text-align: left;
 }
 
+.overlay.crash-report-mode #modal-desc {
+  margin: 0 0 8px !important;
+}
+
 .overlay.crash-report-mode .crash-report-card {
-  padding: 12px;
-  margin-bottom: 10px;
+  padding: 10px 12px;
+  margin-bottom: 0;
+}
+
+.overlay.crash-report-mode .lobby-setup {
+  gap: 6px !important;
+  margin-bottom: 8px !important;
+}
+
+.overlay.crash-report-mode .setup-field {
+  gap: 3px !important;
+}
+
+.overlay.crash-report-mode .setup-label {
+  font-size: 10px !important;
+}
+
+.overlay.crash-report-mode .lobby-setup select,
+.overlay.crash-report-mode .map-picker-trigger {
+  min-height: 36px !important;
+  padding: 6px 8px !important;
+  font-size: 12px !important;
+}
+
+.overlay.crash-report-mode .lobby-actions {
+  gap: 6px !important;
+  margin-bottom: 0 !important;
+}
+
+.overlay.crash-report-mode .lobby-phase-btn {
+  flex-direction: row !important;
+  min-height: 40px !important;
+  padding: 8px 6px !important;
+  gap: 4px !important;
+}
+
+.overlay.crash-report-mode .lobby-phase-btn .phase-icon {
+  font-size: 14px !important;
+}
+
+.overlay.crash-report-mode .lobby-phase-btn .phase-label {
+  font-size: 12px !important;
+  white-space: nowrap;
 }
 
 .crash-report-close-btn {
@@ -1458,19 +1511,6 @@ body.crash-overview-mode #mobile-controls,
 body.crash-overview-mode #flight-instruments,
 body.crash-overview-mode #hud-basic-telemetry {
   display: none !important;
-}
-
-@media (max-width: 720px) {
-  .overlay.crash-report-mode {
-    justify-content: center;
-    padding: 10px 10px max(12px, env(safe-area-inset-bottom));
-  }
-
-  .overlay.crash-report-mode .modal-card {
-    max-width: min(440px, calc(100vw - 20px));
-    max-height: 46dvh;
-    padding: 14px 14px 12px;
-  }
 }
 
 /* Lobby: one primary action, compact setup, optional extras */
@@ -2757,95 +2797,91 @@ body.crash-overview-mode #passenger-reaction-box {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.98), 0 0 8px rgba(0, 0, 0, 0.88), 0 0 14px rgba(0, 0, 0, 0.55);
 }
 
-/* Crash Investigation Report Card & Casualties */
+/* Crash Investigation Report Card */
 .crash-report-card {
   text-align: left;
-  background: rgba(15, 23, 42, 0.88);
-  border: 1.5px solid rgba(239, 68, 68, 0.45);
-  border-radius: 12px;
-  padding: 16px;
-  margin-bottom: 16px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), inset 0 0 16px rgba(239, 68, 68, 0.08);
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  box-shadow: inset 0 0 14px rgba(239, 68, 68, 0.08);
 }
 
 .crash-header {
-  margin-bottom: 12px;
-}
-
-.crash-badge {
-  display: inline-block;
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 6px;
 }
 
+.crash-grade-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .crash-cause-title {
-  font-size: 17px;
-  font-weight: 900;
+  font-size: 14px;
+  font-weight: 800;
   color: #f87171;
-  letter-spacing: 0.5px;
+  line-height: 1.25;
+  letter-spacing: 0.2px;
 }
 
 .crash-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
 }
 
 .crash-metric-box {
   background: rgba(30, 41, 59, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
-  padding: 8px 6px;
+  padding: 6px 4px;
   text-align: center;
+  min-width: 0;
 }
 
 .crash-metric-box .m-lbl {
   display: block;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #94a3b8;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
+  white-space: nowrap;
 }
 
 .crash-metric-box .m-val {
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 900;
   font-family: monospace;
-}
-
-.crash-sev-bar-wrap {
-  margin-bottom: 14px;
-  background: rgba(30, 41, 59, 0.6);
-  padding: 10px;
-  border-radius: 8px;
-}
-
-.sev-bar-text {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11.5px;
-  color: #cbd5e1;
-  font-weight: 700;
-  margin-bottom: 6px;
+  white-space: nowrap;
 }
 
 .sev-bar-bg {
   width: 100%;
-  height: 8px;
+  height: 5px;
+  margin-bottom: 8px;
   background: rgba(15, 23, 42, 0.8);
-  border-radius: 4px;
+  border-radius: 999px;
   overflow: hidden;
 }
 
 .sev-bar-fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: 999px;
   transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -2923,11 +2959,11 @@ body.crash-overview-mode #passenger-reaction-box {
 }
 
 .crash-analysis-desc {
-  font-size: 12px;
-  color: #94a3b8;
-  line-height: 1.6;
+  font-size: 11.5px;
+  color: #cbd5e1;
+  line-height: 1.45;
   background: rgba(30, 41, 59, 0.5);
-  padding: 10px;
+  padding: 7px 9px;
   border-radius: 8px;
   border-left: 3px solid #ef4444;
 }
@@ -6000,5 +6036,67 @@ body.crash-overview-mode #passenger-reaction-box {
 
   .basic-telemetry-sub {
     display: none;
+  }
+}
+
+/* ==========================================================================
+   🚨 Authoritative Mobile/Responsive Crash Report Floating Window
+   Placed after global mobile .overlay/.modal-card rules so crash-report-mode
+   never expands off-screen or loses internal scrolling on small viewports.
+   ========================================================================== */
+@media (max-width: 900px) {
+  .overlay.crash-report-mode {
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+    padding: max(48px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)) 10px !important;
+  }
+
+  .overlay.crash-report-mode .modal-card {
+    width: 100% !important;
+    max-width: min(420px, calc(100vw - 20px)) !important;
+    max-height: min(64dvh, calc(100dvh - 64px)) !important;
+    margin: 0 !important;
+    padding: 12px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+    scrollbar-gutter: stable;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 550px) {
+  .overlay.crash-report-mode {
+    inset: 0 !important;
+    height: 100% !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-height: 100dvh !important;
+    align-items: flex-end !important;
+    justify-content: flex-end !important;
+    overflow: hidden !important;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)) 10px !important;
+  }
+
+  .overlay.crash-report-mode .modal-card {
+    width: 100% !important;
+    max-width: min(370px, calc(100vw - 20px)) !important;
+    max-height: calc(100dvh - 18px) !important;
+    margin: 0 !important;
+    padding: 10px 12px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
   }
 }
