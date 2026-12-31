@@ -58,8 +58,8 @@
       const rawInputs = mapHelicopterInputs(inputs, axes, context.throttle);
       if (!this.realism) return { heliInputs: rawInputs, mode: null };
       const mode = context.realismMode || this.realism.getMode();
+      if (this.realismState?.tailRotorFailed) this.core.tailRotorFailed = true;
       this.realism.applyModeToCore(this.core, mode);
-      if (this.realismState?.tailRotorFailed) this.core.yawAssist = false;
       const heliInputs = this.realismState
         ? this.realism.filterInputs(this.realismState, rawInputs, dt, mode)
         : rawInputs;
@@ -132,23 +132,11 @@
     }
 
     _handleGrazingTailStrike(strike, telemetry, isWater) {
-      const sinkRate = Math.max(0, -(telemetry.vsi ?? telemetry.velocity?.[1] ?? 0));
-      if (strike.reason !== 'tail-rotor-strike' || sinkRate >= 5.5 || (strike.tiltDeg || 0) >= 45) {
-        return null;
+      const coreFn = root.FlightSimCore?.applyGrazingTailRotorStrike;
+      if (typeof coreFn === 'function') {
+        return coreFn(this.core, this.realismState, strike, telemetry, isWater);
       }
-      // Tail stinger skips off the surface, gently nudging the nose back toward level instead of exploding.
-      if (Array.isArray(this.core.angularVelocity)) {
-        this.core.angularVelocity[0] = Math.max(-2.2, Math.min(this.core.angularVelocity[0], -0.25) - 0.35);
-        telemetry.angularVelocity = [...this.core.angularVelocity];
-      }
-      if (Array.isArray(this.core.position)) {
-        this.core.position[1] += 0.06;
-        telemetry.position = [...this.core.position];
-      }
-      const firstFailure = Boolean(this.realismState && !this.realismState.tailRotorFailed);
-      if (this.realismState) this.realismState.tailRotorFailed = true;
-      this.core.yawAssist = false;
-      return { reason: 'tail-rotor-strike', isWater, firstFailure, sinkRate, point: strike.point };
+      return null;
     }
 
     _resolveWaterRotorStrike(strike, telemetry, waterOut, waterEvents) {
@@ -199,14 +187,12 @@
       };
       const visualSurfaceAt = (x, z) => surfaceAt(x, z).surfaceY;
 
-      const preStep = this.realism?.capturePreStepSnapshot ? this.realism.capturePreStepSnapshot(this.core) : null;
       const telemetry = this.core.step(dt, heliInputs, solidGroundAt);
       const agl = this._computeAgl(telemetry, surfaceAt);
       this.core.agl = agl;
       const pos = this.core.position || telemetry.position || [0, 0, 0];
       const currentSurf = surfaceAt(pos[0], pos[2]);
       const realismOut = this._stepRealism(telemetry, heliInputs, dt, mode, {
-        preStep,
         onWater: Boolean(this.waterState?.onWater || currentSurf?.isWater),
         overWater: Boolean(currentSurf?.isWater),
         visualAgl: agl,

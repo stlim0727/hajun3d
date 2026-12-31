@@ -157,10 +157,21 @@ test('MD500 collective-0 cruise descent stays pitch-stable, disengages governor 
   assert.ok(crashEv, 'High-sink hands-off collective-0 descent into water must trigger waterCrash');
   assert.equal(crashEv.strikePart, undefined, `Must hit water with skids/hull first, not tail-rotor strike (got ${crashEv.strikePart})`);
   assert.ok(maxPitchDeg < 18, `T-tail pitch stability must prevent +53deg pitch runaway (got max ${maxPitchDeg.toFixed(1)} deg)`);
-  assert.ok(minTqAfterSettled < 1.0, `Freewheeling clutch must unload engine torque to ~0% (got ${minTqAfterSettled.toFixed(1)}%)`);
+  assert.ok(minTqAfterSettled < 10.0, `Governed collective-0 descent must drop to low idle torque (<10%, got ${minTqAfterSettled.toFixed(1)}%)`);
   assert.ok(maxNrPct <= 106.5, `Autorotative NR must self-limit realistically <= 106.5% (got ${maxNrPct.toFixed(1)}%)`);
   assert.equal(finalOut.telemetry.onWater, true, 'Crash must occur on water contact');
   assert.equal(core.onGround, false, 'Helicopter must not hit a fake solid concrete ocean floor');
+
+  // Verify freewheeling sprag clutch unloads engine torque to exact 0% during windmilling flare even with engineOn=true
+  const fwCore = new f3d.HelicopterPhysics(f3d.MD500_SPECS);
+  fwCore.reset({ x: 0, y: 250, z: 0, headingRad: 0, engineOn: true });
+  fwCore.velocity = [0, -14, -40];
+  fwCore.onGround = false;
+  let fwTel = null;
+  for (let i = 0; i < 60; i++) {
+    fwTel = fwCore.step(1 / 60, { collective: 0, elevator: 0.25, aileron: 0, rudder: 0 }, () => 0);
+  }
+  assert.equal(fwTel.torquePct, 0, `Freewheeling sprag clutch must drop engine torque to 0% while windmilling (got ${fwTel.torquePct.toFixed(1)}%)`);
 });
 
 test('Helicopter engine-off autorotation sustains NR at low collective and bleeds NR under high collective', () => {
