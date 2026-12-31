@@ -125,6 +125,7 @@
       overTorqueStress: 0,
       overTorqueWarned: false,
       overTorqueFailed: false,
+      tailRotorFailed: false,
     };
   }
 
@@ -144,7 +145,8 @@
     const col = lowPass(prevCol, clamp(rawInputs.collective ?? 0, 0, 1), dt, tauCol);
     const elev = lowPass(state.filteredElevator, clamp(rawInputs.elevator ?? 0, -1, 1), dt, tauCyc);
     const ail = lowPass(state.filteredAileron, clamp(rawInputs.aileron ?? 0, -1, 1), dt, tauCyc);
-    const rud = lowPass(state.filteredRudder, clamp(rawInputs.rudder ?? 0, -1, 1), dt, tauPed);
+    const targetRud = state.tailRotorFailed ? 0 : clamp(rawInputs.rudder ?? 0, -1, 1);
+    const rud = lowPass(state.filteredRudder, targetRud, dt, tauPed);
 
     state.filteredCollective = col;
     state.filteredElevator = elev;
@@ -303,6 +305,7 @@
 
   function selectPrimaryAlert(flags) {
     if (flags.overTorqueFailure) return '엔진/변속기 과토크 고장! 오토로테이션';
+    if (flags.tailRotorFailed) return '테일 로터 손상! 안티토크 상실 · 출력 줄여 착륙';
     if (flags.lowRpmAlarm) return 'LOW RPM! 콜렉티브 내려';
     if (flags.vrsIntensity > 0.25) return 'VRS! 전진 탈출';
     if (flags.rbsIntensity > 0.25) return '후퇴익 실속! 감속';
@@ -515,6 +518,7 @@
       overTorqueCaution: limits.overTorqueCaution,
       overTorqueStress: limits.overTorqueStress,
       overTorqueFailure: limits.overTorqueFailure,
+      tailRotorFailed: Boolean(state.tailRotorFailed),
       pedalInput: core.pedalInput ?? filtered.rudder ?? 0,
       trimPitch: core.trimPitch ?? 0,
       trimRoll: core.trimRoll ?? 0,

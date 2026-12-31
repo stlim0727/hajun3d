@@ -365,3 +365,97 @@ test('Textbook FAA engine-off autorotation procedure lands safely on both land a
     }
   }
 });
+
+test('Low-sink grazing tail-rotor strike during autorotation flare damages tail rotor without instant fireball explosion', () => {
+  const sandbox = loadWaterAndHeliStack();
+  const { FlightSimCore, FlightDynamics, DEFAULT_AIRCRAFT_REGISTRY } = sandbox;
+  const f3d = FlightSimCore;
+  const Strat = FlightDynamics.HelicopterDynamicsStrategy;
+
+  // Exact Haneda flare geometry: AGL ~1.25m, +26.4 deg pitch-up, zero sink (+0.13 m/s), 30.7 m/s forward
+  const core = new f3d.HelicopterPhysics(f3d.MD500_SPECS);
+  core.reset({ x: 0, y: 2.63, z: 0, headingRad: 0, engineOn: true });
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(26.4 * Math.PI / 180, 0, 0, 'YXZ'));
+  core.quaternion = [q.x, q.y, q.z, q.w];
+  core.velocity = [0, 0.13, -30.7];
+  core.onGround = false;
+
+  const strat = new Strat({
+    core,
+    config: f3d.MD500_CONFIG,
+    specs: f3d.MD500_SPECS,
+    descriptor: DEFAULT_AIRCRAFT_REGISTRY.get('md500'),
+    detectRotorStrike: f3d.detectRotorStrike,
+  });
+
+  const out = strat.step(1 / 60, { throttle: 0, elevator: 0.15, aileron: 0, rudder: 0.8 }, {
+    throttle: 0,
+    engineOn: true,
+    groundAt: () => 0,
+    isDestroyed: false,
+  });
+
+  assert.equal(out.rotorStrike, null, 'Low-sink tail-rotor graze must NOT trigger terminal crash/explosion');
+  assert.ok(out.tailStrike, 'Low-sink tail-rotor graze must emit non-fatal tailStrike damage event');
+  assert.equal(out.tailStrike.firstFailure, true);
+  assert.equal(strat.realismState.tailRotorFailed, true, 'Tail-rotor damage must disable anti-torque authority');
+  assert.ok(out.telemetry.angularVelocity[0] < 0, 'Tail stinger bounce must nudge nose downward toward level');
+
+  // Next frame: rudder pedal input must be zeroed out due to lost tail rotor
+  const next = strat.step(1 / 60, { throttle: 0, elevator: -0.4, aileron: 0, rudder: 1.0 }, {
+    throttle: 0,
+    engineOn: true,
+    groundAt: () => 0,
+    isDestroyed: false,
+  });
+  assert.equal(next.realism.tailRotorFailed, true);
+  assert.ok(Math.abs(next.telemetry.angularVelocity[1]) < 0.2, 'At torque 0% autorotation, lost tail rotor stays controllable');
+});
+
+test('Low-energy main-rotor ground strike uses mechanical breakup (no fireball) while keeping fuselage intact', () => {
+  const sandbox = loadWaterAndHeliStack();
+  const AirplaneGame = vm.runInContext('AirplaneGame', sandbox);
+  const { THREE } = sandbox;
+  const game = Object.create(AirplaneGame.prototype);
+
+  let massiveFireballCalled = false;
+  let explosionSoundCalled = false;
+  let cautionChimeCalled = false;
+  let debrisSpawned = false;
+  game.currentPlaneType = 'md500';
+  game.isDestroyed = false;
+  game.isPlaying = true;
+  game.speed = 0.2;
+  game.verticalSpeed = -0.8;
+  game.planeGroup = {
+    visible: true,
+    position: new THREE.Vector3(0, 1.5, 0),
+    rotation: new THREE.Euler(0, 0, 0),
+    quaternion: new THREE.Quaternion(),
+  };
+  game.clearGPWS = () => {};
+  game.stopJetSound = () => {};
+  game.playExplosionSound = () => { explosionSoundCalled = true; };
+  game.playCautionChime = () => { cautionChimeCalled = true; };
+  game.applyBodyContactSparks = () => {};
+  game.spawnAirframeDebris = () => { debrisSpawned = true; };
+  game.createMassiveExplosion = () => { massiveFireballCalled = true; };
+  game.showPopup = () => {};
+  game.displayPassengerDialogue = () => {};
+  game.showLobbyResult = () => {};
+  sandbox.setTimeout = () => 0;
+
+  game.triggerExplosion('로터 지면 접촉 파손 (rotor-strike)', {
+    isHelicopter: true,
+    strikePart: 'main-rotor',
+    noFireball: true,
+    sinkRate: 0.8,
+    speedMs: 12,
+  });
+
+  assert.equal(massiveFireballCalled, false, 'Low-energy rotor strike must not detonate a jet-fuel fireball');
+  assert.equal(explosionSoundCalled, false, 'Low-energy rotor strike must not play giant explosion detonation');
+  assert.equal(debrisSpawned, false, 'Low-energy rotor strike must not shred fuselage into airliner debris chunks');
+  assert.equal(game.planeGroup.visible, true, 'Intact helicopter fuselage must remain visible with detached blades');
+  assert.equal(cautionChimeCalled, true);
+});

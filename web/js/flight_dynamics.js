@@ -59,6 +59,7 @@
       if (!this.realism) return { heliInputs: rawInputs, mode: null };
       const mode = context.realismMode || this.realism.getMode();
       this.realism.applyModeToCore(this.core, mode);
+      if (this.realismState?.tailRotorFailed) this.core.yawAssist = false;
       const heliInputs = this.realismState
         ? this.realism.filterInputs(this.realismState, rawInputs, dt, mode)
         : rawInputs;
@@ -130,22 +131,54 @@
       return !this.core.engineOn || (telemetry.rotorRpmPct || 0) < 70;
     }
 
-    _evaluateRotorContact(telemetry, waterOut, waterEvents, visualSurfaceAt, isDestroyed) {
-      if (isDestroyed || !this.detectRotorStrike) return null;
-      if (waterEvents.some((ev) => ev.type === 'waterCrash')) return null;
-      const isWater = Boolean(waterOut.waterSurface?.isWater);
-      if (isWater && this.waterState?.stoppedEmitted) return null;
+    _handleGrazingTailStrike(strike, telemetry, isWater) {
+      const sinkRate = Math.max(0, -(telemetry.vsi ?? telemetry.velocity?.[1] ?? 0));
+      if (strike.reason !== 'tail-rotor-strike' || sinkRate >= 5.5 || (strike.tiltDeg || 0) >= 45) {
+        return null;
+      }
+      // Tail stinger skips off the surface, gently nudging the nose back toward level instead of exploding.
+      if (Array.isArray(this.core.angularVelocity)) {
+        this.core.angularVelocity[0] = Math.max(-2.2, Math.min(this.core.angularVelocity[0], -0.25) - 0.35);
+        telemetry.angularVelocity = [...this.core.angularVelocity];
+      }
+      if (Array.isArray(this.core.position)) {
+        this.core.position[1] += 0.06;
+        telemetry.position = [...this.core.position];
+      }
+      const firstFailure = Boolean(this.realismState && !this.realismState.tailRotorFailed);
+      if (this.realismState) this.realismState.tailRotorFailed = true;
+      this.core.yawAssist = false;
+      return { reason: 'tail-rotor-strike', isWater, firstFailure, sinkRate, point: strike.point };
+    }
 
-      const strike = this.detectRotorStrike(telemetry, visualSurfaceAt, this.specs);
-      if (!strike || !isWater) return strike;
-
+    _resolveWaterRotorStrike(strike, telemetry, waterOut, waterEvents) {
       if (this._isControlledWaterSettling(telemetry)) {
         this.core.rotorOmega = Math.max(0, (this.core.rotorOmega || 0) * 0.72);
         telemetry.rotorRpmPct = (this.core.rotorOmega / (this.core.omegaNominal || 51.52)) * 100;
-        return null;
+        return;
       }
       waterEvents.push(this._buildRotorWaterCrashEvent(strike, telemetry, waterOut.waterSurface));
-      return null;
+    }
+
+    _evaluateRotorContact(telemetry, waterOut, waterEvents, visualSurfaceAt, isDestroyed) {
+      const empty = { rotorStrike: null, tailStrike: null };
+      if (isDestroyed || !this.detectRotorStrike || waterEvents.some((ev) => ev.type === 'waterCrash')) {
+        return empty;
+      }
+      const isWater = Boolean(waterOut.waterSurface?.isWater);
+      if (isWater && this.waterState?.stoppedEmitted) return empty;
+
+      const strike = this.detectRotorStrike(telemetry, visualSurfaceAt, this.specs);
+      if (!strike) return empty;
+
+      const tailStrike = this._handleGrazingTailStrike(strike, telemetry, isWater);
+      if (tailStrike) return { rotorStrike: null, tailStrike };
+
+      strike.lowEnergy = Math.max(0, -(telemetry.vsi ?? telemetry.velocity?.[1] ?? 0)) < 5.5;
+      if (!isWater) return { rotorStrike: strike, tailStrike: null };
+
+      this._resolveWaterRotorStrike(strike, telemetry, waterOut, waterEvents);
+      return empty;
     }
 
     _stepRealism(telemetry, heliInputs, dt, mode, opts) {
@@ -181,7 +214,7 @@
       const waterOut = this._stepWaterContact(dt, telemetry, surfaceAt);
 
       const waterEvents = [...(waterOut.events || [])];
-      const rotorStrike = this._evaluateRotorContact(
+      const { rotorStrike, tailStrike } = this._evaluateRotorContact(
         telemetry, waterOut, waterEvents, visualSurfaceAt, context.isDestroyed
       );
 
@@ -198,6 +231,7 @@
         n1: Number.isFinite(telemetry.rotorRpmPct) ? telemetry.rotorRpmPct : 100,
         isOnGround: Boolean(telemetry.onGround || waterOut.onWater),
         rotorStrike,
+        tailStrike,
       };
     }
   }

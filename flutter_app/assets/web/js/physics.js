@@ -258,18 +258,19 @@
     return Boolean(surf?.isWater);
   }
 
-  function triggerHelicopterCrash(game, cause, groundAt) {
+  function triggerHelicopterCrash(game, cause, groundAt, extraOpts = {}) {
     const p = game.planeGroup?.position;
     if (typeof game.triggerExplosion !== 'function') {
       game.isDestroyed = true;
       return;
     }
     const crashGroundY = p ? groundAt(p.x, p.z) : undefined;
+    const crashOpts = { crashGroundY, isHelicopter: true, ...extraOpts };
     if (isHelicopterOverWater(game, p) && typeof game.triggerWaterCrash === 'function') {
-      game.triggerWaterCrash(cause, { crashGroundY });
+      game.triggerWaterCrash(cause, crashOpts);
       return;
     }
-    game.triggerExplosion(cause, { crashGroundY });
+    game.triggerExplosion(cause, crashOpts);
   }
 
   function resolveGroundSurface(game, x, z, opts) {
@@ -424,6 +425,46 @@
     game.updateCockpit3D?.(0, safeDt);
   }
 
+  function handleHelicopterTailStrike(game, tailStrike, stepOut) {
+    if (!tailStrike || game.isDestroyed) return;
+    if (tailStrike.isWater && game.planeGroup) {
+      game.createWaterSpray?.(game.planeGroup.position);
+    } else {
+      game.applyBodyContactSparks?.('tail', stepOut.groundSpeed || 15);
+    }
+    if (!tailStrike.firstFailure) return;
+    game._md500Visual?.triggerTailRotorDamage?.();
+    game.playCautionChime?.();
+    game.showPopup?.('⚠️ [테일 로터 손상] 꼬리 지면 접촉! 안티토크 상실 — 기수를 수평으로 맞추고 출력을 낮춰 비상착륙하세요!');
+    globalThis.FlightBlackbox?.recordEvent?.(game, 'tail_rotor_strike', {
+      isWater: Boolean(tailStrike.isWater),
+      sinkRate: Math.round((tailStrike.sinkRate || 0) * 100) / 100,
+      gs: Math.round((stepOut.groundSpeed || 0) * 10) / 10,
+    });
+  }
+
+  function handleHelicopterRotorStrike(game, strike, stepOut, groundAt) {
+    if (!strike || game.isDestroyed) return;
+    const strikePart = strike.reason === 'tail-rotor-strike'
+      ? 'tail-rotor'
+      : (strike.reason === 'rollover' ? 'rollover' : 'main-rotor');
+    const strikeCause = strike.lowEnergy
+      ? `로터 지면 접촉 파손 (${strike.reason})`
+      : `로터 지상 충돌 (${strike.type}): ${strike.reason}`;
+    if (game.eventBus?.hasListeners?.('flight:rotorStrike')) {
+      game.eventBus.emit('flight:rotorStrike', { strike });
+    } else {
+      game._md500Visual?.triggerCrashVisuals?.(strike);
+      game.showPopup?.(`${strike.lowEnergy ? '⚠️' : '💥'} ${strikeCause}`);
+    }
+    triggerHelicopterCrash(game, strikeCause, groundAt, {
+      strikePart,
+      noFireball: Boolean(strike.lowEnergy),
+      sinkRate: Math.abs(stepOut.verticalSpeed || 0),
+      speedMs: stepOut.groundSpeed || 0,
+    });
+  }
+
   function resolveHelicopterSurfaceSample(game, x, z) {
     const surf = resolveGroundSurface(game, x, z, { fallbackMode: 'legacy-world' });
     const seabedOffset = globalThis.WaterContact?.SEABED_OFFSET_M ?? 45.0;
@@ -466,16 +507,8 @@
         game.showPopup?.(`⚠️ 헬기 하드 랜딩 (${realism.hardLanding.sinkRate.toFixed(1)} m/s)! 스키드 충격 주의`);
       }
     }
-    if (stepOut.rotorStrike && !game.isDestroyed) {
-      const strikeCause = `로터 지상 충돌 (${stepOut.rotorStrike.type}): ${stepOut.rotorStrike.reason}`;
-      if (game.eventBus?.hasListeners?.('flight:rotorStrike')) {
-        game.eventBus.emit('flight:rotorStrike', { strike: stepOut.rotorStrike });
-      } else {
-        game._md500Visual?.triggerCrashVisuals?.(stepOut.rotorStrike);
-        game.showPopup?.(`💥 ${strikeCause}`);
-      }
-      triggerHelicopterCrash(game, strikeCause, groundAt);
-    }
+    handleHelicopterTailStrike(game, stepOut.tailStrike, stepOut);
+    handleHelicopterRotorStrike(game, stepOut.rotorStrike, stepOut, groundAt);
   }
 
   function stepHelicopterFlight(game, effectiveDt, dt) {

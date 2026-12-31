@@ -282,6 +282,10 @@
       }
     }
 
+    triggerTailRotorDamage() {
+      if (this.tailRotor) this.tailRotor.visible = false;
+    }
+
     resetCrashVisuals() {
       this.isCrashed = false;
       this.lightsGroup.visible = this.lightsOn;

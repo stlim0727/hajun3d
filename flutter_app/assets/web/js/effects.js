@@ -1593,19 +1593,25 @@
       estimatedG: report.estimatedG,
     });
 
+    const isLowEnergyMechanical = Boolean(options?.noFireball);
     this.hullIntegrity = 0;
     this.speed = 0;
-    this.screenShake = 1.8; // 강한 카메라 흔들림
+    this.screenShake = isLowEnergyMechanical ? 0.9 : 1.8; // 강한 카메라 흔들림
     if (this.speedLineMaterial) this.speedLineMaterial.opacity = 0;
     if (this.speedVignetteEl) this.speedVignetteEl.style.opacity = '0';
-    this.playExplosionSound();
 
-    // 기체 본체는 숨기고 파쇄된 개별 잔해 파츠 생성
-    this.planeGroup.visible = false;
-    this.spawnAirframeDebris(this.planeGroup.position, this.planeGroup.rotation);
-
-    // 거대한 다단계 화염구 & 충격파 & 짙은 연기 기둥 분출
-    this.createMassiveExplosion(this.planeGroup.position);
+    if (isLowEnergyMechanical) {
+      // 저강하율 로터 파손 등 기계적 사고: 화염구 폭발 없이 동체를 유지하고 스파크/충격음만 연출
+      this.playCautionChime?.();
+      this.applyBodyContactSparks?.('tail', Math.max(15, impactKmh / 3.6));
+    } else {
+      this.playExplosionSound();
+      // 기체 본체는 숨기고 파쇄된 개별 잔해 파츠 생성
+      this.planeGroup.visible = false;
+      this.spawnAirframeDebris(this.planeGroup.position, this.planeGroup.rotation);
+      // 거대한 다단계 화염구 & 충격파 & 짙은 연기 기둥 분출
+      this.createMassiveExplosion(this.planeGroup.position);
+    }
 
     // 긴급 속보 팝업 및 (탑승 승객이 있는 기종에 한해) 객실 반응 표출
     this.showPopup(`🚨 [사고 분석] ${report.cause} · 충격 ${report.estimatedG}G (강도 ${report.severityPercent}%)`);
