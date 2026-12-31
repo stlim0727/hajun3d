@@ -37,6 +37,89 @@ function shouldEnableNadirProbe(game) {
   return (planePos.y - groundRefY) < 1500;
 }
 
+const LOBBY_RENDER_TICKS = new WeakMap();
+const SKY_ENV_CACHE = new WeakMap();
+
+function getOrCreateSkyEnvMap(renderer, hex) {
+  if (!renderer || typeof THREE === 'undefined' || typeof THREE.PMREMGenerator !== 'function') return null;
+  let byHex = SKY_ENV_CACHE.get(renderer);
+  if (!byHex) {
+    byHex = new Map();
+    SKY_ENV_CACHE.set(renderer, byHex);
+  }
+  if (byHex.has(hex)) return byHex.get(hex);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const skyScene = new THREE.Scene();
+  const skyGeo = new THREE.SphereGeometry(500, 32, 15);
+  const skyMat = new THREE.MeshBasicMaterial({ color: hex, side: THREE.BackSide });
+  skyScene.add(new THREE.Mesh(skyGeo, skyMat));
+  const tex = pmrem.fromScene(skyScene, 0, 0.1, 1000, { size: 256 }).texture;
+  skyGeo.dispose();
+  skyMat.dispose();
+  pmrem.dispose();
+  byHex.set(hex, tex);
+  return tex;
+}
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.__getOrCreateSkyEnvMap = getOrCreateSkyEnvMap;
+}
+
+function isLobbyCoveringViewport(game) {
+  if (!game || game.isPlaying || game.isFixed || game.isDestroyed) return false;
+  const flow = typeof window !== 'undefined' ? window.ScreenFlow : null;
+  return Boolean(flow && flow.current === 'lobby');
+}
+
+function shouldRenderFrameInLobby(game) {
+  const tick = (LOBBY_RENDER_TICKS.get(game) || 0) + 1;
+  LOBBY_RENDER_TICKS.set(game, tick);
+  return tick <= 6 || (tick % 4 === 0);
+}
+
+function updateWorldAndRenderFrame(game, dt, now) {
+  const lobbyCovering = isLobbyCoveringViewport(game);
+  if (game.geoLayer && !lobbyCovering) {
+    game.geoLayer.update({ enableNadirProbe: shouldEnableNadirProbe(game) });
+    game.applyGeoTilesFlattenZones();
+    game.syncGeoTerrainFallbackVisibility(false);
+    const bootPerfGeo = typeof globalThis !== 'undefined' ? globalThis.__HAJUN_BOOT_PERF__ : null;
+    if (bootPerfGeo && bootPerfGeo.marks && bootPerfGeo.marks.firstGeoTileVisibleMs == null) {
+      if ((game.geoLayer.stats?.tiles || 0) > 0) bootPerfGeo.mark?.('firstGeoTileVisibleMs');
+    }
+  }
+  if (game.terrainProvider && game.planeGroup && !lobbyCovering) {
+    game.terrainProvider.update(game.planeGroup.position);
+  }
+  if (window.LandmarkPins && typeof window.LandmarkPins.update === 'function') {
+    window.LandmarkPins.update();
+  }
+  if (!lobbyCovering && window.LiveTraffic && typeof window.LiveTraffic.update === 'function') {
+    window.LiveTraffic.update(dt);
+  }
+  if (lobbyCovering && !shouldRenderFrameInLobby(game)) return;
+  const bootPerfFrame = typeof globalThis !== 'undefined' ? globalThis.__HAJUN_BOOT_PERF__ : null;
+  const captureFrame = Boolean(bootPerfFrame && Array.isArray(bootPerfFrame.firstFramesMs) && bootPerfFrame.firstFramesMs.length < 12);
+  const renderStart = captureFrame ? performance.now() : 0;
+  game.renderer.render(game.scene, game.camera);
+  if (captureFrame) {
+    bootPerfFrame.recordFrame?.(performance.now() - now, performance.now() - renderStart);
+  }
+}
+
+function measureBootStage(name, fn) {
+  const perf = typeof globalThis !== 'undefined' ? globalThis.__HAJUN_BOOT_PERF__ : null;
+  if (!perf || typeof performance === 'undefined' || typeof performance.now !== 'function') {
+    return fn();
+  }
+  const t0 = performance.now();
+  try {
+    return fn();
+  } finally {
+    perf.stage?.(name, performance.now() - t0);
+  }
+}
+
 function stepInactiveOrDestroyedFrame(game, dt) {
   if (!game.isDestroyed) {
     game.updateLandingGearAnimation(dt);
@@ -330,14 +413,19 @@ class AirplaneGame {
     this.passengerReactionTimer = null;
     this.captainPAIndex = 0;
 
+    const bootPerf = typeof globalThis !== 'undefined' ? globalThis.__HAJUN_BOOT_PERF__ : null;
+    const ctorStart = (bootPerf && typeof performance !== 'undefined' && performance.now) ? performance.now() : null;
+    bootPerf?.mark?.('constructorStartMs');
     this.restoreUserSettings();
     try {
-      this.initThree();
-      this.initLights();
-      this.initStars();
-      this.initGLBSystem();
-      this.initEnvironments();
-      if (typeof this.applyGeodeticPlacement === 'function') this.applyGeodeticPlacement();
+      measureBootStage('initThreeMs', () => this.initThree());
+      measureBootStage('initLightsMs', () => this.initLights());
+      measureBootStage('initStarsMs', () => this.initStars());
+      measureBootStage('initGLBSystemMs', () => this.initGLBSystem());
+      measureBootStage('initEnvironmentsMs', () => this.initEnvironments());
+      measureBootStage('applyGeodeticPlacementMs', () => {
+        if (typeof this.applyGeodeticPlacement === 'function') this.applyGeodeticPlacement();
+      });
       if (this.geoLayer) {
         ['terrainGroup', 'islandsGroup', 'mountainsGroup', 'treesGroup'].forEach(name => {
           if (this[name]) this[name].visible = false;
@@ -348,14 +436,14 @@ class AirplaneGame {
     }
 
     try {
-      this.initUI();
-      this.setupEvents();
+      measureBootStage('initUIMs', () => this.initUI());
+      measureBootStage('setupEventsMs', () => this.setupEvents());
     } catch (e) {
       console.error('UI/Events init error:', e);
     }
 
     try {
-      this.buildAircraft(this.currentPlaneType);
+      measureBootStage('buildAircraftMs', () => this.buildAircraft(this.currentPlaneType));
     } catch (e) {
       console.error('Aircraft build error:', e);
     }
@@ -368,14 +456,20 @@ class AirplaneGame {
     }
 
     try {
-      this.initSpeedEffects();
-      this.initAudio();
-      this.initHOTAS();
-      bindDomainEventSubscribers(this);
+      measureBootStage('initAuxMs', () => {
+        this.initSpeedEffects();
+        this.initAudio();
+        this.initHOTAS();
+        bindDomainEventSubscribers(this);
+      });
     } catch (e) {
       console.error('Audio/SpeedFX/HOTAS init error:', e);
     }
 
+    if (ctorStart !== null) {
+      bootPerf.stage?.('constructorTotalMs', performance.now() - ctorStart);
+      bootPerf.mark?.('constructorEndMs');
+    }
     this.lastTime = performance.now();
     this.animate = this.animate.bind(this);
     requestAnimationFrame(this.animate);
@@ -501,22 +595,16 @@ class AirplaneGame {
 
     if (geoEnabled) this.enableGeoTiles(geoParams.get('ionToken') || window.GEO_ION_TOKEN || '');
 
-    // PMREM sky environment maps for realistic day & night PBR reflections
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const makeSkyEnv = (hex) => {
-      const skyScene = new THREE.Scene();
-      const skyGeo = new THREE.SphereGeometry(500, 32, 15);
-      const skyMat = new THREE.MeshBasicMaterial({ color: hex, side: THREE.BackSide });
-      skyScene.add(new THREE.Mesh(skyGeo, skyMat));
-      const tex = pmrem.fromScene(skyScene, 0, 0.1, 1000, { size: 256 }).texture;
-      skyGeo.dispose();
-      skyMat.dispose();
-      return tex;
-    };
-    this.dayEnvMap = makeSkyEnv(0x7ec8e3);
-    this.nightEnvMap = makeSkyEnv(0x0b152b);
-    pmrem.dispose();
-    this.scene.environment = this.timeOfDay === 'night' ? this.nightEnvMap : this.dayEnvMap;
+    // Lazy PMREM sky environment maps: build only active mode at boot, defer the other until toggled
+    if (this.timeOfDay === 'night') {
+      this.nightEnvMap = getOrCreateSkyEnvMap(this.renderer, 0x0b152b);
+      this.dayEnvMap = null;
+      this.scene.environment = this.nightEnvMap;
+    } else {
+      this.dayEnvMap = getOrCreateSkyEnvMap(this.renderer, 0x7ec8e3);
+      this.nightEnvMap = null;
+      this.scene.environment = this.dayEnvMap;
+    }
 
     // 비행기 최상위 3D 그룹 초기화 & 씬 추가
     this.planeGroup = new THREE.Group();
@@ -1499,19 +1587,7 @@ class AirplaneGame {
     }
     this.syncGeoTilesTangentPlane();
     this.applyFloatingOrigin();
-    if (this.geoLayer) {
-      this.geoLayer.update({ enableNadirProbe: shouldEnableNadirProbe(this) });
-      this.applyGeoTilesFlattenZones();
-      this.syncGeoTerrainFallbackVisibility(false);
-    }
-    if (this.terrainProvider && this.planeGroup) this.terrainProvider.update(this.planeGroup.position);
-    if (window.LandmarkPins && typeof window.LandmarkPins.update === 'function') {
-      window.LandmarkPins.update();
-    }
-    if (window.LiveTraffic && typeof window.LiveTraffic.update === 'function') {
-      window.LiveTraffic.update(dt);
-    }
-    this.renderer.render(this.scene, this.camera);
+    updateWorldAndRenderFrame(this, dt, now);
   }
 }
 

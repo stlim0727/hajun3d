@@ -615,10 +615,11 @@
         this.scene.fog.color.setHex(isNight ? 0x060d1f : 0xa3d5ed);
         this.scene.fog.density = isNight ? 0.000032 : 0.000028;
       }
-      if (isNight && this.nightEnvMap) {
-        this.scene.environment = this.nightEnvMap;
-      } else if (!isNight && this.dayEnvMap) {
-        this.scene.environment = this.dayEnvMap;
+      const targetEnvMap = isNight
+        ? (this.nightEnvMap || globalThis.__getOrCreateSkyEnvMap?.(this.renderer, 0x0b152b))
+        : (this.dayEnvMap || globalThis.__getOrCreateSkyEnvMap?.(this.renderer, 0x7ec8e3));
+      if (targetEnvMap) {
+        this.scene.environment = targetEnvMap;
       }
       if (typeof this.scene.environmentIntensity === 'number') {
         this.scene.environmentIntensity = isNight ? 0.35 : 1.0;

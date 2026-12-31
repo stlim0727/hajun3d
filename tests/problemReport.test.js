@@ -189,3 +189,190 @@ test('downloadProblemReport captures screenshot before serializing ui-layout.jso
   assert.ok(zipText.includes('screenshot.webp'), 'ZIP should store WebP screenshot when supported');
   assert.ok(!zipText.includes('geo.txt'), 'ZIP should not duplicate report.json into geo.txt');
 });
+
+test('collectProblemReportData includes loading diagnostics and sanitizes secret query parameters from resource URLs', () => {
+  const sandbox = loadProblemReportEnv();
+  const { AirplaneGame, THREE } = sandbox;
+  sandbox.performance.now = () => 4321.567;
+  sandbox.performance.getEntriesByType = (type) => {
+    if (type === 'navigation') {
+      return [{
+        type: 'navigate',
+        nextHopProtocol: 'h2',
+        transferSize: 22000,
+        encodedBodySize: 21500,
+        decodedBodySize: 94000,
+        redirectStart: 0,
+        redirectEnd: 0,
+        domainLookupStart: 5,
+        domainLookupEnd: 20,
+        connectStart: 20,
+        connectEnd: 65,
+        secureConnectionStart: 40,
+        requestStart: 65,
+        responseStart: 140,
+        responseEnd: 190,
+        domInteractive: 820,
+        domContentLoadedEventStart: 840,
+        domContentLoadedEventEnd: 850,
+        domComplete: 1500,
+        loadEventStart: 1510,
+        loadEventEnd: 1525,
+        duration: 1525
+      }];
+    }
+    if (type === 'paint') {
+      return [
+        { name: 'first-paint', startTime: 310.2 },
+        { name: 'first-contentful-paint', startTime: 340.8 }
+      ];
+    }
+    if (type === 'resource') {
+      return [
+        {
+          name: 'https://stlim0727.github.io/hajun3d/models/md500.glb',
+          initiatorType: 'fetch',
+          nextHopProtocol: 'h2',
+          startTime: 400,
+          responseStart: 500,
+          duration: 1400,
+          transferSize: 3877257,
+          encodedBodySize: 3877000,
+          decodedBodySize: 5947020
+        },
+        {
+          name: 'https://stlim0727.github.io/hajun3d/models/md500.glb',
+          initiatorType: 'fetch',
+          nextHopProtocol: 'h2',
+          startTime: 410,
+          responseStart: 520,
+          duration: 1350,
+          transferSize: 3877257,
+          encodedBodySize: 3877000,
+          decodedBodySize: 5947020
+        },
+        {
+          name: 'https://tile.googleapis.com/v1/3dtiles/root.json?key=SECRET_API_KEY&session=SECRET_SESS',
+          initiatorType: 'fetch',
+          nextHopProtocol: 'h2',
+          startTime: 450,
+          responseStart: 600,
+          duration: 220,
+          transferSize: 0,
+          encodedBodySize: 0,
+          decodedBodySize: 0
+        }
+      ];
+    }
+    return [];
+  };
+  sandbox.navigator.connection = { effectiveType: '4g', type: 'cellular', downlink: 12.5, rtt: 50, saveData: false };
+  sandbox.__HAJUN_BOOT_PERF__ = {
+    headStartMs: 12.3,
+    marks: { glbBundleMode: 'ondemand-fetch', firstAircraftMountedMs: 1810.4 },
+    stages: { initThreeMs: 42.1, constructorTotalMs: 115.6 },
+    glbEvents: [{ key: 'md500', source: 'aircraft-fetch', fetchMs: 1390, bytes: 5947020 }],
+    firstFramesMs: [{ atMs: 920, frameMs: 18.2, renderMs: 14.5 }],
+    longTaskCount: 1,
+    longTaskTotalMs: 88.4,
+    longTasks: [{ startMs: 320, durationMs: 88.4, name: 'self' }]
+  };
+
+  const game = new AirplaneGame();
+  game.airportGroup = new THREE.Group();
+  game.airportGroup.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial()));
+  game.glbBuffers = { md500: new ArrayBuffer(64) };
+
+  const report = JSON.parse(JSON.stringify(game.collectProblemReportData()));
+
+  assert.equal(report.loading.uptimeMs, 4321.57);
+  assert.equal(report.loading.network.effectiveType, '4g');
+  assert.equal(report.loading.navigation.ttfbMs, 75);
+  assert.equal(report.loading.paint['first-contentful-paint'], 340.8);
+  assert.equal(report.loading.boot.marks.glbBundleMode, 'ondemand-fetch');
+  assert.equal(report.loading.boot.stages.initThreeMs, 42.1);
+  assert.equal(report.loading.boot.longTaskCount, 1);
+  assert.equal(report.loading.resources.count, 3);
+  assert.equal(report.loading.resources.duplicates.length, 1);
+  assert.equal(report.loading.resources.duplicates[0].count, 2);
+  assert.equal(report.loading.glbBuffersBytes.md500, 64);
+  assert.equal(report.loading.sceneBreakdown.airportGroup.meshes, 1);
+
+  const serialized = JSON.stringify(report.loading);
+  assert.ok(!serialized.includes('SECRET_API_KEY'), 'API key query param must be stripped from resource URLs');
+  assert.ok(!serialized.includes('SECRET_SESS'), 'Session query param must be stripped from resource URLs');
+  assert.ok(serialized.includes('https://tile.googleapis.com/v1/3dtiles/root.json'));
+});
+
+test('addRunwayVisualDetails batches repetitive markings with InstancedMesh and unpackGLBBundle unpacks lazily', () => {
+  const sandbox = loadProblemReportEnv();
+  const { THREE } = sandbox;
+  function TestAirplaneGame() {}
+  sandbox.AirplaneGame = TestAirplaneGame;
+  sandbox.document.getElementById = () => null;
+  sandbox.document.createElement = () => ({
+    width: 0,
+    height: 0,
+    getContext: () => ({
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 0,
+      font: '',
+      textAlign: '',
+      textBaseline: '',
+      fillRect() {},
+      strokeRect() {},
+      fillText() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      stroke() {},
+      createLinearGradient: () => ({ addColorStop() {} })
+    })
+  });
+  sandbox.window.GLB_BUNDLE = {
+    a320: Buffer.from('glTF_A320').toString('base64'),
+    b747: Buffer.from('glTF_B747').toString('base64')
+  };
+  vm.runInContext(readFileSync('web/js/airports.js', 'utf8'), sandbox);
+  vm.runInContext(readFileSync('web/js/glb_pipeline.js', 'utf8'), sandbox);
+
+  const game = new TestAirplaneGame();
+  const runwayGroup = new THREE.Group();
+  game.addRunwayVisualDetails(runwayGroup, 160, 0, 4000, new THREE.MeshBasicMaterial());
+
+  let instancedCount = 0;
+  let totalMeshes = 0;
+  runwayGroup.traverse((obj) => {
+    if (obj.isMesh) totalMeshes++;
+    if (obj.isInstancedMesh) instancedCount++;
+  });
+  assert.ok(instancedCount >= 6, `Expected >= 6 InstancedMesh runway batches, got ${instancedCount}`);
+  assert.ok(totalMeshes < 40, `Expected < 40 runway meshes after instancing, got ${totalMeshes}`);
+
+  // Lazy per-key bundle unpack decodes only the requested key and frees its base64 string
+  game.unpackGLBBundle('a320');
+  assert.equal(game.glbBuffers.a320?.byteLength, 9);
+  assert.equal(game.glbBuffers.b747, undefined);
+  assert.equal(sandbox.window.GLB_BUNDLE.a320, undefined);
+  assert.ok(typeof sandbox.window.GLB_BUNDLE.b747 === 'string');
+
+  // loadAllRealGLBModels({ skipAircraft: true }) with active geoLayer at Gimhae skips terrain, gimpo, and aircraft prefetch
+  const fetchedUrls = [];
+  sandbox.fetch = (url) => {
+    fetchedUrls.push(url);
+    return Promise.resolve({ ok: false, status: 404 });
+  };
+  game.glbLoader = { parse: () => {} };
+  game.glbBuffers = {};
+  sandbox.window.GLB_BUNDLE = undefined;
+  game.geoLayer = { stats: { tiles: 0 } };
+  game.geoAnchor = { lat: 35.165, lon: 128.939, headingDeg: 353.9, height: 33.25 };
+  game.currentPlaneType = 'md500';
+  game.loadAllRealGLBModels({ skipAircraft: true });
+
+  assert.ok(!fetchedUrls.some((u) => u.includes('md500')), 'skipAircraft should not double-fetch selected aircraft');
+  assert.ok(!fetchedUrls.some((u) => u.includes('atr72')), 'startup must not eagerly prefetch unused aircraft');
+  assert.ok(!fetchedUrls.some((u) => u.includes('terrain')), 'startup with 3D Tiles should skip hidden terrain.glb');
+  assert.ok(!fetchedUrls.some((u) => u.includes('gimpo_airport')), 'startup at Gimhae should defer distant gimpo_airport.glb');
+});

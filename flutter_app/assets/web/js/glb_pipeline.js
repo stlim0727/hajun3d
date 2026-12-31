@@ -1452,13 +1452,83 @@
     formatByteSize: formatModelByteSize
   };
 
+  const DEFERRED_ENV_LOADERS = new WeakMap();
+
+  function glbPerfNow() {
+    return (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : 0;
+  }
+
+  function recordGlbPerf(entry) {
+    const perf = typeof globalThis !== 'undefined' ? globalThis.__HAJUN_BOOT_PERF__ : null;
+    if (perf && typeof perf.recordGlb === 'function') perf.recordGlb(entry);
+  }
+
+  function markFirstAircraftMounted() {
+    const perf = typeof globalThis !== 'undefined' ? globalThis.__HAJUN_BOOT_PERF__ : null;
+    if (perf && perf.marks && perf.marks.firstAircraftMountedMs == null) {
+      perf.mark?.('firstAircraftMountedMs');
+    }
+  }
+
+  function registerDeferredEnvLoader(game, key, loaderFn) {
+    let map = DEFERRED_ENV_LOADERS.get(game);
+    if (!map) {
+      map = new Map();
+      DEFERRED_ENV_LOADERS.set(game, map);
+    }
+    map.set(key, loaderFn);
+  }
+
+  function triggerDeferredEnvLoader(game, key) {
+    const map = DEFERRED_ENV_LOADERS.get(game);
+    if (!map || !map.has(key)) return false;
+    const loaderFn = map.get(key);
+    map.delete(key);
+    try { loaderFn(); } catch (err) { console.warn(`Deferred GLB load error for ${key}:`, err); }
+    return true;
+  }
+
+  function isGeoAnchorNear(anchor, lat, lon, maxDegLat, maxDegLon) {
+    if (!anchor || !Number.isFinite(anchor.lat) || !Number.isFinite(anchor.lon)) return false;
+    return Math.abs(anchor.lat - lat) <= maxDegLat && Math.abs(anchor.lon - lon) <= maxDegLon;
+  }
+
+  function unpackSingleBundleKey(game, key) {
+    if (!key || typeof window === 'undefined' || !window.GLB_BUNDLE) return false;
+    game.glbBuffers = game.glbBuffers || {};
+    if (game.glbBuffers[key]) return true;
+    const b64 = window.GLB_BUNDLE[key];
+    if (typeof b64 !== 'string' || !b64) return false;
+    const t0 = glbPerfNow();
+    try {
+      const binStr = atob(b64);
+      const len = binStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binStr.charCodeAt(i);
+      game.glbBuffers[key] = bytes.buffer;
+      delete window.GLB_BUNDLE[key];
+      recordGlbPerf({
+        key,
+        source: 'bundle-unpack',
+        bytes: len,
+        durationMs: Math.round((glbPerfNow() - t0) * 100) / 100
+      });
+      return true;
+    } catch (err) {
+      console.warn('Failed to unpack GLB for ' + key, err);
+      return false;
+    }
+  }
+
   // Global export for gallery viewer and subsystems
   if (typeof window !== 'undefined') {
     window.GLBMovingParts = GLBMovingPartsController;
     window.ModelLoadingUI = ModelLoadingUI;
+    window.__ensureDeferredEnvGLB = triggerDeferredEnvLoader;
   }
   if (typeof globalThis !== 'undefined') {
     globalThis.ModelLoadingUI = ModelLoadingUI;
+    globalThis.__ensureDeferredEnvGLB = triggerDeferredEnvLoader;
   }
 
   Object.assign(AirplaneGame.prototype, {
@@ -1473,9 +1543,6 @@
     }
     this.glbBuffers = this.glbBuffers || {};
     this.glbEnvironmentsLoaded = false;
-
-    // window.GLB_BUNDLE에서 모든 비행기 및 배경 환경(공항, 인천, 지형, 해운대) 바이너리 즉시 언팩
-    this.unpackGLBBundle();
 
     // Fullscreen Drag & Drop 리스너
     const dragOverlay = document.getElementById('glb-drag-overlay');
@@ -1517,30 +1584,20 @@
     });
   },
 
-  unpackGLBBundle() {
+  unpackGLBBundle(onlyKey) {
     this.glbBuffers = this.glbBuffers || {};
-    if (typeof window !== 'undefined' && window.GLB_BUNDLE) {
-      for (const key of Object.keys(window.GLB_BUNDLE)) {
-        if (!this.glbBuffers[key]) {
-          try {
-            const b64 = window.GLB_BUNDLE[key];
-            const binStr = atob(b64);
-            const len = binStr.length;
-            const bytes = new Uint8Array(len);
-            for (let i = 0; i < len; i++) {
-              bytes[i] = binStr.charCodeAt(i);
-            }
-            this.glbBuffers[key] = bytes.buffer;
-          } catch (err) {
-            console.warn('Failed to unpack GLB for ' + key, err);
-          }
-        }
-      }
+    if (typeof window === 'undefined' || !window.GLB_BUNDLE) return;
+    if (typeof onlyKey === 'string' && onlyKey) {
+      unpackSingleBundleKey(this, onlyKey);
+      return;
+    }
+    for (const key of Object.keys(window.GLB_BUNDLE)) {
+      unpackSingleBundleKey(this, key);
     }
   },
 
-  // 화면의 모든 비행기, 공항, 인천공항, 지형, 도시 배경을 실제 바이너리 GLB 파일에서 직접 로드
-  loadAllRealGLBModels() {
+  // 화면의 비행기 및 필요한 공항/도시/지형 배경을 바이너리 GLB 파일에서 로드
+  loadAllRealGLBModels(options = {}) {
     if (!this.glbLoader) {
       if (typeof THREE !== 'undefined' && typeof THREE.GLTFLoader !== 'undefined') {
         this.glbLoader = new THREE.GLTFLoader();
@@ -1549,13 +1606,20 @@
       }
     }
 
-    this.unpackGLBBundle();
-
     const parseAndMountGLB = (key, paths, onMount) => {
-      // 1. 메모리 번들(window.GLB_BUNDLE)에서 즉시 파싱 (0ms 레이턴시, 100% 로컬/오프라인 지원)
+      this.unpackGLBBundle(key);
+      // 1. 메모리 번들(window.GLB_BUNDLE) 또는 캐시 버퍼에서 즉시 파싱
       if (this.glbBuffers && this.glbBuffers[key]) {
+        const parseStart = glbPerfNow();
         try {
           this.glbLoader.parse(this.glbBuffers[key], '', (gltf) => {
+            const parseMs = Math.round((glbPerfNow() - parseStart) * 100) / 100;
+            recordGlbPerf({
+              key,
+              source: 'cache',
+              bytes: this.glbBuffers[key]?.byteLength || 0,
+              parseMs
+            });
             onMount(gltf.scene, this.glbBuffers[key], gltf.animations);
             this.updateGLBStatusUI();
           });
@@ -1566,6 +1630,7 @@
       }
 
       // 2. 웹 서버 / 파일 시스템 fetch 시도
+      const fetchStart = glbPerfNow();
       const tryFetch = (idx) => {
         if (idx >= paths.length) return;
         fetch(paths[idx])
@@ -1574,9 +1639,20 @@
             return res.arrayBuffer();
           })
           .then(buf => {
+            const fetchMs = Math.round((glbPerfNow() - fetchStart) * 100) / 100;
+            const parseStart = glbPerfNow();
             this.glbBuffers = this.glbBuffers || {};
             this.glbBuffers[key] = buf;
             this.glbLoader.parse(buf, '', (gltf) => {
+              const parseMs = Math.round((glbPerfNow() - parseStart) * 100) / 100;
+              recordGlbPerf({
+                key,
+                source: 'fetch',
+                path: paths[idx],
+                bytes: buf?.byteLength || 0,
+                fetchMs,
+                parseMs
+              });
               onMount(gltf.scene, buf, gltf.animations);
               this.updateGLBStatusUI();
             });
@@ -1586,39 +1662,20 @@
       tryFetch(0);
     };
 
-    // 1. 비행기 로드 (세대 토큰 + 기종 일치 검증으로 이전 기체 비동기 레이스 차단)
-    const planeName = this.currentPlaneType || 'a320';
-    const planeLoadSeq = (this._aircraftLoadSeq = (this._aircraftLoadSeq || 0) + 1);
-    const planePaths = getAircraftGLBCandidatePaths(this, planeName);
-    parseAndMountGLB(planeName, planePaths, (scene, buf, animations) => {
-      if (planeLoadSeq !== this._aircraftLoadSeq || planeName !== this.currentPlaneType) return;
-      this.applyGLBScene(scene, `${planeName}.glb`, animations, { loadSeq: planeLoadSeq, planeType: planeName });
-      this.glbPlaneBuffer = buf;
-    });
-
-    // 모든 기종 및 실제 3D CAD 칵핏 백그라운드 프리페치 유지 (AircraftRegistry 기반)
-    const registry = this.aircraftRegistry || (typeof globalThis !== 'undefined' ? globalThis.DEFAULT_AIRCRAFT_REGISTRY : null);
-    const prefetchList = registry
-      ? registry.listIds().filter((id) => id !== 'b737')
-      : ['a320', 'a350', 'b737_max8', 'b737_200', 'b747', 'dc10', 'md80', 'concorde', 'amphibian', 'atr72', 'ancestor', 'md500'];
-    prefetchList.forEach(m => {
-      if (!this.glbBuffers[m]) {
-        this.prefetchAircraftGLB(m);
-      }
-    });
-    ['cockpit_airbus', 'cockpit_boeing'].forEach(m => {
-      if (!this.glbBuffers[m] && typeof fetch === 'function') {
-        fetch(`models/${m}.glb`)
-          .then(r => r.ok ? r.arrayBuffer() : null)
-          .then(b => {
-            if (b) {
-              this.glbBuffers = this.glbBuffers || {};
-              this.glbBuffers[m] = b;
-            }
-          })
-          .catch(() => {});
-      }
-    });
+    // 1. 비행기 로드 (initEnvironments 직후 buildAircraft가 호출될 때는 중복 fetch/parse 생략)
+    if (!options || !options.skipAircraft) {
+      const planeName = this.currentPlaneType || 'a320';
+      const planeLoadSeq = (this._aircraftLoadSeq = (this._aircraftLoadSeq || 0) + 1);
+      this.fetchAircraftGLBBuffer(planeName).then((buf) => {
+        if (!buf || planeLoadSeq !== this._aircraftLoadSeq || planeName !== this.currentPlaneType) return;
+        this.glbLoader.parse(buf, '', (gltf) => {
+          if (planeLoadSeq !== this._aircraftLoadSeq || planeName !== this.currentPlaneType) return;
+          this.applyGLBScene(gltf.scene, `${planeName}.glb`, gltf.animations, { loadSeq: planeLoadSeq, planeType: planeName });
+          this.glbPlaneBuffer = buf;
+          this.updateGLBStatusUI();
+        });
+      });
+    }
 
     // 2. 출발 공항 (36L 활주로, 관제탑, 터미널, 유도로)
     parseAndMountGLB('airport', ['models/airport.glb', 'assets/models/airport.glb'], (scene, buf) => {
@@ -1677,38 +1734,47 @@
       }
     });
 
-    // 3-B. 김포국제공항 (RKSS: 실측 평행 활주로 14L/32R · 14R/32L, 유도로·탑승교 25개, 국내·국제선 청사·관제탑·롯데몰·격납고 339개 건물)
-    parseAndMountGLB('gimpo_airport', ['models/gimpo_airport.glb', 'assets/models/gimpo_airport.glb'], (scene, buf) => {
-      const group = (typeof this.initGimpoAirport === 'function') ? this.initGimpoAirport() : this.gimpoAirportGroup;
-      if (group) {
-        while (group.children.length > 0) group.remove(group.children[0]);
-        scene.traverse((c) => {
-          if (c.isMesh) {
-            c.castShadow = true;
-            c.receiveShadow = true;
+    // 3-B. 김포국제공항 (RKSS: 1.7MB / 339개 건물) — 수도권 앵커이거나 오프라인 시 즉시 로드, 김해 등 원거리 출발 시 지연 로드
+    const loadGimpoAirportGLB = () => {
+      parseAndMountGLB('gimpo_airport', ['models/gimpo_airport.glb', 'assets/models/gimpo_airport.glb'], (scene, buf) => {
+        const group = (typeof this.initGimpoAirport === 'function') ? this.initGimpoAirport() : this.gimpoAirportGroup;
+        if (group) {
+          while (group.children.length > 0) group.remove(group.children[0]);
+          scene.traverse((c) => {
+            if (c.isMesh) {
+              c.castShadow = true;
+              c.receiveShadow = true;
+            }
+          });
+          scene.name = 'GimpoAirportGLB';
+          group.add(scene);
+          this.glbGimpoBuffer = buf;
+          if (typeof this.alignGimpoAirportToActiveGeo === 'function') {
+            this.alignGimpoAirportToActiveGeo();
           }
-        });
-        scene.name = 'GimpoAirportGLB';
-        group.add(scene);
-        this.glbGimpoBuffer = buf;
-        if (typeof this.alignGimpoAirportToActiveGeo === 'function') {
-          this.alignGimpoAirportToActiveGeo();
         }
-      }
-    });
+      });
+    };
+    if (!this.geoLayer || isGeoAnchorNear(this.geoAnchor, 37.5583, 126.7910, 0.85, 0.95)) {
+      loadGimpoAirportGLB();
+    } else {
+      registerDeferredEnvLoader(this, 'gimpo_airport', loadGimpoAirportGLB);
+    }
 
-    // 4. 지형, 산맥, 해양, 대륙, 섬, 선박 (120km 대양, 50km 대륙, 열대 섬, 대산맥)
-    parseAndMountGLB('terrain', ['models/terrain.glb', 'assets/models/terrain.glb', 'models/mountains_terrain.glb'], (scene, buf) => {
-      if (this.terrainGroup) {
-        while (this.terrainGroup.children.length > 0) this.terrainGroup.remove(this.terrainGroup.children[0]);
-        if (typeof this.applyEnvironmentTexturesToGLB === 'function') {
-          this.applyEnvironmentTexturesToGLB(scene, 'terrain');
+    // 4. 지형, 산맥, 해양, 대륙, 섬, 선박 — 3D Tiles 활성 시 terrainGroup이 숨겨지므로 초기 다운로드/파싱 생략
+    if (!this.geoLayer) {
+      parseAndMountGLB('terrain', ['models/terrain.glb', 'assets/models/terrain.glb', 'models/mountains_terrain.glb'], (scene, buf) => {
+        if (this.terrainGroup) {
+          while (this.terrainGroup.children.length > 0) this.terrainGroup.remove(this.terrainGroup.children[0]);
+          if (typeof this.applyEnvironmentTexturesToGLB === 'function') {
+            this.applyEnvironmentTexturesToGLB(scene, 'terrain');
+          }
+          scene.traverse((c) => { if (c.isMesh) c.receiveShadow = true; });
+          this.terrainGroup.add(scene);
+          this.glbNatureBuffer = buf;
         }
-        scene.traverse((c) => { if (c.isMesh) c.receiveShadow = true; });
-        this.terrainGroup.add(scene);
-        this.glbNatureBuffer = buf;
-      }
-    });
+      });
+    }
 
     // 5. 해운대 해변 및 대도시 (LCT 411m 마천루, 광안대교 현수교, 백사장)
     parseAndMountGLB('haeundae', ['models/haeundae.glb', 'models/city_beach.glb', 'models/haeundae_beach_city.glb', 'assets/models/haeundae.glb'], (scene, buf) => {
@@ -1779,7 +1845,7 @@
   fetchAircraftGLBBuffer(type, onProgress) {
     const t = String(type || this.currentPlaneType || 'a320').toLowerCase();
     this.glbBuffers = this.glbBuffers || {};
-    this.unpackGLBBundle?.();
+    this.unpackGLBBundle?.(t);
     if (this.glbBuffers[t]) {
       const byteLen = this.glbBuffers[t].byteLength || 0;
       onProgress?.({ loaded: byteLen, total: byteLen || null, ratio: 1 });
@@ -1810,6 +1876,7 @@
     };
 
     const candidatePaths = getAircraftGLBCandidatePaths(this, t);
+    const fetchStart = glbPerfNow();
     const tryFetch = (idx) => {
       if (idx >= candidatePaths.length) return Promise.resolve(null);
       return fetch(candidatePaths[idx])
@@ -1821,6 +1888,13 @@
           if (!buffer) throw new Error('Empty GLB buffer');
           this.glbBuffers[t] = buffer;
           const byteLen = buffer.byteLength || 0;
+          recordGlbPerf({
+            key: t,
+            source: 'aircraft-fetch',
+            path: candidatePaths[idx],
+            bytes: byteLen,
+            fetchMs: Math.round((glbPerfNow() - fetchStart) * 100) / 100
+          });
           emitProgress(byteLen, byteLen || null);
           return buffer;
         })
@@ -1880,16 +1954,23 @@
           detail: '3D 모델 파싱 및 조립 중...'
         });
       }
+      const parseStart = glbPerfNow();
       this.glbLoader.parse(
         buffer,
         '',
         (gltf) => {
+          const parseMs = Math.round((glbPerfNow() - parseStart) * 100) / 100;
           if (targetType === 'background') {
+            recordGlbPerf({ key: fileName, source: 'background-parse', bytes: buffer?.byteLength || 0, parseMs });
             this.applyGLBBackground(gltf.scene, fileName);
             hideModelLoadingUI();
             return;
           }
-          if (isStale()) return;
+          if (isStale()) {
+            recordGlbPerf({ key: expectedPlaneType || fileName, source: 'aircraft-parse-stale', bytes: buffer?.byteLength || 0, parseMs });
+            return;
+          }
+          recordGlbPerf({ key: expectedPlaneType || fileName, source: 'aircraft-parse', bytes: buffer?.byteLength || 0, parseMs });
           this.applyGLBScene(gltf.scene, fileName, gltf.animations, {
             loadSeq,
             planeType: expectedPlaneType || this.currentPlaneType
@@ -2304,6 +2385,7 @@
       this._md500Visual = heli;
       this._mountedPlaneType = activePlaneType;
       this._aircraftModelPending = false;
+      markFirstAircraftMounted();
       hideModelLoadingUI();
       this.planeGroup.add(heli.group);
       if (this.cameraMode === '1st') {
@@ -2357,6 +2439,7 @@
     this.customGLBModel = scene;
     this._mountedPlaneType = activePlaneType;
     this._aircraftModelPending = false;
+    markFirstAircraftMounted();
     hideModelLoadingUI();
     this.planeGroup.add(scene);
     this.planeGroup.updateMatrixWorld(true);
@@ -2509,7 +2592,7 @@
       || (this.overlay && this.overlay.classList && typeof this.overlay.classList.contains === 'function' && this.overlay.classList.contains('hidden'))
     );
     this.glbBuffers = this.glbBuffers || {};
-    this.unpackGLBBundle();
+    this.unpackGLBBundle(type);
     if (this.glbBuffers[type]) {
       this.loadGLBFile(this.glbBuffers[type], `${type.toUpperCase()}.glb`, 'plane', {
         loadSeq,

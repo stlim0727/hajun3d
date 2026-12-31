@@ -148,6 +148,8 @@
     return COCKPIT_PROFILES[key] || COCKPIT_PROFILES.a320;
   }
 
+  const cockpitFetchCache = new Map();
+
   Object.assign(AirplaneGame.prototype, {
     getCockpitProfile(planeType) {
       return getCockpitProfile(planeType || this.currentPlaneType);
@@ -167,9 +169,8 @@
     _mountRealCockpitGLB(root, fallbackShell, state, type) {
       const key = this.getCockpitGLBKey(type);
       if (!key || typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') return false;
-      if (typeof this.unpackGLBBundle === 'function') this.unpackGLBBundle();
+      this.unpackGLBBundle?.(key);
       const buf = this.glbBuffers && this.glbBuffers[key];
-      if (!buf) return false;
 
       this._cockpitParsedCache = this._cockpitParsedCache || {};
       const attachClone = (scene) => {
@@ -239,23 +240,47 @@
         return true;
       }
 
-      try {
-        const loader = new THREE.GLTFLoader();
-        loader.parse(
-          buf.slice ? buf.slice(0) : buf,
-          '',
-          (gltf) => {
-            if (gltf && gltf.scene) {
-              this._cockpitParsedCache[key] = gltf.scene;
-              attachClone(gltf.scene);
+      const parseBuffer = (arrayBuf) => {
+        try {
+          const loader = new THREE.GLTFLoader();
+          loader.parse(
+            arrayBuf.slice ? arrayBuf.slice(0) : arrayBuf,
+            '',
+            (gltf) => {
+              if (gltf && gltf.scene) {
+                this._cockpitParsedCache[key] = gltf.scene;
+                attachClone(gltf.scene);
+              }
+            },
+            () => {}
+          );
+          return true;
+        } catch (_) {
+          return false;
+        }
+      };
+
+      if (buf) return parseBuffer(buf);
+
+      if (typeof fetch === 'function') {
+        const fetchKey = `models/${key}.glb`;
+        const pending = cockpitFetchCache.get(key) || fetch(fetchKey)
+          .then((r) => (r && r.ok ? r.arrayBuffer() : null))
+          .then((b) => {
+            if (b) {
+              this.glbBuffers = this.glbBuffers || {};
+              this.glbBuffers[key] = b;
             }
-          },
-          () => {}
-        );
-        return true;
-      } catch (_) {
-        return false;
+            return b;
+          })
+          .catch(() => null)
+          .finally(() => { cockpitFetchCache.delete(key); });
+        cockpitFetchCache.set(key, pending);
+        pending.then((loadedBuf) => {
+          if (loadedBuf) parseBuffer(loadedBuf);
+        });
       }
+      return false;
     },
 
     _createCockpitScreenTexture(width = 256, height = 256) {

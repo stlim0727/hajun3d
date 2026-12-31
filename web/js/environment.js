@@ -917,11 +917,13 @@
     // 초경량 3D 뭉게구름
     this.initClouds();
 
-    // 지형 노멀 맵 (GLB 마운트 전에 생성)
-    this.terrainNormalTexture = this.createTerrainNormalTexture();
+    // 지형 노멀 맵 (3D Tiles 미사용 시에만 선행 생성, 필요 시 applyEnvironmentTexturesToGLB에서 지연 생성)
+    if (!this.geoLayer) {
+      this.terrainNormalTexture = this.createTerrainNormalTexture();
+    }
 
-    // 모든 공항, 인천공항, 지형/대양/산맥, 해운대 메트로폴리스를 GLB 모델로 즉각 마운트
-    this.loadAllRealGLBModels();
+    // 출발/주요 환경 GLB 마운트 (기체 GLB는 직후 buildAircraft에서 단일 경로로 로드해 중복 fetch 방지)
+    this.loadAllRealGLBModels({ skipAircraft: true });
     if (!this.geoLayer) this.initJejuAirport();
   },
 

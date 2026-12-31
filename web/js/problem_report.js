@@ -201,6 +201,292 @@
     return canvas.toDataURL('image/png');
   }
 
+  function sanitizeResourceUrl(rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl) return '';
+    try {
+      const base = (typeof location !== 'undefined' && location.href) ? location.href : 'https://local.invalid/';
+      const parsed = new URL(rawUrl, base);
+      const safePath = parsed.pathname.replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted-jwt]');
+      const sameOrigin = typeof location !== 'undefined' && parsed.origin === location.origin;
+      if (sameOrigin) return safePath;
+      return `${parsed.origin}${safePath}`;
+    } catch (_err) {
+      return rawUrl.split('?')[0].slice(0, 200);
+    }
+  }
+
+  function getHostOfUrl(rawUrl) {
+    try {
+      const base = (typeof location !== 'undefined' && location.href) ? location.href : 'https://local.invalid/';
+      return new URL(rawUrl, base).host || 'local';
+    } catch (_err) {
+      return 'unknown';
+    }
+  }
+
+  function collectNavigationTiming(round2) {
+    try {
+      if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return null;
+      const entries = performance.getEntriesByType('navigation');
+      const nav = entries && entries[0];
+      if (!nav) return null;
+      const delta = (end, start) => (Number.isFinite(end) && Number.isFinite(start) && end >= start)
+        ? round2(end - start)
+        : null;
+      return {
+        type: nav.type || null,
+        protocol: nav.nextHopProtocol || null,
+        transferBytes: Number.isFinite(nav.transferSize) ? nav.transferSize : null,
+        encodedBytes: Number.isFinite(nav.encodedBodySize) ? nav.encodedBodySize : null,
+        decodedBytes: Number.isFinite(nav.decodedBodySize) ? nav.decodedBodySize : null,
+        redirectMs: delta(nav.redirectEnd, nav.redirectStart),
+        dnsMs: delta(nav.domainLookupEnd, nav.domainLookupStart),
+        tcpMs: delta(nav.connectEnd, nav.connectStart),
+        tlsMs: nav.secureConnectionStart > 0 ? delta(nav.connectEnd, nav.secureConnectionStart) : 0,
+        ttfbMs: delta(nav.responseStart, nav.requestStart),
+        responseMs: delta(nav.responseEnd, nav.responseStart),
+        domInteractiveMs: round2(nav.domInteractive),
+        domContentLoadedStartMs: round2(nav.domContentLoadedEventStart),
+        domContentLoadedEndMs: round2(nav.domContentLoadedEventEnd),
+        domCompleteMs: round2(nav.domComplete),
+        loadEventStartMs: round2(nav.loadEventStart),
+        loadEventEndMs: round2(nav.loadEventEnd),
+        durationMs: round2(nav.duration)
+      };
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function collectPaintTiming(round2) {
+    try {
+      if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return null;
+      const entries = performance.getEntriesByType('paint') || [];
+      if (!entries.length) return null;
+      const out = {};
+      for (const e of entries) {
+        if (e && e.name) out[e.name] = round2(e.startTime);
+      }
+      return out;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function bumpBucket(map, key, transfer, duration) {
+    let bucket = map[key];
+    if (!bucket) {
+      bucket = { count: 0, transferBytes: 0, totalDurationMs: 0, maxDurationMs: 0 };
+      map[key] = bucket;
+    }
+    bucket.count++;
+    bucket.transferBytes += transfer;
+    bucket.totalDurationMs += duration;
+    if (duration > bucket.maxDurationMs) bucket.maxDurationMs = duration;
+  }
+
+  function finalizeBuckets(map, round2) {
+    const out = {};
+    for (const key of Object.keys(map)) {
+      const b = map[key];
+      out[key] = {
+        count: b.count,
+        transferBytes: b.transferBytes,
+        totalDurationMs: round2(b.totalDurationMs),
+        maxDurationMs: round2(b.maxDurationMs)
+      };
+    }
+    return out;
+  }
+
+  function mapResourceEntry(e, round2) {
+    const transfer = Number.isFinite(e.transferSize) ? e.transferSize : 0;
+    const encoded = Number.isFinite(e.encodedBodySize) ? e.encodedBodySize : 0;
+    const decoded = Number.isFinite(e.decodedBodySize) ? e.decodedBodySize : 0;
+    return {
+      name: sanitizeResourceUrl(e.name),
+      host: getHostOfUrl(e.name),
+      initiatorType: e.initiatorType || 'other',
+      protocol: e.nextHopProtocol || null,
+      startMs: round2(e.startTime),
+      responseStartMs: round2(e.responseStart),
+      durationMs: round2(e.duration),
+      transferBytes: transfer,
+      encodedBytes: encoded,
+      decodedBytes: decoded,
+      cached: transfer === 0 && decoded > 0
+    };
+  }
+
+  function collectResourceSummary(round2) {
+    try {
+      if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return null;
+      const entries = performance.getEntriesByType('resource') || [];
+      const byType = {};
+      const byHost = {};
+      const byName = new Map();
+      let totalTransferBytes = 0;
+      let totalEncodedBytes = 0;
+      let totalDecodedBytes = 0;
+      let cachedCount = 0;
+      let crossOriginOpaqueCount = 0;
+
+      const mapped = [];
+      for (const e of entries) {
+        if (!e || !e.name) continue;
+        const item = mapResourceEntry(e, round2);
+        mapped.push(item);
+        totalTransferBytes += item.transferBytes;
+        totalEncodedBytes += item.encodedBytes;
+        totalDecodedBytes += item.decodedBytes;
+        if (item.cached) cachedCount++;
+        else if (item.transferBytes === 0 && item.decodedBytes === 0) crossOriginOpaqueCount++;
+        const dur = Number.isFinite(item.durationMs) ? item.durationMs : 0;
+        bumpBucket(byType, item.initiatorType, item.transferBytes, dur);
+        bumpBucket(byHost, item.host, item.transferBytes, dur);
+
+        let dup = byName.get(item.name);
+        if (!dup) {
+          dup = { name: item.name, count: 0, totalTransferBytes: 0, durationsMs: [] };
+          byName.set(item.name, dup);
+        }
+        dup.count++;
+        dup.totalTransferBytes += item.transferBytes;
+        if (dup.durationsMs.length < 10) dup.durationsMs.push(item.durationMs);
+      }
+
+      const slowest = mapped
+        .slice()
+        .sort((a, b) => (b.durationMs || 0) - (a.durationMs || 0))
+        .slice(0, 25);
+      const largest = mapped
+        .slice()
+        .sort((a, b) => Math.max(b.transferBytes, b.decodedBytes) - Math.max(a.transferBytes, a.decodedBytes))
+        .slice(0, 15);
+      const duplicates = Array.from(byName.values())
+        .filter((d) => d.count > 1)
+        .sort((a, b) => b.count - a.count || b.totalTransferBytes - a.totalTransferBytes)
+        .slice(0, 15);
+
+      return {
+        count: mapped.length,
+        totalTransferBytes,
+        totalEncodedBytes,
+        totalDecodedBytes,
+        cachedCount,
+        crossOriginOpaqueCount,
+        byType: finalizeBuckets(byType, round2),
+        byHost: finalizeBuckets(byHost, round2),
+        slowest,
+        largest,
+        duplicates
+      };
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function collectNetworkInfo(round2) {
+    try {
+      const conn = typeof navigator !== 'undefined'
+        ? (navigator.connection || navigator.mozConnection || navigator.webkitConnection)
+        : null;
+      if (!conn) return null;
+      return {
+        effectiveType: conn.effectiveType || null,
+        type: conn.type || null,
+        downlinkMbps: round2(conn.downlink),
+        rttMs: round2(conn.rtt),
+        saveData: Boolean(conn.saveData)
+      };
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function countGroupGeometry(group) {
+    let meshes = 0;
+    let visibleMeshes = 0;
+    let instancedMeshes = 0;
+    let triangles = 0;
+    if (!group || typeof group.traverse !== 'function') return null;
+    group.traverse((obj) => {
+      if (!obj || !obj.isMesh) return;
+      meshes++;
+      if (obj.isInstancedMesh) instancedMeshes++;
+      if (obj.visible !== false) visibleMeshes++;
+      const geom = obj.geometry;
+      if (!geom) return;
+      const count = geom.index ? geom.index.count : (geom.attributes?.position?.count || 0);
+      const instances = obj.isInstancedMesh && Number.isFinite(obj.count) ? obj.count : 1;
+      triangles += Math.floor((count / 3) * instances);
+    });
+    return {
+      visible: Boolean(group.visible),
+      meshes,
+      visibleMeshes,
+      instancedMeshes,
+      triangles
+    };
+  }
+
+  function collectSceneBreakdown(game) {
+    const groups = [
+      'airportGroup', 'incheonAirportGroup', 'gimpoAirportGroup', 'jejuAirportGroup',
+      'terrainGroup', 'cityGroup', 'cloudsGroup', 'planeGroup', '_geoTilesGroup'
+    ];
+    const breakdown = {};
+    for (const name of groups) {
+      const stats = countGroupGeometry(game[name]);
+      if (stats) breakdown[name] = stats;
+    }
+    return breakdown;
+  }
+
+  function collectBootPerfSnapshot() {
+    const boot = typeof window !== 'undefined' ? window.__HAJUN_BOOT_PERF__ : null;
+    if (!boot || typeof boot !== 'object') return null;
+    return {
+      headStartMs: boot.headStartMs ?? null,
+      marks: boot.marks ? { ...boot.marks } : {},
+      stages: boot.stages ? { ...boot.stages } : {},
+      glbEvents: Array.isArray(boot.glbEvents) ? boot.glbEvents.slice(-80) : [],
+      firstFramesMs: Array.isArray(boot.firstFramesMs) ? boot.firstFramesMs.slice(0, 12) : [],
+      longTaskCount: Number.isFinite(boot.longTaskCount) ? boot.longTaskCount : 0,
+      longTaskTotalMs: Number.isFinite(boot.longTaskTotalMs) ? boot.longTaskTotalMs : 0,
+      longTasks: Array.isArray(boot.longTasks) ? boot.longTasks.slice(0, 40) : []
+    };
+  }
+
+  function collectLoadingDiagnostics(game, round2) {
+    const uptimeMs = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+      ? round2(performance.now())
+      : null;
+    const glbBundleKeys = (typeof window !== 'undefined' && window.GLB_BUNDLE && typeof window.GLB_BUNDLE === 'object')
+      ? Object.keys(window.GLB_BUNDLE)
+      : [];
+    const glbBuffers = game && game.glbBuffers && typeof game.glbBuffers === 'object'
+      ? Object.keys(game.glbBuffers).reduce((acc, k) => {
+          const buf = game.glbBuffers[k];
+          acc[k] = buf && Number.isFinite(buf.byteLength) ? buf.byteLength : 0;
+          return acc;
+        }, {})
+      : {};
+    return {
+      uptimeMs,
+      documentReadyState: typeof document !== 'undefined' ? document.readyState : null,
+      network: collectNetworkInfo(round2),
+      navigation: collectNavigationTiming(round2),
+      paint: collectPaintTiming(round2),
+      boot: collectBootPerfSnapshot(),
+      resources: collectResourceSummary(round2),
+      glbBundleLoaded: Boolean(typeof window !== 'undefined' && window.GLB_BUNDLE),
+      glbBundleRemainingKeys: glbBundleKeys.length,
+      glbBuffersBytes: glbBuffers,
+      sceneBreakdown: collectSceneBreakdown(game)
+    };
+  }
+
   Object.assign(AirplaneGame.prototype, {
     captureProblemScreenshot() {
       if (!this.renderer || !this.scene || !this.camera) return null;
@@ -539,6 +825,7 @@
             return el ? el.textContent.replace(/\s+/g, ' ').trim() : null;
           })()
         },
+        loading: collectLoadingDiagnostics(this, round2),
         logs: logs.slice(-MAX_LOG_ENTRIES)
       };
     },
@@ -554,7 +841,7 @@
           { name: 'README.txt', data: 'Hajun Plane 3D problem report\n\n' +
             'screenshot.webp (or .png) - composite screenshot including 3D world + on-screen UI overlay\n' +
             'ui-layout.json - on-screen DOM UI layout bounds, coordinates and text\n' +
-            'report.json - full structured diagnostics (geo, flight, environment, sceneVisibility)\n' +
+            'report.json - full structured diagnostics (geo, flight, environment, loading, sceneVisibility)\n' +
             'logs.txt - recent console messages and errors\n\n' +
             'Review the files before sharing: they can include your browser details and local URLs.\n' },
           { name: 'ui-layout.json', data: JSON.stringify(this._lastCapturedUIRects || [], null, 2) },

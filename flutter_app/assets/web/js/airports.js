@@ -6,6 +6,48 @@
 (function() {
   'use strict';
 
+  function addInstancedRunwayBatch(group, geometry, material, transforms, name) {
+    if (!transforms || transforms.length === 0) return null;
+    if (typeof THREE !== 'undefined' && typeof THREE.InstancedMesh === 'function' && typeof THREE.Object3D === 'function') {
+      const inst = new THREE.InstancedMesh(geometry, material, transforms.length);
+      if (name) inst.name = name;
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < transforms.length; i++) {
+        const t = transforms[i];
+        dummy.position.set(t.x, t.y, t.z);
+        dummy.rotation.set(t.rx || 0, t.ry || 0, t.rz || 0);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (typeof inst.computeBoundingSphere === 'function') {
+        inst.computeBoundingSphere();
+      } else {
+        inst.frustumCulled = false;
+      }
+      group.add(inst);
+      return inst;
+    }
+    for (let i = 0; i < transforms.length; i++) {
+      const t = transforms[i];
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(t.x, t.y, t.z);
+      if (t.rx) mesh.rotation.x = t.rx;
+      if (t.ry) mesh.rotation.y = t.ry;
+      if (t.rz) mesh.rotation.z = t.rz;
+      group.add(mesh);
+    }
+    return null;
+  }
+
+  function maybeEnsureDeferredGimpoGLB(game, anchor) {
+    const gimpo = game && game.GIMPO_AIRPORT;
+    if (!gimpo || !anchor || !Number.isFinite(anchor.lat) || !Number.isFinite(anchor.lon)) return;
+    if (Math.abs(anchor.lat - gimpo.lat) <= 0.85 && Math.abs(anchor.lon - gimpo.lon) <= 0.95) {
+      globalThis.__ensureDeferredEnvGLB?.(game, 'gimpo_airport');
+    }
+  }
+
   Object.assign(AirplaneGame.prototype, {
   // 제주공항 상공 비행 (Gimhae-anchored local frame, offline fallback)
   JEJU_AIRPORT: Object.freeze({ islandRadius: 6200, runwayLength: 3000, fallbackX: -241243, fallbackZ: 157770 }),
@@ -46,8 +88,9 @@
   },
 
   alignGimpoAirportToActiveGeo() {
-    if (!this.gimpoAirportGroup) return false;
     const anchor = this.geoAnchor || (typeof window !== 'undefined' && (window.GEO_ANCHOR || window.DEFAULT_GEO_ANCHOR));
+    maybeEnsureDeferredGimpoGLB(this, anchor);
+    if (!this.gimpoAirportGroup) return false;
     if (!anchor || typeof window === 'undefined' || !window.Geodesy || typeof window.Geodesy.wgs84ToGame !== 'function') {
       return false;
     }
@@ -330,7 +373,7 @@
       group.add(shoulder);
     });
 
-    // 0-B. 고밀도 활주로 중앙선 점선 (폭 0.75m, 길이 9.0m, 주기 16.0m - 속도감 광학 흐름 극대화)
+    // 0-B. 고밀도 활주로 중앙선 점선 (폭 0.75m, 길이 9.0m, 주기 16.0m - InstancedMesh 배칭)
     const dashGeo = new THREE.PlaneGeometry(0.75, 9.0);
     const studGeo = new THREE.PlaneGeometry(0.45, 1.4);
     const studMat = new THREE.MeshBasicMaterial({
@@ -339,19 +382,16 @@
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4
     });
+    const dashTransforms = [];
+    const studTransforms = [];
     for (let z = -halfLen + 90; z <= halfLen - 90; z += 16) {
-      const dash = new THREE.Mesh(dashGeo, lineMat);
-      dash.rotation.x = -Math.PI / 2;
-      dash.position.set(xCenter, 2.165, zCenter + z);
-      group.add(dash);
-
+      dashTransforms.push({ x: xCenter, y: 2.165, z: zCenter + z, rx: -Math.PI / 2 });
       if (z + 8 <= halfLen - 90) {
-        const stud = new THREE.Mesh(studGeo, studMat);
-        stud.rotation.x = -Math.PI / 2;
-        stud.position.set(xCenter, 2.166, zCenter + z + 8);
-        group.add(stud);
+        studTransforms.push({ x: xCenter, y: 2.166, z: zCenter + z + 8, rx: -Math.PI / 2 });
       }
     }
+    addInstancedRunwayBatch(group, dashGeo, lineMat, dashTransforms, 'RunwayCenterDashes');
+    addInstancedRunwayBatch(group, studGeo, studMat, studTransforms, 'RunwayCenterStuds');
 
     // 1. 활주로 양측 백색 측선 (Side Edge Stripes - 폭 0.9m) & 측선 유도등 마커 (30m 간격)
     const sideLen = length - 120;
@@ -365,59 +405,56 @@
 
     const edgeMarkerGeo = new THREE.BoxGeometry(0.5, 0.45, 0.5);
     const edgeMarkerMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    const edgeMarkerTransforms = [];
     for (let z = -halfLen + 60; z <= halfLen - 60; z += 30) {
-      [-23.2, 23.2].forEach(xOff => {
-        const marker = new THREE.Mesh(edgeMarkerGeo, edgeMarkerMat);
-        marker.position.set(xCenter + xOff, 2.35, zCenter + z);
-        group.add(marker);
-      });
+      edgeMarkerTransforms.push({ x: xCenter - 23.2, y: 2.35, z: zCenter + z });
+      edgeMarkerTransforms.push({ x: xCenter + 23.2, y: 2.35, z: zCenter + z });
     }
+    addInstancedRunwayBatch(group, edgeMarkerGeo, edgeMarkerMat, edgeMarkerTransforms, 'RunwayEdgeMarkers');
 
     // 1-B. 활주로 시단 피아노 건반 (Threshold Piano Keys) 및 착륙 목표 지점 (Aiming Point)
     const pianoGeo = new THREE.PlaneGeometry(1.4, 28);
+    const pianoTransforms = [];
     [-1, 1].forEach(dir => {
       const zBase = zCenter + dir * (halfLen - 100);
       for (let k = -20; k <= 20; k += 2.5) {
-        const bar = new THREE.Mesh(pianoGeo, lineMat);
-        bar.rotation.x = -Math.PI / 2;
-        bar.position.set(xCenter + k, 2.165, zBase);
-        group.add(bar);
+        pianoTransforms.push({ x: xCenter + k, y: 2.165, z: zBase, rx: -Math.PI / 2 });
       }
     });
+    addInstancedRunwayBatch(group, pianoGeo, lineMat, pianoTransforms, 'RunwayPianoKeys');
 
     const aimGeo = new THREE.PlaneGeometry(4.5, 45);
+    const aimTransforms = [];
     [-1, 1].forEach(dir => {
       const zAim = zCenter + dir * (halfLen - 400);
-      [-9.5, 9.5].forEach(xOff => {
-        const aim = new THREE.Mesh(aimGeo, lineMat);
-        aim.rotation.x = -Math.PI / 2;
-        aim.position.set(xCenter + xOff, 2.165, zAim);
-        group.add(aim);
-      });
+      aimTransforms.push({ x: xCenter - 9.5, y: 2.165, z: zAim, rx: -Math.PI / 2 });
+      aimTransforms.push({ x: xCenter + 9.5, y: 2.165, z: zAim, rx: -Math.PI / 2 });
     });
+    addInstancedRunwayBatch(group, aimGeo, lineMat, aimTransforms, 'RunwayAimingPoints');
 
     // 2. 접지대 마킹 (Touchdown Zone Bars - 양단 시단 안쪽 6쌍)
     const tdzGeo = new THREE.PlaneGeometry(1.4, 22);
+    const tdzTransforms = [];
     [-1, 1].forEach(dir => {
       [180, 300, 450, 600, 750, 900].forEach((distFromEnd, idx) => {
         const zPos = zCenter + dir * (halfLen - distFromEnd);
         const barCount = Math.max(1, 3 - Math.floor(idx / 2));
         for (let b = 0; b < barCount; b++) {
-          [-11 - b * 2.2, 11 + b * 2.2].forEach(xOff => {
-            const tdz = new THREE.Mesh(tdzGeo, lineMat);
-            tdz.rotation.x = -Math.PI / 2;
-            tdz.position.set(xCenter + xOff, 2.165, zPos);
-            group.add(tdz);
-          });
+          tdzTransforms.push({ x: xCenter - 11 - b * 2.2, y: 2.165, z: zPos, rx: -Math.PI / 2 });
+          tdzTransforms.push({ x: xCenter + 11 + b * 2.2, y: 2.165, z: zPos, rx: -Math.PI / 2 });
         }
       });
     });
+    addInstancedRunwayBatch(group, tdzGeo, lineMat, tdzTransforms, 'RunwayTouchdownBars');
 
     // 3. 활주로 좌측 잔여 거리 표지판 (Distance-Remaining Signs - 200m 간격)
     if (typeof document === 'undefined') return;
     if (!this._distSignMatCache) this._distSignMatCache = {};
     const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+    const signBoardGeo = new THREE.BoxGeometry(0.45, 1.8, 2.6);
+    const postGeo = new THREE.BoxGeometry(0.25, 1.1, 0.25);
+    const postTransforms = [];
     const signStep = 200;
     const totalSteps = Math.floor((length - 400) / signStep);
     for (let i = 1; i <= totalSteps; i++) {
@@ -442,17 +479,16 @@
         this._distSignMatCache[remKmLabel] = new THREE.MeshBasicMaterial({ map: stex });
       }
       const signBoard = new THREE.Mesh(
-        new THREE.BoxGeometry(0.45, 1.8, 2.6),
+        signBoardGeo,
         [frameMat, frameMat, frameMat, frameMat, this._distSignMatCache[remKmLabel], this._distSignMatCache[remKmLabel]]
       );
       signBoard.position.set(xCenter - 26.5, 3.15, zPos);
       signBoard.rotation.y = Math.PI / 2;
       group.add(signBoard);
 
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.1, 0.25), postMat);
-      post.position.set(xCenter - 26.5, 2.1, zPos);
-      group.add(post);
+      postTransforms.push({ x: xCenter - 26.5, y: 2.1, z: zPos });
     }
+    addInstancedRunwayBatch(group, postGeo, postMat, postTransforms, 'RunwayDistancePosts');
   },
 
   // ----------------------------------------------------------------

@@ -4,6 +4,57 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Sky Explorer 3D - 3D 비행기 게임</title>
+  <script>
+    (function () {
+      var now = function () {
+        return (typeof performance !== 'undefined' && performance.now)
+          ? Math.round(performance.now() * 100) / 100
+          : null;
+      };
+      var perf = {
+        headStartMs: now(),
+        marks: {},
+        stages: {},
+        glbEvents: [],
+        firstFramesMs: [],
+        longTasks: [],
+        longTaskCount: 0,
+        longTaskTotalMs: 0,
+        mark: function (name) { perf.marks[name] = now(); },
+        stage: function (name, ms) { if (Number.isFinite(ms)) perf.stages[name] = Math.round(ms * 100) / 100; },
+        recordGlb: function (entry) { if (perf.glbEvents.length < 80) perf.glbEvents.push(entry); },
+        recordFrame: function (frameMs, renderMs) {
+          if (perf.firstFramesMs.length < 12) {
+            perf.firstFramesMs.push({
+              atMs: now(),
+              frameMs: Math.round(frameMs * 100) / 100,
+              renderMs: Math.round(renderMs * 100) / 100
+            });
+          }
+        }
+      };
+      window.__HAJUN_BOOT_PERF__ = perf;
+      try {
+        if (typeof PerformanceObserver === 'function' && PerformanceObserver.supportedEntryTypes && PerformanceObserver.supportedEntryTypes.indexOf('longtask') >= 0) {
+          new PerformanceObserver(function (list) {
+            var entries = list.getEntries();
+            for (var i = 0; i < entries.length; i++) {
+              var e = entries[i];
+              perf.longTaskCount++;
+              perf.longTaskTotalMs = Math.round((perf.longTaskTotalMs + e.duration) * 100) / 100;
+              if (perf.longTasks.length < 40) {
+                perf.longTasks.push({
+                  startMs: Math.round(e.startTime * 100) / 100,
+                  durationMs: Math.round(e.duration * 100) / 100,
+                  name: e.name || 'self'
+                });
+              }
+            }
+          }).observe({ type: 'longtask', buffered: true });
+        }
+      } catch (_) {}
+    })();
+  </script>
   <link rel="stylesheet" href="style.css?v=20261223f">
   <!-- Unified Three.js + GLTF/GLB pipeline + optional 3D Tiles (offline-safe local bundle) -->
   <script src="js/three_core_bundle.js?v=20261222l"></script>
@@ -17,6 +68,7 @@
   <script src="js/landmarks.js?v=20261124a"></script>
   <script src="js/landmark_pins.js?v=20261124b"></script>
   <script src="js/tile_engine.js?v=20261123a"></script>
+  <script>window.__HAJUN_BOOT_PERF__ && window.__HAJUN_BOOT_PERF__.mark('headEndMs');</script>
 </head>
 <body>
   <!-- 3D WebGL Canvas Container -->
@@ -1279,7 +1331,19 @@
     </div>
   </div>
 
-  <script src="glb_bundle.js?v=20261219b"></script>
+  <script>
+    window.__HAJUN_BOOT_PERF__ && window.__HAJUN_BOOT_PERF__.mark('beforeGlbBundleMs');
+    (function () {
+      var useBundle = location.protocol === 'file:' || /[?&]bundle=1(?:&|$)/.test(location.search);
+      if (window.__HAJUN_BOOT_PERF__) {
+        window.__HAJUN_BOOT_PERF__.marks.glbBundleMode = useBundle ? 'inline-bundle' : 'ondemand-fetch';
+      }
+      if (useBundle) {
+        document.write('<script src="glb_bundle.js?v=20261219b"><\/script>');
+      }
+    })();
+  </script>
+  <script>window.__HAJUN_BOOT_PERF__ && window.__HAJUN_BOOT_PERF__.mark('afterGlbBundleMs');</script>
   <!-- Modular Architecture for Clean Maintenance & Token Efficiency -->
   <script src="js/aircraft_registry.js?v=20261230a"></script>
   <script src="js/domain_events.js?v=20261230a"></script>
@@ -1288,17 +1352,17 @@
   <script src="js/spawn_resolver.js?v=20261230a"></script>
   <script src="js/ground_surface.js?v=20261230a"></script>
   <script src="js/cockpit_pov.js?v=20261230a"></script>
-  <script src="js/core.js?v=20261227q"></script>
-  <script src="js/problem_report.js?v=20261123f"></script>
+  <script src="js/core.js?v=20261231a"></script>
+  <script src="js/problem_report.js?v=20261231a"></script>
   <script src="js/config.js?v=20261221z"></script>
   <script src="js/helicopter_synth.js?v=20261227a"></script>
   <script src="js/md500.js?v=20261227a"></script>
   <script src="js/audio.js?v=20261223f"></script>
-  <script src="js/environment.js?v=20261222e"></script>
-  <script src="js/airports.js?v=20261227q"></script>
+  <script src="js/environment.js?v=20261231a"></script>
+  <script src="js/airports.js?v=20261231a"></script>
   <script src="js/aircraft_builder.js?v=20261227q"></script>
-  <script src="js/cockpit_3d.js?v=20261223d"></script>
-  <script src="js/glb_pipeline.js?v=20261226a"></script>
+  <script src="js/cockpit_3d.js?v=20261231a"></script>
+  <script src="js/glb_pipeline.js?v=20261231a"></script>
   <script src="js/effects.js?v=20261222e"></script>
   <script src="js/terrain_provider.js?v=20261121a"></script>
   <script src="js/physics.js?v=20261223b"></script>
@@ -1308,9 +1372,10 @@
   <script src="js/airports_global.js?v=20261222g"></script>
   <script src="js/location_picker.js?v=20261222g"></script>
   <script src="js/live_traffic.js?v=20261227v"></script>
-  <script src="js/ui.js?v=20261223h"></script>
+  <script src="js/ui.js?v=20261231a"></script>
   <script src="js/build_info.js"></script>
   <script src="js/build_info_ui.js"></script>
+  <script>window.__HAJUN_BOOT_PERF__ && window.__HAJUN_BOOT_PERF__.mark('beforeGameJsMs');</script>
   <script src="game.js?v=20261223f"></script>
   <script>
     window.addEventListener('load', () => {
