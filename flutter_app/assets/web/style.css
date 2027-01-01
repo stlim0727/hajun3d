@@ -4085,7 +4085,7 @@ body.crash-overview-mode #passenger-reaction-box {
 
   .flight-status-card {
     min-width: 0 !important;
-    max-width: 140px !important;
+    max-width: 122px !important;
     padding: 4px 6px !important;
     box-sizing: border-box !important;
   }
@@ -4102,7 +4102,7 @@ body.crash-overview-mode #passenger-reaction-box {
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     display: block !important;
-    max-width: 125px !important;
+    max-width: 108px !important;
   }
 
   #hud-card-pax {
@@ -4119,38 +4119,57 @@ body.crash-overview-mode #passenger-reaction-box {
     font-size: 12px !important;
   }
 
-  /* Top Right Buttons: Compact, aligned */
+  /* Top Right Buttons: Compact, single-row aligned */
   .hud-top-right {
     top: 8px !important;
     right: 8px !important;
-    gap: 4px !important;
+    gap: 3px !important;
+    max-width: calc(100vw - 134px) !important;
+    flex-wrap: nowrap !important;
     z-index: 60 !important;
   }
 
   .hud-top-right .icon-btn {
-    padding: 4px 7px !important;
+    padding: 4px 5px !important;
     font-size: 11px !important;
-    min-height: 32px !important;
+    min-height: 30px !important;
     gap: 3px !important;
   }
 
-  /* Target Indicator */
+  .hud-top-right .cam-menu-btn {
+    padding: 4px 4px !important;
+    min-width: 20px !important;
+  }
+
+  /* Target Indicator: centered cleanly below top bar, clear of telemetry & live-traffic pill */
   .target-indicator {
-    top: 48px !important;
+    top: 46px !important;
     left: 50% !important;
     transform: translateX(-50%) !important;
     font-size: 10px !important;
     padding: 3px 8px !important;
-    max-width: 220px !important;
+    gap: 3px !important;
+    max-width: calc(100vw - 24px) !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     z-index: 52 !important;
   }
 
+  .target-indicator .arrow {
+    border-left-width: 9px !important;
+    border-right-width: 9px !important;
+    border-bottom-width: 16px !important;
+  }
+
   .target-indicator .hud-top-heading {
     font-size: 9.5px !important;
     padding: 1px 6px !important;
+  }
+
+  .target-indicator .dist-text {
+    font-size: 10.5px !important;
+    padding: 2px 7px !important;
   }
 
   .airport-indicators {
@@ -5706,7 +5725,7 @@ body.crash-overview-mode #passenger-reaction-box {
   }
 
   .hud-top-right .icon-btn {
-    padding: 4px 6px !important;
+    padding: 4px 5px !important;
     min-height: 30px !important;
   }
 
@@ -5729,9 +5748,9 @@ body.crash-overview-mode #passenger-reaction-box {
     transform: scale(0.96) !important;
   }
 
-  /* Keep live traffic status pill out of the joystick card */
+  /* Keep live traffic status pill below target indicator & clear of joystick card */
   #live-traffic-status-pill {
-    top: 48px !important;
+    top: 108px !important;
     bottom: auto !important;
     right: max(8px, env(safe-area-inset-right)) !important;
     padding: 3px 8px !important;
@@ -5964,12 +5983,12 @@ body.crash-overview-mode #passenger-reaction-box {
   }
 
   #hud:not(.hud-minimal) #flight-instruments.is-collapsed ~ .hud-basic-telemetry {
-    top: 80px;
+    top: 108px;
     bottom: auto;
   }
 
   #hud.hud-minimal .hud-basic-telemetry {
-    top: 52px;
+    top: 108px;
     bottom: auto;
     left: max(10px, env(safe-area-inset-left));
   }
