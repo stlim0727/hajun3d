@@ -101,6 +101,8 @@
     asymmetricThrustYawMoment: () => asymmetricThrustYawMoment,
     authorityZonesFromBounds: () => authorityZonesFromBounds,
     autopilotState: () => autopilotState,
+    buildAirframeContactPoints: () => buildAirframeContactPoints,
+    classifyHelicopterImpactStage: () => classifyHelicopterImpactStage,
     classifyLanding: () => classifyLanding,
     classifyLocalizedHit: () => classifyLocalizedHit,
     computeBodyHorizontalVelocityKt: () => computeBodyHorizontalVelocityKt,
@@ -478,12 +480,47 @@
     const len = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
     return [q[0] / len, q[1] / len, q[2] / len, q[3] / len];
   }
+  function buildAirframeContactPoints(specs = MD500_SPECS) {
+    if (Array.isArray(specs.airframeContactPoints) && specs.airframeContactPoints.length > 0) {
+      return specs.airframeContactPoints.map((pt) => [pt[0], pt[1], pt[2]]);
+    }
+    const hx = Math.max(0.5, (specs.skidHalfTrackX ?? 0.9) * 0.85);
+    const noseZ = (specs.skidFrontZ ?? -1.75) * 1.1;
+    const aftZ = (specs.skidRearZ ?? 0.6) * 1.15;
+    const bellyY = (specs.skidBottomY ?? -1.38) * 0.5;
+    const roofY = Math.max(0.65, (specs.rotorMastHeightM ?? 1.15) * 0.88);
+    const midY = (bellyY + roofY) * 0.5;
+    const mastY = Math.max(roofY, specs.rotorMastHeightM ?? 1.15);
+    const tailZ = (specs.tailRotorArmM ?? 4.73) * 0.92;
+    const tailY = Math.max(0.05, roofY * 0.15);
+    return [
+      // Cabin roof & mast ring (supports inverted / rolled airframe)
+      [-hx, roofY, noseZ * 0.45],
+      [hx, roofY, noseZ * 0.45],
+      [-hx, roofY, aftZ * 0.7],
+      [hx, roofY, aftZ * 0.7],
+      [0, mastY, 0],
+      // Cabin shoulders & nose (prevents side-roll & nose-over tunneling)
+      [-hx, midY, 0],
+      [hx, midY, 0],
+      [0, midY * 0.4, noseZ * 1.15],
+      // Cabin belly (protects against hard skid collapse / steep slopes)
+      [-hx, bellyY, noseZ * 0.5],
+      [hx, bellyY, noseZ * 0.5],
+      [-hx, bellyY, aftZ * 0.75],
+      [hx, bellyY, aftZ * 0.75],
+      // Tail boom / aft fin (catches high nose-up tail strikes)
+      [0, tailY, tailZ],
+      [0, tailY + 0.55, tailZ]
+    ];
+  }
   var HelicopterPhysics = class {
     constructor(specs = MD500_SPECS) {
       this.specs = specs;
       this.discArea = Math.PI * specs.rotorRadiusM * specs.rotorRadiusM;
       this.solidity = specs.rotorBlades * specs.bladeChordM / (Math.PI * specs.rotorRadiusM);
       this.omegaNominal = specs.rotorNominalRpm * 2 * Math.PI / 60;
+      this._airframeContacts = buildAirframeContactPoints(specs);
       this.reset();
     }
     reset({ x = 0, y = -this.specs.skidBottomY, z = 0, headingRad = 0, engineOn = true } = {}) {
@@ -512,6 +549,7 @@
         [0, 0],
         [0, 0]
       ];
+      this._airframeShear = this._airframeContacts.map(() => [0, 0]);
       this.ias = 0;
       this.vsi = 0;
       this.agl = Math.max(0, y + this.specs.skidBottomY);
@@ -519,6 +557,14 @@
       this.pitchCyclic = 0;
       this.rollCyclic = 0;
       this.pedalInput = 0;
+      this._prevOnGround = true;
+      this._prevVsi = 0;
+      this.touchdownSinkRate = null;
+      this.groundForceWorld = [0, 0, 0];
+      this.specificForceG = 1;
+      this.groundLoadG = 0;
+      this.skidSnagIntensity = 0;
+      this.surfaceOnRunway = true;
     }
     /** Set force trim to current cyclic deflection (so pilot can release stick). */
     captureForceTrim(elevator, aileron) {
@@ -555,8 +601,9 @@
      *   aileron  > 0: stick right (bank right / drift right)
      *   rudder   > 0: right pedal (nose right / yaw -Y)
      * @param {function} [groundHeightAt] - (x, z) => ground elevation in metres
+     * @param {function|null} [surfaceAt] - optional (x, z) => boolean (true = paved runway) | { onRunway, mu, roughness }
      */
-    step(dt, inputs = {}, groundHeightAt = () => 0) {
+    step(dt, inputs = {}, groundHeightAt = () => 0, surfaceAt = null) {
       const s = this.specs;
       const h = clamp(dt, 0, 0.05);
       if (h <= 0) return this.getTelemetry();
@@ -590,8 +637,8 @@
         const qTerm = rho * this.discArea * tipSpeed * tipSpeed;
         const maxThrustN = s.massKg * G * 2.25;
         const effectiveVUp = vUp < 0 ? Math.tanh(vUp / 42) * 42 : Math.tanh(vUp / 18) * 18;
-        const mu2 = vTangential / Math.max(1, tipSpeed);
-        const muLiftFactor = 1 + 1.5 * mu2 * mu2;
+        const mu = vTangential / Math.max(1, tipSpeed);
+        const muLiftFactor = 1 + 1.5 * mu * mu;
         for (let i = 0; i < 6; i++) {
           const inflow = (effectiveVUp + inducedV) / Math.max(1, tipSpeed);
           const ctRaw = this.solidity * s.bladeLiftSlope * 0.5 * (theta0 / 3 * muLiftFactor - inflow * 0.5);
@@ -670,8 +717,9 @@
       const weathercockYaw = -vRight * Math.max(0, vForward) * 32;
       const mYaw = mainReactionYaw + tailYawMoment + weathercockYaw;
       const [wx, wy, wz] = this.angularVelocity;
-      const dampPitch = this.sasEnabled ? 5200 : 2800;
-      const dampRoll = this.sasEnabled ? 4600 : 2400;
+      const onGroundDampScale = 1 - 0.45 * clamp(this.skidSnagIntensity, 0, 1);
+      const dampPitch = (this.sasEnabled ? 5200 : 2800) * onGroundDampScale;
+      const dampRoll = (this.sasEnabled ? 4600 : 2400) * onGroundDampScale;
       const dampYaw = this.sasEnabled ? 5400 : 2400;
       let bodyFx = fRotorX + fDragX + tailForceX;
       let bodyFy = fRotorY + fDragY;
@@ -688,10 +736,31 @@
         [s.skidHalfTrackX, s.skidBottomY, s.skidRearZ]
       ];
       let groundContacts = 0;
+      let groundFx = 0;
+      let groundFy = 0;
+      let groundFz = 0;
+      let maxSnagIntensity = 0;
+      let allContactsOnRunway = true;
+      let hadSkidContact = false;
       const wWorld = quatRotate(this.quaternion, this.angularVelocity);
-      const mu = 0.65;
       const shearK = 16e3;
       const shearC = 2200;
+      const resolveSurface = (x, z) => {
+        if (typeof surfaceAt !== "function") return { onRunway: true, mu: 0.65, roughness: 0 };
+        const raw = surfaceAt(x, z);
+        if (typeof raw === "boolean") {
+          return raw ? { onRunway: true, mu: 0.58, roughness: 0 } : { onRunway: false, mu: 0.85, roughness: 1 };
+        }
+        if (raw && typeof raw === "object") {
+          const onRunway = raw.onRunway !== false;
+          return {
+            onRunway,
+            mu: Number.isFinite(raw.mu) ? raw.mu : onRunway ? 0.58 : 0.85,
+            roughness: Number.isFinite(raw.roughness) ? clamp(raw.roughness, 0, 1.5) : onRunway ? 0 : 1
+          };
+        }
+        return { onRunway: true, mu: 0.65, roughness: 0 };
+      };
       for (let i = 0; i < corners.length; i++) {
         const c = corners[i];
         const shear = this._skidShear[i];
@@ -703,16 +772,29 @@
         const pen = gY - py;
         if (pen > 0) {
           groundContacts++;
+          hadSkidContact = true;
+          const surf = resolveSurface(px, pz);
+          if (!surf.onRunway) allContactsOnRunway = false;
           const vx = this.velocity[0] + (wWorld[1] * rWorld[2] - wWorld[2] * rWorld[1]);
           const vy = this.velocity[1] + (wWorld[2] * rWorld[0] - wWorld[0] * rWorld[2]);
           const vz = this.velocity[2] + (wWorld[0] * rWorld[1] - wWorld[1] * rWorld[0]);
           const fn = Math.max(0, pen * s.skidSpringK - vy * s.skidDamperC);
+          const vHoriz = Math.hypot(vx, vz);
+          let muEff = surf.mu;
+          if (surf.roughness > 0 && vHoriz > 1.5) {
+            const speedFactor = clamp((vHoriz - 1.5) / 8, 0, 1);
+            const wave = Math.sin(px * 1.13 + pz * 0.71) * Math.cos(pz * 1.37 - px * 0.53);
+            const snagPulse = clamp(0.45 + 0.55 * wave, 0, 1);
+            const snag = clamp(surf.roughness * speedFactor * snagPulse, 0, 1.25);
+            muEff += snag * 0.95;
+            if (snag > maxSnagIntensity) maxSnagIntensity = snag;
+          }
           shear[0] += vx * h;
           shear[1] += vz * h;
           let fx = -shearK * shear[0] - shearC * vx;
           let fz = -shearK * shear[1] - shearC * vz;
           const fMag = Math.hypot(fx, fz);
-          const fMax = mu * fn;
+          const fMax = muEff * fn;
           if (fMag > fMax && fMag > 0) {
             const scale = fMax / fMag;
             fx *= scale;
@@ -723,6 +805,63 @@
           worldF[0] += fx;
           worldF[1] += fn;
           worldF[2] += fz;
+          groundFx += fx;
+          groundFy += fn;
+          groundFz += fz;
+          const tw = [
+            rWorld[1] * fz - rWorld[2] * fn,
+            rWorld[2] * fx - rWorld[0] * fz,
+            rWorld[0] * fn - rWorld[1] * fx
+          ];
+          const tb = quatInvRotate(this.quaternion, tw);
+          bodyMx += tb[0];
+          bodyMy += tb[1];
+          bodyMz += tb[2];
+        } else {
+          shear[0] = 0;
+          shear[1] = 0;
+        }
+      }
+      const bodyMu = 0.85;
+      const bodyK = s.airframeSpringK ?? s.skidSpringK * 0.75;
+      const bodyC = s.airframeDamperC ?? s.skidDamperC * 0.85;
+      const bodyShearK = 12e3;
+      const bodyShearC = 2400;
+      const maxBodyFn = s.massKg * G * 2.5;
+      for (let i = 0; i < this._airframeContacts.length; i++) {
+        const c = this._airframeContacts[i];
+        const shear = this._airframeShear[i];
+        const rWorld = quatRotate(this.quaternion, c);
+        const px = this.position[0] + rWorld[0];
+        const py = this.position[1] + rWorld[1];
+        const pz = this.position[2] + rWorld[2];
+        const gY = groundHeightAt(px, pz);
+        const pen = gY - py;
+        if (pen > 0) {
+          groundContacts++;
+          const vx = this.velocity[0] + (wWorld[1] * rWorld[2] - wWorld[2] * rWorld[1]);
+          const vy = this.velocity[1] + (wWorld[2] * rWorld[0] - wWorld[0] * rWorld[2]);
+          const vz = this.velocity[2] + (wWorld[0] * rWorld[1] - wWorld[1] * rWorld[0]);
+          const fn = clamp(pen * bodyK - vy * bodyC, 0, maxBodyFn);
+          shear[0] += vx * h;
+          shear[1] += vz * h;
+          let fx = -bodyShearK * shear[0] - bodyShearC * vx;
+          let fz = -bodyShearK * shear[1] - bodyShearC * vz;
+          const fMag = Math.hypot(fx, fz);
+          const fMax = bodyMu * fn;
+          if (fMag > fMax && fMag > 0) {
+            const scale = fMax / fMag;
+            fx *= scale;
+            fz *= scale;
+            shear[0] = clamp((-fx - bodyShearC * vx) / bodyShearK, -0.05, 0.05);
+            shear[1] = clamp((-fz - bodyShearC * vz) / bodyShearK, -0.05, 0.05);
+          }
+          worldF[0] += fx;
+          worldF[1] += fn;
+          worldF[2] += fz;
+          groundFx += fx;
+          groundFy += fn;
+          groundFz += fz;
           const tw = [
             rWorld[1] * fz - rWorld[2] * fn,
             rWorld[2] * fx - rWorld[0] * fz,
@@ -738,6 +877,16 @@
         }
       }
       this.onGround = groundContacts > 0;
+      this.groundForceWorld = [groundFx, groundFy, groundFz];
+      this.groundLoadG = Math.hypot(groundFx, groundFy, groundFz) / (s.massKg * G);
+      this.skidSnagIntensity = maxSnagIntensity;
+      this.surfaceOnRunway = hadSkidContact ? allContactsOnRunway : true;
+      const nonGravX = worldF[0];
+      const nonGravY = worldF[1] + s.massKg * G;
+      const nonGravZ = worldF[2];
+      const bodyUpWorld = quatRotate(this.quaternion, [0, 1, 0]);
+      const normalSpecificForceG = (nonGravX * bodyUpWorld[0] + nonGravY * bodyUpWorld[1] + nonGravZ * bodyUpWorld[2]) / (s.massKg * G);
+      this.specificForceG = Number.isFinite(normalSpecificForceG) ? normalSpecificForceG : 0;
       this.velocity[0] += worldF[0] / s.massKg * h;
       this.velocity[1] += worldF[1] / s.massKg * h;
       this.velocity[2] += worldF[2] / s.massKg * h;
@@ -753,8 +902,35 @@
       const [nwx, nwy, nwz] = this.angularVelocity;
       const dq = [nwx * 0.5 * h, nwy * 0.5 * h, nwz * 0.5 * h, 1];
       this.quaternion = quatNormalize(quatMul(this.quaternion, dq));
+      const cgGroundY = groundHeightAt(this.position[0], this.position[2]);
+      let maxPen = cgGroundY + 0.35 - this.position[1];
+      const projTolerance = 0.25;
+      for (let i = 0; i < this._airframeContacts.length; i++) {
+        const rWorld = quatRotate(this.quaternion, this._airframeContacts[i]);
+        const gY = groundHeightAt(this.position[0] + rWorld[0], this.position[2] + rWorld[2]);
+        const pen = gY - (this.position[1] + rWorld[1]);
+        if (pen > projTolerance) maxPen = Math.max(maxPen, pen - projTolerance);
+      }
+      for (let i = 0; i < corners.length; i++) {
+        const rWorld = quatRotate(this.quaternion, corners[i]);
+        const gY = groundHeightAt(this.position[0] + rWorld[0], this.position[2] + rWorld[2]);
+        const pen = gY - (this.position[1] + rWorld[1]);
+        if (pen > projTolerance) maxPen = Math.max(maxPen, pen - projTolerance);
+      }
+      if (maxPen > 0) {
+        this.position[1] += maxPen;
+        if (this.velocity[1] < 0) this.velocity[1] *= 0.2;
+        this.onGround = true;
+      }
+      if (this.onGround && !this._prevOnGround) {
+        this.touchdownSinkRate = Math.max(0, -this._prevVsi);
+      } else if (!this.onGround) {
+        this.touchdownSinkRate = null;
+      }
       this.ias = Math.hypot(this.velocity[0], this.velocity[2]);
       this.vsi = this.velocity[1];
+      this._prevOnGround = this.onGround;
+      this._prevVsi = this.vsi;
       this.agl = Math.max(0, this.position[1] + s.skidBottomY - groundHeightAt(this.position[0], this.position[2]));
       return this.getTelemetry();
     }
@@ -780,6 +956,12 @@
         tailRotorFailed: Boolean(this.tailRotorFailed),
         trimPitch: this.trimPitch,
         trimRoll: this.trimRoll,
+        specificForceG: this.specificForceG,
+        groundLoadG: this.groundLoadG,
+        groundForceN: [...this.groundForceWorld],
+        touchdownSinkRate: this.touchdownSinkRate,
+        skidSnagIntensity: this.skidSnagIntensity,
+        surfaceOnRunway: this.surfaceOnRunway,
         hoverCollectiveEst: this.hoverCollectiveEstimate(this.position[1], this.agl + s.rotorMastHeightM)
       };
     }
@@ -5519,6 +5701,32 @@
     core.tailRotorFailed = true;
     core.yawAssist = false;
     return { reason: "tail-rotor-strike", isWater: Boolean(isWater), firstFailure, sinkRate, point: strike.point };
+  }
+  function classifyHelicopterImpactStage({
+    reason = "rotor-strike",
+    sinkRateMps = 0,
+    speedMps = 0,
+    tiltDeg = 0
+  } = {}) {
+    const sink = Math.max(0, Number.isFinite(sinkRateMps) ? sinkRateMps : 0);
+    const speed = Math.max(0, Number.isFinite(speedMps) ? speedMps : 0);
+    const tilt = Math.max(0, Number.isFinite(tiltDeg) ? tiltDeg : 0);
+    if (reason === "building") {
+      return { stage: 3, severity: "explosive-crash", allowIgnition: true, breakupScale: 1, cameraTrauma: 1 };
+    }
+    if (reason === "tail-rotor-strike" && sink < 5.5 && tilt < 45) {
+      return { stage: 1, severity: "partial-damage", allowIgnition: false, breakupScale: 0, cameraTrauma: 0.3 };
+    }
+    if (reason === "hard-landing" && sink >= 3.6 && sink < 5.8) {
+      return { stage: 1, severity: "partial-damage", allowIgnition: false, breakupScale: 0, cameraTrauma: 0.35 };
+    }
+    const highEnergySpeed = speed >= 28;
+    const extremeTailSink = reason === "tail-rotor-strike" && sink >= 8.5;
+    const extremeVerticalSink = sink >= 10;
+    if (highEnergySpeed || extremeTailSink || extremeVerticalSink) {
+      return { stage: 3, severity: "explosive-crash", allowIgnition: true, breakupScale: 1, cameraTrauma: 1 };
+    }
+    return { stage: 2, severity: "non-explosive-crash", allowIgnition: false, breakupScale: 0.35, cameraTrauma: 0.5 };
   }
   function computeAerodynamicTerms(core, filtered, specs, realismScale) {
     const q = core.quaternion || [0, 0, 0, 1];

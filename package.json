@@ -37,7 +37,7 @@
     "yaml": "2.8.1"
   },
   "dependencies": {
-    "@stlim0727/flightsim-core": "git+https://github.com/stlim0727/flightsim-core.git#3110fd26ef3e735847d54790fb583cbec153777c",
+    "@stlim0727/flightsim-core": "github:stlim0727/flightsim-core#d41c67962ba7c47127ca766cc9d1e8a0230a48a3",
     "3d-tiles-renderer": "^0.5.4",
     "three": "^0.186.1"
   }

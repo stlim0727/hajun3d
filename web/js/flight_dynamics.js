@@ -186,8 +186,13 @@
         return s.isWater ? s.seabedY : s.surfaceY;
       };
       const visualSurfaceAt = (x, z) => surfaceAt(x, z).surfaceY;
+      const coreSurfaceAt = (x, z) => {
+        const s = surfaceAt(x, z);
+        if (typeof s?.onRunway === 'boolean') return s.onRunway;
+        return true;
+      };
 
-      const telemetry = this.core.step(dt, heliInputs, solidGroundAt);
+      const telemetry = this.core.step(dt, heliInputs, solidGroundAt, coreSurfaceAt);
       const agl = this._computeAgl(telemetry, surfaceAt);
       this.core.agl = agl;
       const pos = this.core.position || telemetry.position || [0, 0, 0];

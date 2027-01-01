@@ -249,6 +249,9 @@
     game.agl = stepOut.agl;
     game.n1 = stepOut.n1;
     game.isOnGround = stepOut.isOnGround;
+    if (Number.isFinite(tel.specificForceG)) {
+      game.currentG = tel.specificForceG;
+    }
     game._md500Visual?.update?.(effectiveDt, tel);
   }
 
@@ -443,23 +446,46 @@
     });
   }
 
+  function resolveHelicopterImpactStage(reason, stepOut, sinkOverride) {
+    const classify = globalThis.FlightSimCore?.classifyHelicopterImpactStage;
+    const sinkRateMps = Number.isFinite(sinkOverride) ? sinkOverride : Math.abs(stepOut?.verticalSpeed || 0);
+    const speedMps = stepOut?.groundSpeed || 0;
+    const tel = stepOut?.telemetry;
+    const tiltDeg = (Number.isFinite(tel?.pitchDeg) || Number.isFinite(tel?.rollDeg))
+      ? Math.hypot(tel?.pitchDeg || 0, tel?.rollDeg || 0)
+      : 0;
+    if (typeof classify === 'function') {
+      return classify({ reason, sinkRateMps, speedMps, tiltDeg });
+    }
+    const allowIgnition = sinkRateMps >= 5.5;
+    return {
+      stage: allowIgnition ? 3 : 2,
+      severity: allowIgnition ? 'explosive-crash' : 'non-explosive-crash',
+      allowIgnition,
+    };
+  }
+
   function handleHelicopterRotorStrike(game, strike, stepOut, groundAt) {
     if (!strike || game.isDestroyed) return;
     const strikePart = strike.reason === 'tail-rotor-strike'
       ? 'tail-rotor'
       : (strike.reason === 'rollover' ? 'rollover' : 'main-rotor');
-    const strikeCause = strike.lowEnergy
+    const impactStage = resolveHelicopterImpactStage(strike.reason || 'rotor-strike', stepOut);
+    const noFireball = !impactStage.allowIgnition;
+    const strikeCause = noFireball
       ? `로터 지면 접촉 파손 (${strike.reason})`
       : `로터 지상 충돌 (${strike.type}): ${strike.reason}`;
     if (game.eventBus?.hasListeners?.('flight:rotorStrike')) {
       game.eventBus.emit('flight:rotorStrike', { strike });
     } else {
       game._md500Visual?.triggerCrashVisuals?.(strike);
-      game.showPopup?.(`${strike.lowEnergy ? '⚠️' : '💥'} ${strikeCause}`);
+      game.showPopup?.(`${noFireball ? '⚠️' : '💥'} ${strikeCause}`);
     }
     triggerHelicopterCrash(game, strikeCause, groundAt, {
       strikePart,
-      noFireball: Boolean(strike.lowEnergy),
+      noFireball,
+      impactStage: impactStage.stage,
+      impactSeverity: impactStage.severity,
       sinkRate: Math.abs(stepOut.verticalSpeed || 0),
       speedMs: stepOut.groundSpeed || 0,
     });
@@ -468,12 +494,16 @@
   function resolveHelicopterSurfaceSample(game, x, z) {
     const surf = resolveGroundSurface(game, x, z, { fallbackMode: 'legacy-world' });
     const seabedOffset = globalThis.WaterContact?.SEABED_OFFSET_M ?? 45.0;
+    const onRunway = typeof game.isOverAirport === 'function'
+      ? Boolean(game.isOverAirport(x, z))
+      : (surf?.source === 'airport-flat');
     return {
       isWater: Boolean(surf?.isWater),
       waterY: surf?.isWater ? surf.worldY : -Infinity,
       surfaceY: surf ? surf.worldY : 2.12,
       seabedY: surf?.isWater ? (surf.worldY - seabedOffset) : (surf ? surf.worldY : 2.12),
       source: surf?.source || 'airport-flat',
+      onRunway,
     };
   }
 
@@ -498,10 +528,18 @@
     }
     if (realism?.hardLanding && !game.isDestroyed) {
       if (realism.hardLanding.severity === 'crash') {
+        const impactStage = resolveHelicopterImpactStage('hard-landing', stepOut, realism.hardLanding.sinkRate);
+        const noFireball = !impactStage.allowIgnition;
         const crashCause = `헬기 과강하 격돌 추락 (${realism.hardLanding.sinkRate.toFixed(1)} m/s)`;
         game._md500Visual?.triggerCrashVisuals?.({ mainRotorAngle: stepOut.telemetry.mainRotorAngle, rotorRpmPct: stepOut.n1 });
-        triggerHelicopterCrash(game, crashCause, groundAt);
-        if (typeof game.triggerExplosion !== 'function') game.showPopup?.(`💥 ${crashCause}`);
+        triggerHelicopterCrash(game, crashCause, groundAt, {
+          noFireball,
+          impactStage: impactStage.stage,
+          impactSeverity: impactStage.severity,
+          sinkRate: realism.hardLanding.sinkRate,
+          speedMs: stepOut.groundSpeed || 0,
+        });
+        if (typeof game.triggerExplosion !== 'function') game.showPopup?.(`${noFireball ? '⚠️' : '💥'} ${crashCause}`);
       } else {
         game.playCautionChime?.();
         game.showPopup?.(`⚠️ 헬기 하드 랜딩 (${realism.hardLanding.sinkRate.toFixed(1)} m/s)! 스키드 충격 주의`);
