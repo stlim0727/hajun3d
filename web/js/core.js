@@ -603,6 +603,10 @@ class AirplaneGame {
       height: Number(geoParams.get('geoHeight') ?? defaultInitHeight)
     };
     this.defaultGeoAnchor = { ...baseAnchor };
+    if (hasUrlGeo) {
+      if (window.GEO_ANCHOR) Object.assign(window.GEO_ANCHOR, this.geoAnchor);
+      else window.GEO_ANCHOR = { ...this.geoAnchor };
+    }
     this.geoAzimuth = Number(geoParams.get('geoAzimuth') ?? ((this.geoAnchor.headingDeg + 180) % 360));
     this.floatingOrigin = window.FloatingOrigin ? window.FloatingOrigin.create() : null;
     this.renderOrigin = new THREE.Vector3();
