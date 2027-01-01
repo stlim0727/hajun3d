@@ -1111,6 +1111,7 @@
     this.clearGPWS();
     if (this.cameraState) this.cameraState.chaseTargetInitialized = false;
     if (typeof this.resetFlight3dPhysics === 'function') this.resetFlight3dPhysics();
+    if (typeof this.applyFloatingOrigin === 'function') this.applyFloatingOrigin();
     this.updateFlapsUI();
     this.updateSpoilerUI();
     this.updateReverserUI();
@@ -1223,6 +1224,7 @@
     this.clearGPWS();
     if (this.cameraState) this.cameraState.chaseTargetInitialized = false;
     if (typeof this.resetFlight3dPhysics === 'function') this.resetFlight3dPhysics();
+    if (typeof this.applyFloatingOrigin === 'function') this.applyFloatingOrigin();
     this.updateFlapsUI();
     this.updateSpoilerUI();
     this.updateReverserUI();
@@ -1292,6 +1294,7 @@
     this.clearGPWS();
     if (this.cameraState) this.cameraState.chaseTargetInitialized = false;
     if (typeof this.resetFlight3dPhysics === 'function') this.resetFlight3dPhysics();
+    if (typeof this.applyFloatingOrigin === 'function') this.applyFloatingOrigin();
     this.updateFlapsUI();
     this.updateSpoilerUI();
     this.updateReverserUI();
@@ -1487,6 +1490,7 @@
     }
     this.alignGimpoAirportToActiveGeo?.();
     if (plan.canRunwayTakeoff) this.resetFlight3dPhysics?.();
+    if (typeof this.applyFloatingOrigin === 'function') this.applyFloatingOrigin();
 
     syncGeoQueryParams(this, plan.anchorNext);
     if (tilesOn) scheduleSpawnElevationRefinement(this, plan);

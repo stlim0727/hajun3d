@@ -28,6 +28,23 @@
     cache.demBias = Number.isFinite(cache.demBias) ? (cache.demBias * 0.8 + clamped * 0.2) : clamped;
   }
 
+  function isImplausibleGeoTileHit(game, simX, hitSimY, simZ) {
+    const tp = game.terrainProvider;
+    if (!tp || typeof tp.isReady !== 'function' || !tp.isReady(simX, simZ)) return false;
+    if (typeof tp.getHeight !== 'function') return false;
+    const simH = tp.getHeight(simX, simZ);
+    if (!Number.isFinite(simH)) return false;
+    const isWater = typeof tp.isWater === 'function' && Boolean(tp.isWater(simX, simZ));
+    const gs = globalThis.GroundSurface;
+    const baseY = gs ? gs.resolveLandBaseY(game) : 2.12;
+    const bias = gs
+      ? gs.getDemBias(game)
+      : (Number.isFinite(game._geoTilesSurfaceCache?.demBias) ? game._geoTilesSurfaceCache.demBias : 0);
+    const bareTerrainY = isWater ? Math.min(-1.5, simH) : (baseY + simH + bias);
+    const maxPlausibleHeight = isWater ? 250 : 900;
+    return hitSimY > bareTerrainY + maxPlausibleHeight;
+  }
+
   function handleGeoSurfaceMiss(cache, simX, simZ) {
     const keepRecent = Boolean(
       cache.valid && !cache.isBelowSurface && Number.isFinite(cache.surfaceY)
@@ -1740,6 +1757,9 @@
         const hitSimX = closest.point.x - offX;
         const hitSimY = closest.point.y - offY;
         const hitSimZ = closest.point.z - offZ;
+        if (isImplausibleGeoTileHit(this, hitSimX, hitSimY, hitSimZ)) {
+          return null;
+        }
         if (allowGentleGround) {
           const isGentleGearTouchdown = hasLandingGear
             && !this.isBellySliding
@@ -1799,7 +1819,10 @@
     const surface = this.sampleGeoTilesSurface(planePos.x, planePos.y, planePos.z);
     if (surface && surface.valid && surface.isBelowSurface) {
       const penetrationThreshold = isHeli ? 1.2 : (this.gearExtended ? 1.8 : 0.4);
-      if (surface.surfaceY > planePos.y - penetrationThreshold) {
+      if (
+        surface.surfaceY > planePos.y - penetrationThreshold
+        && !isImplausibleGeoTileHit(this, planePos.x, surface.surfaceY, planePos.z)
+      ) {
         prevPos.copy(planePos);
         return classifyHit(planePos.x, surface.surfaceY, planePos.z, surface.normalY, true);
       }

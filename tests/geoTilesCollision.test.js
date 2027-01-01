@@ -415,3 +415,52 @@ test('frustum-culled tile beneath aircraft never teleports ground upward to unca
   assert.ok(roofSurf && Math.abs(roofSurf.surfaceY - 18.0) < 1e-2);
   assert.equal(game._geoTilesSurfaceCache.demBias, biasBefore, 'Rooftop hit above DEM must not shift demBias upward');
 });
+
+test('getGeoTilesSurfaceHit rejects implausible sky-tile hits far above DEM water/land during cruise', () => {
+  const sandbox = loadSandbox([
+    'web/js/flightsim_core_bundle.js',
+    'web/js/geodesy.js',
+    'web/js/ground_surface.js',
+    'web/js/core.js',
+    'web/js/environment.js',
+    'web/js/effects.js',
+  ]);
+  const AirplaneGame = vm.runInContext('AirplaneGame', sandbox);
+  const game = Object.create(AirplaneGame.prototype);
+
+  const scene = new THREE.Scene();
+  const tilesGroup = new THREE.Group();
+  // Reproduce the Penang problem report: stray 3D tile surface at sim Y = 1135.82m above water DEM (-0.49m)
+  const strayTile = new THREE.Mesh(
+    new THREE.BoxGeometry(200, 4, 200),
+    new THREE.MeshBasicMaterial()
+  );
+  strayTile.position.set(0, 1135.82 - 2, -131.15);
+  tilesGroup.add(strayTile);
+  scene.add(tilesGroup);
+
+  game.scene = scene;
+  game.geoLayer = { stats: { tiles: 1 } };
+  game._geoTilesGroup = tilesGroup;
+  game.currentPlaneType = 'amphibian';
+  game.gearExtended = false;
+  game.isOnGround = false;
+  game.isBellySliding = false;
+  game.speed = 72.05 / 77.777;
+  game.isDefaultGeoAnchor = () => false;
+  game.terrainProvider = {
+    isReady: () => true,
+    isWater: () => true,
+    getHeight: () => -0.49,
+  };
+
+  const pos = new THREE.Vector3(-0.32, 1109.22, -131.15);
+  const quat = new THREE.Quaternion();
+  game.planeGroup = { position: pos, quaternion: quat };
+  game.scene.position.set(-pos.x, -pos.y, -pos.z);
+  game.scene.updateMatrixWorld(true);
+  game._prevGeoCollisionPos = new THREE.Vector3(-0.32, 1108.15, -120.0);
+
+  const hit = game.getGeoTilesSurfaceHit(pos, quat);
+  assert.equal(hit, null, 'Must ignore implausible 3D tile hit >250m above water DEM');
+});
