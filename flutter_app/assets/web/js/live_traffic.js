@@ -43,6 +43,7 @@
   let consecutiveFailures = 0;
   let contrailTimer = 0;
   let labelRefreshTimer = 0;
+  let activeAnchorKey = '';
 
   /** @type {Map<string, object>} keyed by icao24 */
   const tracks = new Map();
@@ -173,7 +174,7 @@
   }
 
   function anchor() {
-    return root.GEO_ANCHOR || {
+    return (game && game.geoAnchor) || root.GEO_ANCHOR || {
       lat: 35.165199279785156,
       lon: 128.93899536132812,
       headingDeg: 353.9,
@@ -183,6 +184,40 @@
 
   function simBase() {
     return (game && game.geoSimAnchorBase) || root.GEO_SIM_ANCHOR || { x: 160, z: 0 };
+  }
+
+  function anchorKey() {
+    const a = anchor();
+    const b = simBase();
+    const lat = Number(a.lat);
+    const lon = Number(a.lon);
+    const hdg = Number(a.headingDeg) || 0;
+    const bx = Number(b.x) || 0;
+    const bz = Number(b.z) || 0;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return '';
+    return `${lat.toFixed(3)}|${lon.toFixed(3)}|${hdg.toFixed(1)}|${Math.round(bx)}|${Math.round(bz)}`;
+  }
+
+  function syncAnchor(triggerPoll = false) {
+    const nextKey = anchorKey();
+    if (!nextKey || nextKey === activeAnchorKey) return false;
+    const hadKey = Boolean(activeAnchorKey);
+    activeAnchorKey = nextKey;
+    if (!hadKey) return false;
+    clearTracks();
+    lastCount = 0;
+    lastSource = '';
+    lastUpdatedAt = 0;
+    lastError = '';
+    consecutiveFailures = 0;
+    if (enabled) {
+      status = 'connecting';
+      notifyUi();
+      if (triggerPoll && !pollInFlight) {
+        scheduleNextPoll(0);
+      }
+    }
+    return true;
   }
 
   function getPlayerLatLon() {
@@ -654,6 +689,8 @@
 
   async function pollOnce() {
     if (!enabled || pollInFlight) return;
+    syncAnchor(false);
+    const reqAnchorKey = anchorKey();
     pollInFlight = true;
     notifyUi();
     const center = getPlayerLatLon();
@@ -667,6 +704,12 @@
       if (!data || !Array.isArray(data.aircraft)) {
         throw new Error('Invalid payload');
       }
+      // Ignore responses started under a previous geoAnchor (e.g. before retargetGeo).
+      if (anchorKey() !== reqAnchorKey) {
+        syncAnchor(false);
+        scheduleNextPoll(0);
+        return;
+      }
       consecutiveFailures = 0;
       lastSource = data.source || 'proxy';
       lastError = '';
@@ -679,6 +722,11 @@
       status = lastCount > 0 ? 'live' : 'empty';
       scheduleNextPoll(POLL_INTERVAL_MS);
     } catch (err) {
+      if (anchorKey() !== reqAnchorKey) {
+        syncAnchor(false);
+        scheduleNextPoll(0);
+        return;
+      }
       consecutiveFailures += 1;
       lastError = err && err.message ? err.message : String(err);
       if (tracks.size === 0) {
@@ -712,7 +760,9 @@
   }
 
   function update(dt) {
-    if (!enabled || !game || tracks.size === 0) return;
+    if (!enabled || !game) return;
+    if (syncAnchor(true)) return;
+    if (tracks.size === 0) return;
     const nowMs = Date.now();
     const alpha = 1 - Math.exp(-Math.max(0.001, dt) * 1.4);
     const camPos = game.camera && game.camera.position ? game.camera.position : null;
@@ -834,6 +884,7 @@
 
   function init(gameInstance) {
     game = gameInstance || root.airplaneGame || null;
+    activeAnchorKey = anchorKey();
     if (enabled) ensureGroup();
     let shouldEnable = true;
     try {
