@@ -346,49 +346,7 @@
     >
       <span class="boresight-arrow-ring">
         <span id="boresight-arrow-3d" class="boresight-arrow-3d" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="44" height="44" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="bsLeftGrad" x1="18" y1="6" x2="32" y2="56" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#f0f9ff" />
-                <stop offset="55%" stop-color="#38bdf8" />
-                <stop offset="100%" stop-color="#0284c7" />
-              </linearGradient>
-              <linearGradient id="bsRightGrad" x1="46" y1="6" x2="32" y2="56" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#7dd3fc" />
-                <stop offset="48%" stop-color="#0284c7" />
-                <stop offset="100%" stop-color="#0c4a6e" />
-              </linearGradient>
-              <linearGradient id="bsWingLeftGrad" x1="6" y1="30" x2="30" y2="40" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#e0f2fe" />
-                <stop offset="100%" stop-color="#0284c7" />
-              </linearGradient>
-              <linearGradient id="bsWingRightGrad" x1="58" y1="30" x2="34" y2="40" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#38bdf8" />
-                <stop offset="100%" stop-color="#0c4a6e" />
-              </linearGradient>
-              <linearGradient id="bsTailGrad" x1="32" y1="44" x2="32" y2="58" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#0369a1" />
-                <stop offset="100%" stop-color="#0f172a" />
-              </linearGradient>
-            </defs>
-            <!-- Main swept wings (3D lit left / shaded right) -->
-            <polygon points="28,24 5,39 6,42 29,34" fill="url(#bsWingLeftGrad)" stroke="rgba(224,242,254,0.85)" stroke-width="0.9" stroke-linejoin="round" />
-            <polygon points="36,24 59,39 58,42 35,34" fill="url(#bsWingRightGrad)" stroke="rgba(186,230,253,0.75)" stroke-width="0.9" stroke-linejoin="round" />
-            <!-- Horizontal stabilizers -->
-            <polygon points="29.5,48 18,55 19,57.5 30,54" fill="url(#bsWingLeftGrad)" stroke="rgba(224,242,254,0.75)" stroke-width="0.8" stroke-linejoin="round" />
-            <polygon points="34.5,48 46,55 45,57.5 34,54" fill="url(#bsWingRightGrad)" stroke="rgba(186,230,253,0.65)" stroke-width="0.8" stroke-linejoin="round" />
-            <!-- Fuselage (split left/right bevel for crisp 3D volume) -->
-            <path d="M32 5C29.4 7.5 27.6 13.5 27.6 20V46L30.2 55H32V5Z" fill="url(#bsLeftGrad)" />
-            <path d="M32 5C34.6 7.5 36.4 13.5 36.4 20V46L33.8 55H32V5Z" fill="url(#bsRightGrad)" />
-            <!-- Cockpit windshield glint -->
-            <path d="M32 10.5C30.4 11.4 29.4 13.1 29.4 14.9L32 13.8L34.6 14.9C34.6 13.1 33.6 11.4 32 10.5Z" fill="#0f172a" stroke="#bae6fd" stroke-width="0.7" />
-            <!-- Vertical tail fin ridge -->
-            <polygon points="32,42 30.8,57 32,59 33.2,57" fill="url(#bsTailGrad)" stroke="rgba(224,242,254,0.8)" stroke-width="0.7" stroke-linejoin="round" />
-            <!-- Center fuselage specular spine -->
-            <line x1="32" y1="6" x2="32" y2="43" stroke="#e0f2fe" stroke-width="1.2" stroke-linecap="round" opacity="0.9" />
-            <!-- Outer nose-to-tail contour -->
-            <path d="M32 5C29.4 7.5 27.6 13.5 27.6 20V46L30.2 55H33.8L36.4 46V20C36.4 13.5 34.6 7.5 32 5Z" stroke="rgba(224,242,254,0.85)" stroke-width="0.95" stroke-linejoin="round" />
-          </svg>
+          <canvas id="boresight-plane-canvas" class="boresight-plane-canvas" width="128" height="128"></canvas>
         </span>
       </span>
     </button>

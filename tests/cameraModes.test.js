@@ -609,6 +609,19 @@ test('hud view supports look-around drag, boresight arrow orientation, and reset
   };
   const arrow3d = { style: { transform: '' } };
 
+  let drawCalls = 0;
+  const mockCtx = {
+    clearRect() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    closePath() {},
+    arc() {},
+    fill() { drawCalls++; },
+    stroke() { drawCalls++; }
+  };
+  const planeCanvas = { width: 128, height: 128, getContext: () => mockCtx };
+
   const game = Object.create(proto);
   game.isPlaying = true;
   game.isDestroyed = false;
@@ -621,7 +634,7 @@ test('hud view supports look-around drag, boresight arrow orientation, and reset
   game.container = target;
   game.renderer = { domElement: target };
   game.boresightArrowBtn = arrowBtn;
-  game.boresightArrow3d = arrow3d;
+  game.boresightPlaneCanvas = planeCanvas;
   game.showPopup = () => {};
   game.planeGroup = {
     visible: true,
@@ -670,24 +683,29 @@ test('hud view supports look-around drag, boresight arrow orientation, and reset
   game.updateCameraFromPhysics(0, 0.016);
   assert.equal(arrowHidden, false, 'boresight arrow must show when HUD view is offset');
   const rightState = BoresightArrow.computeState(game);
-  assert.ok(rightState.angleDeg > 70 && rightState.angleDeg < 110, `expected arrow pointing right (~90deg), got ${rightState.angleDeg}`);
-  assert.ok(arrow3d.style.transform.includes('rotateZ('), 'arrow transform must update');
+  assert.ok(rightState.angleDeg > 70 && rightState.angleDeg < 110, `expected nose pointing right (~90deg), got ${rightState.angleDeg}`);
+  assert.ok(rightState.forwardCam[0] > 0.3, `expected positive +X forward vector in camera space, got ${rightState.forwardCam[0]}`);
+  assert.ok(drawCalls > 0, '3D mini-airplane canvas must render faces and forward vector');
 
-  // Reset returns to boresight and hides arrow
+  // Reset returns to boresight and hides gizmo
   game.resetCameraLook();
   assert.equal(cs.hudLookYaw, 0);
   assert.equal(cs.hudLookPitch, 0);
   assert.equal(game.isCameraPovOffset(), false);
-  assert.equal(arrowHidden, true, 'boresight arrow hides after resetCameraLook');
+  assert.equal(arrowHidden, true, 'boresight gizmo hides after resetCameraLook');
 
-  // Drone mode pitch offset points arrow UP (0deg) when pitched high
+  // Drone mode pitch offset keeps real 3D relative attitude vector
   game.cameraMode = 'drone';
   cs.dronePitch = 0.65;
+  game.planeGroup.quaternion = new THREE.Quaternion(0, 0, Math.sin(0.25), Math.cos(0.25));
+  game.camera.quaternion = new THREE.Quaternion();
   BoresightArrow.update(game);
   assert.equal(arrowHidden, false);
-  assert.equal(BoresightArrow.computeState(game).angleDeg, 0);
+  const droneState = BoresightArrow.computeState(game);
+  assert.ok(Math.abs(droneState.relQuat.z - Math.sin(0.25)) < 1e-6, 'relative quaternion must carry aircraft roll');
 
   const html = readFileSync('web/index.html', 'utf8');
   assert.ok(html.includes('id="boresight-arrow-btn"'), 'index.html must include #boresight-arrow-btn');
   assert.ok(html.includes('id="boresight-arrow-3d"'), 'index.html must include #boresight-arrow-3d');
+  assert.ok(html.includes('id="boresight-plane-canvas"'), 'index.html must include #boresight-plane-canvas');
 });

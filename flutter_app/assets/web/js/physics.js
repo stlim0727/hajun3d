@@ -448,17 +448,73 @@
 
   const boresightArrowCache = new WeakMap();
 
-  function getBoresightNeutralLocal(game) {
-    const mode = game.cameraMode;
-    if (mode === '1st') return new THREE.Vector3(0, Math.sin(-0.06), -Math.cos(-0.06));
-    if (mode === 'wing') return new THREE.Vector3(-16.0, -0.8, -3.5).normalize();
-    if (mode === 'gear') {
-      const isAncestor = Boolean(getAircraftDesc(game, game.currentPlaneType)?.capabilities?.isVintage);
-      const eyeLocal = isAncestor ? new THREE.Vector3(1.2, -0.9, 2.5) : new THREE.Vector3(2.6, -2.5, 7.5);
-      const targetLocal = isAncestor ? new THREE.Vector3(-0.2, -0.6, -1.0) : new THREE.Vector3(-0.4, -2.0, -3.0);
-      return targetLocal.sub(eyeLocal).normalize();
-    }
-    return new THREE.Vector3(0, 0, -1);
+  // Simplified 3D jetliner mesh in aircraft local frame (forward=-Z, up=+Y, right=+X)
+  const MINI_PLANE_VERTS = [
+    [0, 0, -1.08],      // 0 nose tip
+    [0, 0.13, -0.58],   // 1 cockpit top
+    [-0.14, 0.04, -0.55], // 2 cockpit left
+    [0.14, 0.04, -0.55],  // 3 cockpit right
+    [0, -0.10, -0.55],  // 4 nose belly
+    [0, 0.15, 0.45],    // 5 spine mid-aft
+    [-0.15, 0.02, 0.42], // 6 hull left mid-aft
+    [0.15, 0.02, 0.42],  // 7 hull right mid-aft
+    [0, -0.11, 0.42],   // 8 belly mid-aft
+    [0, 0.08, 0.94],    // 9 tail cone
+    [-1.02, 0.09, 0.24], // 10 left wingtip
+    [-0.16, -0.02, -0.18], // 11 left wing root LE
+    [-0.15, -0.02, 0.28],  // 12 left wing root TE
+    [1.02, 0.09, 0.24],  // 13 right wingtip
+    [0.16, -0.02, -0.18], // 14 right wing root LE
+    [0.15, -0.02, 0.28],  // 15 right wing root TE
+    [-0.44, 0.07, 0.88], // 16 left h-stab tip
+    [-0.08, 0.04, 0.60], // 17 left h-stab LE
+    [0.44, 0.07, 0.88],  // 18 right h-stab tip
+    [0.08, 0.04, 0.60],  // 19 right h-stab LE
+    [0, 0.50, 0.92],     // 20 v-tail fin tip
+    [0, 0.14, 0.48],     // 21 v-tail root LE
+    [0, 0, -1.78]        // 22 boresight forward vector tip
+  ];
+
+  // [indices, baseRGB]
+  const MINI_PLANE_FACES = [
+    [[0, 2, 1], [224, 242, 254]],     // nose upper-left
+    [[0, 1, 3], [186, 230, 253]],     // nose upper-right
+    [[0, 4, 2], [125, 211, 252]],     // nose lower-left
+    [[0, 3, 4], [56, 189, 248]],      // nose lower-right
+    [[1, 2, 6, 5], [240, 249, 255]],  // fuselage upper-left
+    [[1, 5, 7, 3], [186, 230, 253]],  // fuselage upper-right
+    [[2, 4, 8, 6], [56, 189, 248]],   // fuselage lower-left
+    [[3, 7, 8, 4], [14, 165, 233]],   // fuselage lower-right
+    [[5, 6, 9], [224, 242, 254]],     // tailcone upper-left
+    [[5, 9, 7], [125, 211, 252]],     // tailcone upper-right
+    [[6, 8, 9], [2, 132, 199]],       // tailcone lower-left
+    [[7, 9, 8], [3, 105, 161]],       // tailcone lower-right
+    [[11, 10, 12], [224, 242, 254]],  // left main wing
+    [[14, 15, 13], [186, 230, 253]],  // right main wing
+    [[17, 16, 9], [186, 230, 253]],   // left h-stab
+    [[19, 9, 18], [125, 211, 252]],   // right h-stab
+    [[21, 20, 9], [249, 115, 22]]     // vertical tail fin (high-contrast orange)
+  ];
+
+  const miniProjected = MINI_PLANE_VERTS.map(() => [0, 0, 0, 0, 0, 0]);
+  const miniFaceOrder = MINI_PLANE_FACES.map((_, i) => ({ i, z: 0 }));
+
+  function quatMul(a, b) {
+    return {
+      x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+      y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+      z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+      w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+    };
+  }
+
+  function quatRotateVec(q, v, out) {
+    const tx = 2 * (q.y * v[2] - q.z * v[1]);
+    const ty = 2 * (q.z * v[0] - q.x * v[2]);
+    const tz = 2 * (q.x * v[1] - q.y * v[0]);
+    out[0] = v[0] + q.w * tx + (q.y * tz - q.z * ty);
+    out[1] = v[1] + q.w * ty + (q.z * tx - q.x * tz);
+    out[2] = v[2] + q.w * tz + (q.x * ty - q.y * tx);
   }
 
   function computeBoresightArrowState(game) {
@@ -467,37 +523,119 @@
     const camQuat = game?.camera?.quaternion;
     if (!cs || !planeQuat || !camQuat) return null;
 
-    if (game.cameraMode === 'drone') {
-      const dPitch = (cs.dronePitch ?? 0.28) - 0.28;
-      return {
-        angleDeg: dPitch >= 0 ? 0 : 180,
-        tiltDeg: Math.max(22, Math.min(54, 54 - Math.abs(dPitch) * 32)),
-        offDeg: Math.abs(dPitch) * (180 / Math.PI)
-      };
-    }
-
-    const neutralWorld = getBoresightNeutralLocal(game).applyQuaternion(planeQuat);
-    const cx = -(camQuat.x || 0), cy = -(camQuat.y || 0), cz = -(camQuat.z || 0), cw = camQuat.w ?? 1;
-    const tx = 2 * (cy * neutralWorld.z - cz * neutralWorld.y);
-    const ty = 2 * (cz * neutralWorld.x - cx * neutralWorld.z);
-    const tz = 2 * (cx * neutralWorld.y - cy * neutralWorld.x);
-    const bx = neutralWorld.x + cw * tx + (cy * tz - cz * ty);
-    const by = neutralWorld.y + cw * ty + (cz * tx - cx * tz);
-    const bz = neutralWorld.z + cw * tz + (cx * ty - cy * tx);
-    const xyLen = Math.hypot(bx, by);
-    const offRad = Math.atan2(xyLen, -bz);
+    const invCam = { x: -(camQuat.x || 0), y: -(camQuat.y || 0), z: -(camQuat.z || 0), w: camQuat.w ?? 1 };
+    const pq = { x: planeQuat.x || 0, y: planeQuat.y || 0, z: planeQuat.z || 0, w: planeQuat.w ?? 1 };
+    const relQuat = quatMul(invCam, pq);
+    const fwd = [0, 0, 0];
+    quatRotateVec(relQuat, [0, 0, -1], fwd);
+    const xyLen = Math.hypot(fwd[0], fwd[1]);
+    const offRad = Math.atan2(xyLen, -fwd[2]);
     return {
-      angleDeg: xyLen > 1e-4 ? (Math.atan2(bx, by) * (180 / Math.PI)) : 0,
-      tiltDeg: Math.max(22, Math.min(56, 56 - (offRad / Math.PI) * 34)),
+      relQuat,
+      forwardCam: fwd,
+      angleDeg: xyLen > 1e-4 ? (Math.atan2(fwd[0], fwd[1]) * (180 / Math.PI)) : 0,
       offDeg: offRad * (180 / Math.PI)
     };
+  }
+
+  function renderMiniPlaneCanvas(canvas, relQuat) {
+    const ctx = canvas.getContext?.('2d');
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const scale = Math.min(w, h) * 0.30;
+    const camDist = 4.2;
+
+    ctx.clearRect(0, 0, w, h);
+
+    for (let i = 0; i < MINI_PLANE_VERTS.length; i++) {
+      const p = miniProjected[i];
+      quatRotateVec(relQuat, MINI_PLANE_VERTS[i], p);
+      const persp = camDist / Math.max(0.8, camDist - p[2]);
+      p[3] = cx + p[0] * scale * persp;
+      p[4] = cy - p[1] * scale * persp;
+      p[5] = persp;
+    }
+
+    // Subtle horizon / boresight reference cross inside ring
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy);
+    ctx.lineTo(cx + 10, cy);
+    ctx.moveTo(cx, cy - 10);
+    ctx.lineTo(cx, cy + 10);
+    ctx.stroke();
+
+    // Draw nose boresight vector behind airplane when pointing away
+    const nose = miniProjected[0];
+    const tip = miniProjected[22];
+    const drawVector = () => {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(nose[3], nose[4]);
+      ctx.lineTo(tip[3], tip[4]);
+      ctx.stroke();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(tip[3], tip[4], Math.max(2.6, 3.6 * tip[5]), 0, Math.PI * 2);
+      ctx.fill();
+    };
+    if (tip[2] < nose[2]) drawVector();
+
+    for (let f = 0; f < MINI_PLANE_FACES.length; f++) {
+      const idxs = MINI_PLANE_FACES[f][0];
+      let zSum = 0;
+      for (let k = 0; k < idxs.length; k++) zSum += miniProjected[idxs[k]][2];
+      miniFaceOrder[f].i = f;
+      miniFaceOrder[f].z = zSum / idxs.length;
+    }
+    miniFaceOrder.sort((a, b) => a.z - b.z);
+
+    for (let m = 0; m < miniFaceOrder.length; m++) {
+      const [idxs, base] = MINI_PLANE_FACES[miniFaceOrder[m].i];
+      const p0 = miniProjected[idxs[0]];
+      const p1 = miniProjected[idxs[1]];
+      const p2 = miniProjected[idxs[2]];
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+      const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      const nx = uy * vz - uz * vy;
+      const ny = uz * vx - ux * vz;
+      const nz = ux * vy - uy * vx;
+      const nLen = Math.hypot(nx, ny, nz) || 1;
+      // Double-sided Lambertian shading so thin wings & fins stay legible from any angle
+      const dot = Math.abs((nx * 0.35 + ny * 0.72 + nz * 0.60) / nLen);
+      const shade = 0.42 + dot * 0.66;
+      const r = Math.min(255, Math.round(base[0] * shade));
+      const g = Math.min(255, Math.round(base[1] * shade));
+      const b = Math.min(255, Math.round(base[2] * shade));
+
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p0[3], p0[4]);
+      for (let k = 1; k < idxs.length; k++) {
+        ctx.lineTo(miniProjected[idxs[k]][3], miniProjected[idxs[k]][4]);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (tip[2] >= nose[2]) drawVector();
   }
 
   function updateBoresightArrow(game) {
     if (!game) return;
     let entry = boresightArrowCache.get(game);
     if (!entry) {
-      entry = { btn: null, arrowEl: null, visible: null, lastAngle: null, lastTilt: null };
+      entry = { btn: null, canvas: null, visible: null, lastKey: '' };
       boresightArrowCache.set(game, entry);
     }
     const btn = game.boresightArrowBtn || entry.btn || (typeof document !== 'undefined' ? document.getElementById('boresight-arrow-btn') : null);
@@ -509,17 +647,16 @@
       btn.classList.toggle('hidden', !shouldShow);
     }
     if (!shouldShow) return;
-    const arrowEl = game.boresightArrow3d || entry.arrowEl || (typeof document !== 'undefined' ? document.getElementById('boresight-arrow-3d') : null);
-    if (!arrowEl) return;
-    entry.arrowEl = arrowEl;
+    const canvas = game.boresightPlaneCanvas || entry.canvas || (typeof document !== 'undefined' ? document.getElementById('boresight-plane-canvas') : null);
+    if (!canvas) return;
+    entry.canvas = canvas;
     const state = computeBoresightArrowState(game);
     if (!state) return;
-    const roundedAngle = Math.round(state.angleDeg * 2) / 2;
-    const roundedTilt = Math.round(state.tiltDeg * 2) / 2;
-    if (entry.lastAngle === roundedAngle && entry.lastTilt === roundedTilt) return;
-    entry.lastAngle = roundedAngle;
-    entry.lastTilt = roundedTilt;
-    arrowEl.style.transform = `perspective(240px) rotateX(${roundedTilt}deg) rotateZ(${roundedAngle}deg)`;
+    const q = state.relQuat;
+    const key = `${Math.round(q.x * 200)},${Math.round(q.y * 200)},${Math.round(q.z * 200)},${Math.round(q.w * 200)}`;
+    if (entry.lastKey === key) return;
+    entry.lastKey = key;
+    renderMiniPlaneCanvas(canvas, q);
   }
 
   globalThis.BoresightArrow = {

@@ -202,15 +202,15 @@ button, .icon-btn, .touch-btn, .btn-primary, .btn-secondary, .plane-choice-btn, 
   transform: translateY(-50%) scale(0.96);
 }
 
-/* Bottom-center 3D boresight indicator & click-to-reset arrow */
+/* Bottom-center 3D aircraft attitude & boresight vector gizmo (click to reset gaze) */
 .boresight-arrow-btn {
   position: absolute;
-  bottom: 72px;
+  bottom: 66px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 48;
-  width: 58px;
-  height: 58px;
+  width: 72px;
+  height: 72px;
   padding: 0;
   border: none;
   background: transparent;
@@ -228,32 +228,34 @@ button, .icon-btn, .touch-btn, .btn-primary, .btn-secondary, .plane-choice-btn, 
 }
 
 .boresight-arrow-ring {
-  width: 54px;
-  height: 54px;
+  width: 68px;
+  height: 68px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 34%, rgba(14, 165, 233, 0.24), rgba(15, 23, 42, 0.52) 70%);
-  border: 1px solid rgba(125, 211, 252, 0.55);
+  background: radial-gradient(circle at 50% 35%, rgba(14, 165, 233, 0.2), rgba(2, 6, 23, 0.56) 72%);
+  border: 1px solid rgba(125, 211, 252, 0.5);
   box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.45),
-    0 0 18px rgba(56, 189, 248, 0.24),
-    inset 0 1px 1px rgba(224, 242, 254, 0.45);
+    0 10px 26px rgba(0, 0, 0, 0.48),
+    0 0 18px rgba(56, 189, 248, 0.2),
+    inset 0 1px 1px rgba(224, 242, 254, 0.38);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  transform-style: preserve-3d;
 }
 
 .boresight-arrow-3d {
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform-style: preserve-3d;
-  transform: perspective(240px) rotateX(42deg) rotateZ(0deg);
-  filter: drop-shadow(0 6px 8px rgba(2, 6, 23, 0.72));
-  transition: transform 0.08s linear;
-  will-change: transform;
+}
+
+.boresight-plane-canvas {
+  width: 64px;
+  height: 64px;
+  display: block;
 }
 
 .boresight-arrow-btn:hover {
@@ -6184,24 +6186,32 @@ body.crash-overview-mode #passenger-reaction-box {
 
 @media (max-width: 768px) and (orientation: portrait) {
   .boresight-arrow-btn {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
-    width: 52px;
-    height: 52px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 76px);
+    width: 62px;
+    height: 62px;
   }
   .boresight-arrow-ring {
-    width: 48px;
-    height: 48px;
+    width: 58px;
+    height: 58px;
+  }
+  .boresight-plane-canvas {
+    width: 54px;
+    height: 54px;
   }
 }
 
 @media (orientation: landscape) and (max-height: 550px) {
   .boresight-arrow-btn {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 46px);
-    width: 48px;
-    height: 48px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 44px);
+    width: 56px;
+    height: 56px;
   }
   .boresight-arrow-ring {
-    width: 44px;
-    height: 44px;
+    width: 52px;
+    height: 52px;
+  }
+  .boresight-plane-canvas {
+    width: 48px;
+    height: 48px;
   }
 }
