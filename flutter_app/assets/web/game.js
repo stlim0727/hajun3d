@@ -192,6 +192,18 @@ window.toggleHeliRealismMode = function() {
   globalThis.HelicopterRealism?.toggleModeForGame?.(window.airplaneGame);
 };
 
+window.toggleHeliSas = function() {
+  if (!debounceAction('toggleHeliSas', 220)) return;
+  if (!window.airplaneGame) initGame();
+  globalThis.HelicopterRealism?.toggleSasForGame?.(window.airplaneGame);
+};
+
+window.toggleHeliYawAssist = function() {
+  if (!debounceAction('toggleHeliYawAssist', 220)) return;
+  if (!window.airplaneGame) initGame();
+  globalThis.HelicopterRealism?.toggleYawAssistForGame?.(window.airplaneGame);
+};
+
 window.triggerHeliForceTrim = function() {
   if (!debounceAction('triggerHeliForceTrim', 220)) return;
   if (!window.airplaneGame) initGame();
