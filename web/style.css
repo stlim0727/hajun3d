@@ -264,30 +264,6 @@ button, .icon-btn, .touch-btn, .btn-primary, .btn-secondary, .plane-choice-btn, 
   transform: translateX(-50%) scale(0.93);
 }
 
-@media (max-width: 768px) and (orientation: portrait) {
-  .boresight-arrow-btn {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
-    width: 52px;
-    height: 52px;
-  }
-  .boresight-arrow-ring {
-    width: 48px;
-    height: 48px;
-  }
-}
-
-@media (orientation: landscape) and (max-height: 550px) {
-  .boresight-arrow-btn {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 46px);
-    width: 48px;
-    height: 48px;
-  }
-  .boresight-arrow-ring {
-    width: 44px;
-    height: 44px;
-  }
-}
-
 /* Flight Flight Instruments (Bottom Left) */
 .flight-instruments {
   position: absolute;
@@ -6203,5 +6179,29 @@ body.crash-overview-mode #passenger-reaction-box {
     overscroll-behavior-y: contain !important;
     -webkit-overflow-scrolling: touch !important;
     touch-action: pan-y !important;
+  }
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+  .boresight-arrow-btn {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
+    width: 52px;
+    height: 52px;
+  }
+  .boresight-arrow-ring {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 550px) {
+  .boresight-arrow-btn {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 46px);
+    width: 48px;
+    height: 48px;
+  }
+  .boresight-arrow-ring {
+    width: 44px;
+    height: 44px;
   }
 }
