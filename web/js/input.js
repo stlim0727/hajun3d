@@ -50,6 +50,47 @@
     }
   }
 
+  function applyHotasHatLook(cs, mode, dYaw, dPitch) {
+    switch (mode) {
+      case '1st':
+        cs.lookYaw = Math.max(-2.1, Math.min(2.1, (cs.lookYaw || 0) + dYaw * 0.85));
+        cs.lookPitch = Math.max(-0.85, Math.min(0.95, (cs.lookPitch ?? -0.06) + dPitch * 0.85));
+        break;
+      case 'hud':
+        cs.hudLookYaw = Math.max(-2.1, Math.min(2.1, (cs.hudLookYaw || 0) + dYaw * 0.85));
+        cs.hudLookPitch = Math.max(-0.85, Math.min(0.95, (cs.hudLookPitch || 0) + dPitch * 0.85));
+        break;
+      case 'wing':
+        cs.wingLookYaw = Math.max(-1.2, Math.min(1.2, (cs.wingLookYaw || 0) + dYaw * 0.75));
+        cs.wingLookPitch = Math.max(-0.7, Math.min(0.7, (cs.wingLookPitch || 0) + dPitch * 0.75));
+        break;
+      case 'drone':
+        cs.droneOrbitAngle = (cs.droneOrbitAngle || 0) - dYaw;
+        cs.dronePitch = Math.max(-0.2, Math.min(0.9, (cs.dronePitch ?? 0.28) + dPitch * 0.5));
+        break;
+      case 'gear':
+        cs.gearLookYaw = Math.max(-1.2, Math.min(1.2, (cs.gearLookYaw || 0) - dYaw * 0.75));
+        cs.gearLookPitch = Math.max(-0.8, Math.min(0.8, (cs.gearLookPitch || 0) + dPitch * 0.75));
+        break;
+      case '3rd':
+      default:
+        cs.chaseYaw = (cs.chaseYaw || 0) - dYaw;
+        cs.chasePitch = Math.max(-1.1, Math.min(1.0, (cs.chasePitch || 0) + dPitch));
+        break;
+    }
+  }
+
+  const POV_OFFSET_CHECKS = {
+    '3rd': (cs, eps) => Math.abs(cs.chaseYaw || 0) > eps || Math.abs(cs.chasePitch || 0) > eps,
+    '1st': (cs, eps) => Math.abs(cs.lookYaw || 0) > eps
+      || Math.abs((cs.lookPitch ?? -0.06) + 0.06) > eps
+      || Boolean(globalThis.CockpitPov?.isOffset(cs, eps)),
+    hud: (cs, eps) => Math.abs(cs.hudLookYaw || 0) > eps || Math.abs(cs.hudLookPitch || 0) > eps,
+    wing: (cs, eps) => Math.abs(cs.wingLookYaw || 0) > eps || Math.abs(cs.wingLookPitch || 0) > eps,
+    drone: (cs, eps) => Math.abs((cs.dronePitch ?? 0.28) - 0.28) > eps,
+    gear: (cs, eps) => Math.abs(cs.gearLookYaw || 0) > eps || Math.abs(cs.gearLookPitch || 0) > eps
+  };
+
   function onHotasButton1(game) {
     if (globalThis.HelicopterRealism) {
       globalThis.HelicopterRealism.handleHotasSecondaryButton(game);
@@ -1403,35 +1444,7 @@
       if (cs) {
         const len = Math.hypot(hatX, hatY) || 1;
         const step = 1.65 * Math.min(0.05, Math.max(0.008, dt || 0.016));
-        const dYaw = (hatX / len) * step;
-        const dPitch = (hatY / len) * step;
-        switch (this.cameraMode) {
-          case '1st':
-            cs.lookYaw = Math.max(-2.1, Math.min(2.1, (cs.lookYaw || 0) + dYaw * 0.85));
-            cs.lookPitch = Math.max(-0.85, Math.min(0.95, (cs.lookPitch ?? -0.06) + dPitch * 0.85));
-            break;
-          case 'hud':
-            cs.hudLookYaw = Math.max(-2.1, Math.min(2.1, (cs.hudLookYaw || 0) + dYaw * 0.85));
-            cs.hudLookPitch = Math.max(-0.85, Math.min(0.95, (cs.hudLookPitch || 0) + dPitch * 0.85));
-            break;
-          case 'wing':
-            cs.wingLookYaw = Math.max(-1.2, Math.min(1.2, (cs.wingLookYaw || 0) + dYaw * 0.75));
-            cs.wingLookPitch = Math.max(-0.7, Math.min(0.7, (cs.wingLookPitch || 0) + dPitch * 0.75));
-            break;
-          case 'drone':
-            cs.droneOrbitAngle = (cs.droneOrbitAngle || 0) - dYaw;
-            cs.dronePitch = Math.max(-0.2, Math.min(0.9, (cs.dronePitch ?? 0.28) + dPitch * 0.5));
-            break;
-          case 'gear':
-            cs.gearLookYaw = Math.max(-1.2, Math.min(1.2, (cs.gearLookYaw || 0) - dYaw * 0.75));
-            cs.gearLookPitch = Math.max(-0.8, Math.min(0.8, (cs.gearLookPitch || 0) + dPitch * 0.75));
-            break;
-          case '3rd':
-          default:
-            cs.chaseYaw = (cs.chaseYaw || 0) - dYaw;
-            cs.chasePitch = Math.max(-1.1, Math.min(1.0, (cs.chasePitch || 0) + dPitch));
-            break;
-        }
+        applyHotasHatLook(cs, this.cameraMode, (hatX / len) * step, (hatY / len) * step);
         if (typeof this.updatePovResetButton === 'function') this.updatePovResetButton();
       }
     }
@@ -1795,28 +1808,9 @@
   },
 
   isCameraPovOffset() {
-    if (!this.isPlaying || this.isDestroyed || this.screenPaused) return false;
-    const cs = this.cameraState;
-    if (!cs) return false;
-    const eps = 0.005;
-    switch (this.cameraMode) {
-      case '3rd':
-        return Math.abs(cs.chaseYaw || 0) > eps || Math.abs(cs.chasePitch || 0) > eps;
-      case '1st':
-        return Math.abs(cs.lookYaw || 0) > eps
-          || Math.abs((cs.lookPitch ?? -0.06) - (-0.06)) > eps
-          || Boolean(globalThis.CockpitPov?.isOffset(cs, eps));
-      case 'hud':
-        return Math.abs(cs.hudLookYaw || 0) > eps || Math.abs(cs.hudLookPitch || 0) > eps;
-      case 'wing':
-        return Math.abs(cs.wingLookYaw || 0) > eps || Math.abs(cs.wingLookPitch || 0) > eps;
-      case 'drone':
-        return Math.abs((cs.dronePitch ?? 0.28) - 0.28) > eps;
-      case 'gear':
-        return Math.abs(cs.gearLookYaw || 0) > eps || Math.abs(cs.gearLookPitch || 0) > eps;
-      default:
-        return false;
-    }
+    if (!this.isPlaying || this.isDestroyed || this.screenPaused || !this.cameraState) return false;
+    const checker = POV_OFFSET_CHECKS[this.cameraMode];
+    return checker ? checker(this.cameraState, 0.005) : false;
   },
 
   updatePovResetButton() {
