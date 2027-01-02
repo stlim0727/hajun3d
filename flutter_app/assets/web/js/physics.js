@@ -1728,6 +1728,8 @@
         chaseTargetInitialized: false,
         lookYaw: 0,
         lookPitch: -0.06,
+        hudLookYaw: 0,
+        hudLookPitch: 0,
         cockpitOffsetX: savedPov.x,
         cockpitOffsetY: savedPov.y,
         cockpitOffsetZ: savedPov.z,
@@ -1762,6 +1764,8 @@
     if (typeof this.cameraState.crashOverviewActive !== 'boolean') this.cameraState.crashOverviewActive = false;
     if (!Number.isFinite(this.cameraState.crashOrbitAngle)) this.cameraState.crashOrbitAngle = 0.75;
     if (!Number.isFinite(this.cameraState.crashElapsed)) this.cameraState.crashElapsed = 0;
+    if (!Number.isFinite(this.cameraState.hudLookYaw)) this.cameraState.hudLookYaw = 0;
+    if (!Number.isFinite(this.cameraState.hudLookPitch)) this.cameraState.hudLookPitch = 0;
     return this.cameraState;
   },
 
@@ -2079,11 +2083,23 @@
       }
 
       case 'hud': {
-        // 순수 HUD 전방 시점 (Fixed Boresight)
+        // 순수 HUD 전방 시점 (Boresight + Look-Around)
         const hudLocal = this.getCockpitCameraOffset(this.currentPlaneType, 'hud');
-        this.camera.position.copy(localToWorld(hudLocal));
-        this.camera.quaternion.copy(planeQuat);
-        this.camera.up.set(0, 1, 0).applyQuaternion(planeQuat);
+        const eyeWorld = localToWorld(hudLocal);
+        this.camera.position.copy(eyeWorld);
+        const upWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(planeQuat);
+        this.camera.up.copy(upWorld);
+        const hudYaw = cs.hudLookYaw || 0;
+        const hudPitch = cs.hudLookPitch || 0;
+        if (Math.abs(hudYaw) < 1e-6 && Math.abs(hudPitch) < 1e-6) {
+          this.camera.quaternion.copy(planeQuat);
+        } else {
+          const forwardLocal = new THREE.Vector3(0, 0, -100);
+          forwardLocal.applyAxisAngle(new THREE.Vector3(1, 0, 0), hudPitch);
+          forwardLocal.applyAxisAngle(new THREE.Vector3(0, 1, 0), hudYaw);
+          const forwardWorld = forwardLocal.applyQuaternion(planeQuat);
+          this.camera.lookAt(eyeWorld.clone().add(forwardWorld));
+        }
         break;
       }
 
@@ -2163,6 +2179,87 @@
     if (typeof this.updateCockpit3D === 'function') {
       this.updateCockpit3D(currentKmh, safeDt);
     }
+
+    if (typeof this.updateBoresightArrow === 'function') {
+      this.updateBoresightArrow();
+    }
+  },
+
+  computeBoresightArrowState() {
+    const cs = this.cameraState;
+    if (!cs || !this.camera || !this.planeGroup) return null;
+    const planeQuat = this.planeGroup.quaternion;
+    const camQuat = this.camera.quaternion;
+    if (!planeQuat || !camQuat) return null;
+
+    if (this.cameraMode === 'drone') {
+      const dPitch = (cs.dronePitch ?? 0.28) - 0.28;
+      const angleDeg = dPitch >= 0 ? 0 : 180;
+      const tiltDeg = Math.max(22, Math.min(54, 54 - Math.abs(dPitch) * 32));
+      return { angleDeg, tiltDeg, offDeg: Math.abs(dPitch) * (180 / Math.PI) };
+    }
+
+    let neutralLocal;
+    switch (this.cameraMode) {
+      case '1st':
+        neutralLocal = new THREE.Vector3(0, Math.sin(-0.06), -Math.cos(-0.06));
+        break;
+      case 'hud':
+        neutralLocal = new THREE.Vector3(0, 0, -1);
+        break;
+      case 'wing':
+        neutralLocal = new THREE.Vector3(-16.0, -0.8, -3.5).normalize();
+        break;
+      case 'gear': {
+        const isAncestor = Boolean(getAircraftDesc(this, this.currentPlaneType)?.capabilities?.isVintage);
+        const eyeLocal = isAncestor ? new THREE.Vector3(1.2, -0.9, 2.5) : new THREE.Vector3(2.6, -2.5, 7.5);
+        const targetLocal = isAncestor ? new THREE.Vector3(-0.2, -0.6, -1.0) : new THREE.Vector3(-0.4, -2.0, -3.0);
+        neutralLocal = targetLocal.sub(eyeLocal).normalize();
+        break;
+      }
+      case '3rd':
+      default:
+        neutralLocal = new THREE.Vector3(0, 0, -1);
+        break;
+    }
+
+    const neutralWorld = neutralLocal.applyQuaternion(planeQuat);
+    // Rotate neutralWorld by conjugate of camQuat into camera-local space (zero-GC)
+    const cx = -(camQuat.x || 0), cy = -(camQuat.y || 0), cz = -(camQuat.z || 0), cw = camQuat.w ?? 1;
+    const tx = 2 * (cy * neutralWorld.z - cz * neutralWorld.y);
+    const ty = 2 * (cz * neutralWorld.x - cx * neutralWorld.z);
+    const tz = 2 * (cx * neutralWorld.y - cy * neutralWorld.x);
+    const bx = neutralWorld.x + cw * tx + (cy * tz - cz * ty);
+    const by = neutralWorld.y + cw * ty + (cz * tx - cx * tz);
+    const bz = neutralWorld.z + cw * tz + (cx * ty - cy * tx);
+    const xyLen = Math.hypot(bx, by);
+    const offRad = Math.atan2(xyLen, -bz);
+    const angleDeg = xyLen > 1e-4 ? (Math.atan2(bx, by) * (180 / Math.PI)) : 0;
+    const tiltDeg = Math.max(22, Math.min(56, 56 - (offRad / Math.PI) * 34));
+    return { angleDeg, tiltDeg, offDeg: offRad * (180 / Math.PI) };
+  },
+
+  updateBoresightArrow() {
+    const btn = this.boresightArrowBtn || (typeof document !== 'undefined' ? document.getElementById('boresight-arrow-btn') : null);
+    if (!btn) return;
+    this.boresightArrowBtn = btn;
+    const shouldShow = typeof this.isCameraPovOffset === 'function' ? this.isCameraPovOffset() : false;
+    if (this._boresightArrowVisible !== shouldShow) {
+      this._boresightArrowVisible = shouldShow;
+      btn.classList.toggle('hidden', !shouldShow);
+    }
+    if (!shouldShow) return;
+    const arrowEl = this.boresightArrow3d || (typeof document !== 'undefined' ? document.getElementById('boresight-arrow-3d') : null);
+    if (!arrowEl) return;
+    this.boresightArrow3d = arrowEl;
+    const state = this.computeBoresightArrowState();
+    if (!state) return;
+    const roundedAngle = Math.round(state.angleDeg * 2) / 2;
+    const roundedTilt = Math.round(state.tiltDeg * 2) / 2;
+    if (this._boresightLastAngle === roundedAngle && this._boresightLastTilt === roundedTilt) return;
+    this._boresightLastAngle = roundedAngle;
+    this._boresightLastTilt = roundedTilt;
+    arrowEl.style.transform = `perspective(240px) rotateX(${roundedTilt}deg) rotateZ(${roundedAngle}deg)`;
   },
 
   // ----------------------------------------------------------------

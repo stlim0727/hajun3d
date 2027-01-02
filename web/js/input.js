@@ -1381,6 +1381,10 @@
             cs.lookYaw = Math.max(-2.1, Math.min(2.1, (cs.lookYaw || 0) + dYaw * 0.85));
             cs.lookPitch = Math.max(-0.85, Math.min(0.95, (cs.lookPitch ?? -0.06) + dPitch * 0.85));
             break;
+          case 'hud':
+            cs.hudLookYaw = Math.max(-2.1, Math.min(2.1, (cs.hudLookYaw || 0) + dYaw * 0.85));
+            cs.hudLookPitch = Math.max(-0.85, Math.min(0.95, (cs.hudLookPitch || 0) + dPitch * 0.85));
+            break;
           case 'wing':
             cs.wingLookYaw = Math.max(-1.2, Math.min(1.2, (cs.wingLookYaw || 0) + dYaw * 0.75));
             cs.wingLookPitch = Math.max(-0.7, Math.min(0.7, (cs.wingLookPitch || 0) + dPitch * 0.75));
@@ -1719,6 +1723,10 @@
           cs.lookYaw = Math.max(-2.1, Math.min(2.1, cs.lookYaw + dx * sens * 0.8));
           cs.lookPitch = Math.max(-0.85, Math.min(0.95, cs.lookPitch + dy * sens * 0.8));
           break;
+        case 'hud':
+          cs.hudLookYaw = Math.max(-2.1, Math.min(2.1, (cs.hudLookYaw || 0) + dx * sens * 0.8));
+          cs.hudLookPitch = Math.max(-0.85, Math.min(0.95, (cs.hudLookPitch || 0) + dy * sens * 0.8));
+          break;
         case 'wing':
           cs.wingLookYaw = Math.max(-1.2, Math.min(1.2, cs.wingLookYaw + dx * sens * 0.75));
           cs.wingLookPitch = Math.max(-0.7, Math.min(0.7, cs.wingLookPitch + dy * sens * 0.75));
@@ -1795,6 +1803,8 @@
         return Math.abs(cs.lookYaw || 0) > eps
           || Math.abs((cs.lookPitch ?? -0.06) - (-0.06)) > eps
           || Boolean(globalThis.CockpitPov?.isOffset(cs, eps));
+      case 'hud':
+        return Math.abs(cs.hudLookYaw || 0) > eps || Math.abs(cs.hudLookPitch || 0) > eps;
       case 'wing':
         return Math.abs(cs.wingLookYaw || 0) > eps || Math.abs(cs.wingLookPitch || 0) > eps;
       case 'drone':
@@ -1807,6 +1817,7 @@
   },
 
   updatePovResetButton() {
+    if (typeof this.updateBoresightArrow === 'function') this.updateBoresightArrow();
     const btn = this.povResetBtn || (typeof document !== 'undefined' ? document.getElementById('pov-reset-btn') : null);
     if (!btn) return;
     this.povResetBtn = btn;
@@ -1823,6 +1834,8 @@
     cs.chasePitch = 0;
     cs.lookYaw = 0;
     cs.lookPitch = -0.06;
+    cs.hudLookYaw = 0;
+    cs.hudLookPitch = 0;
     globalThis.CockpitPov?.reset(cs, this.currentPlaneType, this);
     cs.wingLookYaw = 0;
     cs.wingLookPitch = 0;

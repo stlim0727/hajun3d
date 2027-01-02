@@ -581,3 +581,108 @@ test('1st-person cockpit mouse right/middle drag adjusts POV X/Y and wheel adjus
   assert.equal(cs.cockpitOffsetY, savedOffset.y);
   assert.equal(cs.cockpitOffsetZ, savedOffset.z);
 });
+
+test('hud view supports look-around drag, boresight arrow orientation, and reset across camera modes', () => {
+  const windowListeners = {};
+  const { THREE, proto } = loadCameraRuntime({
+    addEventListener(type, handler) { windowListeners[type] = handler; }
+  });
+
+  const targetListeners = {};
+  const target = {
+    clientHeight: 800,
+    addEventListener(type, handler) { targetListeners[type] = handler; }
+  };
+
+  let arrowHidden = true;
+  const arrowBtn = {
+    classList: {
+      toggle(cls, force) {
+        if (cls === 'hidden') arrowHidden = Boolean(force);
+      }
+    }
+  };
+  const arrow3d = { style: { transform: '' } };
+
+  const game = Object.create(proto);
+  game.isPlaying = true;
+  game.isDestroyed = false;
+  game.screenPaused = false;
+  game.currentPlaneType = 'a320';
+  game.cameraMode = 'hud';
+  game.isOnGround = false;
+  game.groundSpeed = 0;
+  game.verticalSpeed = 0;
+  game.container = target;
+  game.renderer = { domElement: target };
+  game.boresightArrowBtn = arrowBtn;
+  game.boresightArrow3d = arrow3d;
+  game.showPopup = () => {};
+  game.planeGroup = {
+    visible: true,
+    position: new THREE.Vector3(0, 100, 0),
+    quaternion: new THREE.Quaternion(),
+    updateMatrixWorld() {}
+  };
+  game.camera = {
+    fov: 64,
+    near: 1.2,
+    aspect: 16 / 9,
+    zoom: 1,
+    position: new THREE.Vector3(),
+    quaternion: new THREE.Quaternion(),
+    up: new THREE.Vector3(0, 1, 0),
+    lookAt() {
+      // Build exact quaternion for HUD yaw/pitch when looking from origin
+      const yaw = (game.cameraState?.hudLookYaw || 0) * 0.5;
+      const pitch = (game.cameraState?.hudLookPitch || 0) * 0.5;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      this.quaternion.x = cy * sp;
+      this.quaternion.y = sy * cp;
+      this.quaternion.z = -sy * sp;
+      this.quaternion.w = cy * cp;
+    },
+    updateProjectionMatrix() {}
+  };
+
+  const cs = game.ensureCameraState();
+  game.setupCameraDragControls();
+
+  // At origin, arrow is hidden and quaternion matches plane boresight
+  game.updateCameraFromPhysics(0, 0.016);
+  assert.equal(arrowHidden, true);
+  assert.equal(cs.hudLookYaw, 0);
+  assert.equal(cs.hudLookPitch, 0);
+
+  // Drag right (+dx) in HUD view -> looks left, so boresight arrow points right (+90 deg)
+  targetListeners.pointerdown({ pointerId: 3, pointerType: 'mouse', button: 0, clientX: 200, clientY: 200, target });
+  windowListeners.pointermove({ pointerId: 3, clientX: 300, clientY: 200 });
+  windowListeners.pointerup({ pointerId: 3 });
+
+  assert.ok(cs.hudLookYaw > 0, 'hud drag right must increase hudLookYaw');
+  assert.equal(game.isCameraPovOffset(), true, 'hud offset must be detected');
+  game.updateCameraFromPhysics(0, 0.016);
+  assert.equal(arrowHidden, false, 'boresight arrow must show when HUD view is offset');
+  const rightState = game.computeBoresightArrowState();
+  assert.ok(rightState.angleDeg > 70 && rightState.angleDeg < 110, `expected arrow pointing right (~90deg), got ${rightState.angleDeg}`);
+  assert.ok(arrow3d.style.transform.includes('rotateZ('), 'arrow transform must update');
+
+  // Reset returns to boresight and hides arrow
+  game.resetCameraLook();
+  assert.equal(cs.hudLookYaw, 0);
+  assert.equal(cs.hudLookPitch, 0);
+  assert.equal(game.isCameraPovOffset(), false);
+  assert.equal(arrowHidden, true, 'boresight arrow hides after resetCameraLook');
+
+  // Drone mode pitch offset points arrow UP (0deg) when pitched high
+  game.cameraMode = 'drone';
+  cs.dronePitch = 0.65;
+  game.updateBoresightArrow();
+  assert.equal(arrowHidden, false);
+  assert.equal(game.computeBoresightArrowState().angleDeg, 0);
+
+  const html = readFileSync('web/index.html', 'utf8');
+  assert.ok(html.includes('id="boresight-arrow-btn"'), 'index.html must include #boresight-arrow-btn');
+  assert.ok(html.includes('id="boresight-arrow-3d"'), 'index.html must include #boresight-arrow-3d');
+});

@@ -202,6 +202,92 @@ button, .icon-btn, .touch-btn, .btn-primary, .btn-secondary, .plane-choice-btn, 
   transform: translateY(-50%) scale(0.96);
 }
 
+/* Bottom-center 3D boresight indicator & click-to-reset arrow */
+.boresight-arrow-btn {
+  position: absolute;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 48;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease, opacity 0.18s ease;
+}
+
+.boresight-arrow-btn.hidden {
+  display: none !important;
+}
+
+.boresight-arrow-ring {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 34%, rgba(14, 165, 233, 0.24), rgba(15, 23, 42, 0.52) 70%);
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.45),
+    0 0 18px rgba(56, 189, 248, 0.24),
+    inset 0 1px 1px rgba(224, 242, 254, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transform-style: preserve-3d;
+}
+
+.boresight-arrow-3d {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  transform: perspective(240px) rotateX(42deg) rotateZ(0deg);
+  filter: drop-shadow(0 6px 8px rgba(2, 6, 23, 0.72));
+  transition: transform 0.08s linear;
+  will-change: transform;
+}
+
+.boresight-arrow-btn:hover {
+  transform: translateX(-50%) scale(1.06);
+}
+
+.boresight-arrow-btn:active {
+  transform: translateX(-50%) scale(0.93);
+}
+
+@media (max-width: 768px) and (orientation: portrait) {
+  .boresight-arrow-btn {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
+    width: 52px;
+    height: 52px;
+  }
+  .boresight-arrow-ring {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 550px) {
+  .boresight-arrow-btn {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 46px);
+    width: 48px;
+    height: 48px;
+  }
+  .boresight-arrow-ring {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* Flight Flight Instruments (Bottom Left) */
 .flight-instruments {
   position: absolute;
