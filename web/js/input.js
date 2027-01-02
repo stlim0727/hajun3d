@@ -21,6 +21,35 @@
     return Math.sign(offsetYaw) * Math.pow(clamped, 1.15);
   }
 
+  function applyCameraDragDelta(cs, mode, dx, dy, sens) {
+    switch (mode) {
+      case '3rd':
+        cs.chaseYaw -= dx * sens;
+        cs.chasePitch = Math.max(-1.1, Math.min(1.0, cs.chasePitch + dy * sens));
+        break;
+      case '1st':
+        cs.lookYaw = Math.max(-2.1, Math.min(2.1, cs.lookYaw + dx * sens * 0.8));
+        cs.lookPitch = Math.max(-0.85, Math.min(0.95, cs.lookPitch + dy * sens * 0.8));
+        break;
+      case 'hud':
+        cs.hudLookYaw = Math.max(-2.1, Math.min(2.1, (cs.hudLookYaw || 0) + dx * sens * 0.8));
+        cs.hudLookPitch = Math.max(-0.85, Math.min(0.95, (cs.hudLookPitch || 0) + dy * sens * 0.8));
+        break;
+      case 'wing':
+        cs.wingLookYaw = Math.max(-1.2, Math.min(1.2, cs.wingLookYaw + dx * sens * 0.75));
+        cs.wingLookPitch = Math.max(-0.7, Math.min(0.7, cs.wingLookPitch + dy * sens * 0.75));
+        break;
+      case 'drone':
+        cs.droneOrbitAngle -= dx * sens;
+        cs.dronePitch = Math.max(-0.2, Math.min(0.9, cs.dronePitch + dy * sens * 0.5));
+        break;
+      case 'gear':
+        cs.gearLookYaw = Math.max(-1.2, Math.min(1.2, cs.gearLookYaw - dx * sens * 0.75));
+        cs.gearLookPitch = Math.max(-0.8, Math.min(0.8, cs.gearLookPitch + dy * sens * 0.75));
+        break;
+    }
+  }
+
   function onHotasButton1(game) {
     if (globalThis.HelicopterRealism) {
       globalThis.HelicopterRealism.handleHotasSecondaryButton(game);
@@ -1713,33 +1742,7 @@
       cs.dragLastX = e.clientX;
       cs.dragLastY = e.clientY;
 
-      const sens = 0.0055;
-      switch (this.cameraMode) {
-        case '3rd':
-          cs.chaseYaw -= dx * sens;
-          cs.chasePitch = Math.max(-1.1, Math.min(1.0, cs.chasePitch + dy * sens));
-          break;
-        case '1st':
-          cs.lookYaw = Math.max(-2.1, Math.min(2.1, cs.lookYaw + dx * sens * 0.8));
-          cs.lookPitch = Math.max(-0.85, Math.min(0.95, cs.lookPitch + dy * sens * 0.8));
-          break;
-        case 'hud':
-          cs.hudLookYaw = Math.max(-2.1, Math.min(2.1, (cs.hudLookYaw || 0) + dx * sens * 0.8));
-          cs.hudLookPitch = Math.max(-0.85, Math.min(0.95, (cs.hudLookPitch || 0) + dy * sens * 0.8));
-          break;
-        case 'wing':
-          cs.wingLookYaw = Math.max(-1.2, Math.min(1.2, cs.wingLookYaw + dx * sens * 0.75));
-          cs.wingLookPitch = Math.max(-0.7, Math.min(0.7, cs.wingLookPitch + dy * sens * 0.75));
-          break;
-        case 'drone':
-          cs.droneOrbitAngle -= dx * sens;
-          cs.dronePitch = Math.max(-0.2, Math.min(0.9, cs.dronePitch + dy * sens * 0.5));
-          break;
-        case 'gear':
-          cs.gearLookYaw = Math.max(-1.2, Math.min(1.2, cs.gearLookYaw - dx * sens * 0.75));
-          cs.gearLookPitch = Math.max(-0.8, Math.min(0.8, cs.gearLookPitch + dy * sens * 0.75));
-          break;
-      }
+      applyCameraDragDelta(cs, this.cameraMode, dx, dy, 0.0055);
       this.updatePovResetButton();
     });
 
@@ -1817,7 +1820,7 @@
   },
 
   updatePovResetButton() {
-    if (typeof this.updateBoresightArrow === 'function') this.updateBoresightArrow();
+    globalThis.BoresightArrow?.update(this);
     const btn = this.povResetBtn || (typeof document !== 'undefined' ? document.getElementById('pov-reset-btn') : null);
     if (!btn) return;
     this.povResetBtn = btn;

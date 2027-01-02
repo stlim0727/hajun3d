@@ -77,7 +77,12 @@ function loadCameraRuntime(win = {}) {
   vm.runInContext(readFileSync('web/js/physics.js', 'utf8'), sandbox);
   vm.runInContext(readFileSync('web/js/ui.js', 'utf8'), sandbox);
   vm.runInContext(readFileSync('web/js/input.js', 'utf8'), sandbox);
-  return { THREE, proto: sandbox.AirplaneGame.prototype, CockpitPov: sandbox.CockpitPov };
+  return {
+    THREE,
+    proto: sandbox.AirplaneGame.prototype,
+    CockpitPov: sandbox.CockpitPov,
+    BoresightArrow: sandbox.BoresightArrow
+  };
 }
 
 test('Flight3d-style camera modes: all 8 modes cycle, update, and clamp ground clearance', () => {
@@ -512,7 +517,7 @@ test('1st-person cockpit two-finger pan adjusts POV X/Y and pinch adjusts POV Z 
 test('1st-person cockpit mouse right/middle drag adjusts POV X/Y and wheel adjusts POV Z on desktop', () => {
   const storage = new Map();
   const windowListeners = {};
-  const { THREE, proto } = loadCameraRuntime({
+  const { THREE, proto, BoresightArrow } = loadCameraRuntime({
     localStorage: {
       getItem: (k) => (storage.has(k) ? storage.get(k) : null),
       setItem: (k, v) => storage.set(k, String(v))
@@ -584,7 +589,7 @@ test('1st-person cockpit mouse right/middle drag adjusts POV X/Y and wheel adjus
 
 test('hud view supports look-around drag, boresight arrow orientation, and reset across camera modes', () => {
   const windowListeners = {};
-  const { THREE, proto } = loadCameraRuntime({
+  const { THREE, proto, BoresightArrow } = loadCameraRuntime({
     addEventListener(type, handler) { windowListeners[type] = handler; }
   });
 
@@ -664,7 +669,7 @@ test('hud view supports look-around drag, boresight arrow orientation, and reset
   assert.equal(game.isCameraPovOffset(), true, 'hud offset must be detected');
   game.updateCameraFromPhysics(0, 0.016);
   assert.equal(arrowHidden, false, 'boresight arrow must show when HUD view is offset');
-  const rightState = game.computeBoresightArrowState();
+  const rightState = BoresightArrow.computeState(game);
   assert.ok(rightState.angleDeg > 70 && rightState.angleDeg < 110, `expected arrow pointing right (~90deg), got ${rightState.angleDeg}`);
   assert.ok(arrow3d.style.transform.includes('rotateZ('), 'arrow transform must update');
 
@@ -678,9 +683,9 @@ test('hud view supports look-around drag, boresight arrow orientation, and reset
   // Drone mode pitch offset points arrow UP (0deg) when pitched high
   game.cameraMode = 'drone';
   cs.dronePitch = 0.65;
-  game.updateBoresightArrow();
+  BoresightArrow.update(game);
   assert.equal(arrowHidden, false);
-  assert.equal(game.computeBoresightArrowState().angleDeg, 0);
+  assert.equal(BoresightArrow.computeState(game).angleDeg, 0);
 
   const html = readFileSync('web/index.html', 'utf8');
   assert.ok(html.includes('id="boresight-arrow-btn"'), 'index.html must include #boresight-arrow-btn');
