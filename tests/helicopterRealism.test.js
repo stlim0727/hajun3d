@@ -61,6 +61,45 @@ test('HelicopterRealism defaults to realistic mode (SAS OFF, manual anti-torque)
   assert.equal(reloaded.sandbox.HelicopterRealism.getMode(), 'assisted');
 });
 
+test('HelicopterRealism supports independent SAS and YAW-A toggles like flight3d', () => {
+  const { sandbox } = loadHelicopterStack();
+  const HR = sandbox.HelicopterRealism;
+  const f3d = sandbox.FlightSimCore;
+  const heli = new f3d.HelicopterPhysics(f3d.MD500_SPECS);
+  const game = { _helicopterCore: heli, showPopup: () => {} };
+
+  HR.applyModeToCore(heli);
+  assert.equal(heli.sasEnabled, false);
+  assert.equal(heli.yawAssist, false);
+
+  // Toggle YAW-A ON independently; must persist across repeated applyModeToCore steps
+  assert.equal(HR.toggleYawAssistForGame(game), true);
+  assert.equal(heli.yawAssist, true);
+  assert.equal(heli.sasEnabled, false);
+  HR.applyModeToCore(heli);
+  assert.equal(heli.yawAssist, true, 'YAW-A override must survive per-step applyModeToCore');
+  assert.equal(heli.sasEnabled, false);
+
+  // Tail rotor failure always disables yawAssist regardless of override
+  heli.tailRotorFailed = true;
+  HR.applyModeToCore(heli);
+  assert.equal(heli.yawAssist, false, 'Tail rotor failure must force yawAssist off');
+  heli.tailRotorFailed = false;
+
+  // Toggle SAS ON independently
+  assert.equal(HR.toggleSasForGame(game), true);
+  assert.equal(heli.sasEnabled, true);
+  assert.equal(heli.yawAssist, true);
+
+  // Switching mode clears per-toggle overrides back to mode defaults
+  assert.equal(HR.toggleModeForGame(game), 'assisted');
+  assert.equal(heli.sasEnabled, true);
+  assert.equal(heli.yawAssist, true);
+  assert.equal(HR.toggleModeForGame(game), 'realistic');
+  assert.equal(heli.sasEnabled, false);
+  assert.equal(heli.yawAssist, false);
+});
+
 test('Realistic mode demands manual anti-torque pedal on collective liftoff and applies rotor lag', () => {
   const { sandbox } = loadHelicopterStack();
   const f3d = sandbox.FlightSimCore;

@@ -21,6 +21,8 @@
   const DEFAULT_MODE = MODES.REALISTIC;
 
   let cachedMode = null;
+  let sasOverride = null;
+  let yawAssistOverride = null;
 
   function clamp(v, lo, hi) {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -59,6 +61,8 @@
   function setMode(mode) {
     const normalized = normalizeMode(mode);
     cachedMode = normalized;
+    sasOverride = null;
+    yawAssistOverride = null;
     const store = getStorage();
     try {
       if (store) store.setItem(STORAGE_KEY, normalized);
@@ -86,11 +90,19 @@
     };
   }
 
-  function applyModeToCore(core, mode) {
-    if (!core) return getAssistFlags(mode);
+  function getEffectiveAssistState(mode, core) {
     const flags = getAssistFlags(mode);
+    const sasEnabled = sasOverride === null ? flags.sasEnabled : sasOverride;
+    const requestedYaw = yawAssistOverride === null ? flags.yawAssist : yawAssistOverride;
+    const yawAssist = core?.tailRotorFailed ? false : requestedYaw;
+    return { ...flags, sasEnabled, yawAssist };
+  }
+
+  function applyModeToCore(core, mode) {
+    if (!core) return getEffectiveAssistState(mode, null);
+    const flags = getEffectiveAssistState(mode, core);
     core.sasEnabled = flags.sasEnabled;
-    core.yawAssist = core.tailRotorFailed ? false : flags.yawAssist;
+    core.yawAssist = flags.yawAssist;
     return flags;
   }
 
@@ -171,18 +183,39 @@
     return false;
   }
 
-  function syncSettingsButton(mode) {
+  function syncSettingsButton(mode, core) {
     if (typeof document === 'undefined') return;
     const realistic = isRealisticMode(mode);
+    const effective = getEffectiveAssistState(mode, core);
     const settingsBtn = document.getElementById('settings-heli-mode-btn');
     if (settingsBtn) {
-      settingsBtn.textContent = realistic ? '🚁 헬기: 현실 모드 (SAS OFF)' : '🚁 헬기: 보조 모드 (SAS ON)';
+      settingsBtn.textContent = realistic
+        ? `🚁 헬기: 현실 모드 (${effective.sasEnabled ? 'SAS ON' : 'SAS OFF'})`
+        : `🚁 헬기: 보조 모드 (${effective.sasEnabled ? 'SAS ON' : 'SAS OFF'})`;
     }
     const touchModeBtn = document.getElementById('btn-touch-heli-mode');
     if (touchModeBtn) {
       touchModeBtn.classList.toggle('active', realistic);
       const label = touchModeBtn.querySelector('small');
       if (label) label.textContent = realistic ? '현실' : '보조';
+    }
+    const touchSasBtn = document.getElementById('btn-touch-heli-sas');
+    if (touchSasBtn) {
+      touchSasBtn.classList.toggle('active', Boolean(effective.sasEnabled));
+      touchSasBtn.setAttribute('aria-pressed', String(Boolean(effective.sasEnabled)));
+    }
+    const touchYawBtn = document.getElementById('btn-touch-heli-yaw');
+    if (touchYawBtn) {
+      touchYawBtn.classList.toggle('active', Boolean(effective.yawAssist));
+      touchYawBtn.setAttribute('aria-pressed', String(Boolean(effective.yawAssist)));
+    }
+    const settingsSasBtn = document.getElementById('settings-heli-sas-btn');
+    if (settingsSasBtn) {
+      settingsSasBtn.textContent = `🧭 SAS: ${effective.sasEnabled ? 'ON' : 'OFF'}`;
+    }
+    const settingsYawBtn = document.getElementById('settings-heli-yaw-btn');
+    if (settingsYawBtn) {
+      settingsYawBtn.textContent = `🦶 YAW-A: ${effective.yawAssist ? 'ON' : 'OFF'}`;
     }
   }
 
@@ -215,7 +248,7 @@
 
   function syncControlsUI(game) {
     const mode = getMode();
-    syncSettingsButton(mode);
+    syncSettingsButton(mode, game?._helicopterCore);
     if (typeof document === 'undefined') return;
 
     const isHeli = isHelicopterActive(game);
@@ -227,7 +260,7 @@
     if (rudderLeft) rudderLeft.textContent = isHeli ? '◄ L PED' : '◄ L';
     if (rudderRight) rudderRight.textContent = isHeli ? 'R PED ►' : 'R ►';
 
-    for (const id of ['btn-touch-heli-trim', 'btn-touch-heli-mode']) {
+    for (const id of ['btn-touch-heli-trim', 'btn-touch-heli-sas', 'btn-touch-heli-yaw', 'btn-touch-heli-mode']) {
       const el = document.getElementById(id);
       if (el) el.classList.toggle('hidden', !isHeli);
     }
@@ -328,6 +361,33 @@
     return captureForceTrim(game, stickY, stickX);
   }
 
+  function toggleSasForGame(game) {
+    const core = game?._helicopterCore;
+    const current = getEffectiveAssistState(getMode(), core).sasEnabled;
+    sasOverride = !current;
+    if (core) applyModeToCore(core, getMode());
+    syncControlsUI(game);
+    game?.showPopup?.(sasOverride ? '🧭 헬기 SAS 자세 안정화 ON' : '🧭 헬기 SAS 자세 안정화 OFF');
+    return sasOverride;
+  }
+
+  function toggleYawAssistForGame(game) {
+    const core = game?._helicopterCore;
+    if (core?.tailRotorFailed) {
+      yawAssistOverride = false;
+      applyModeToCore(core, getMode());
+      syncControlsUI(game);
+      game?.showPopup?.('⚠️ 테일 로터 손상 상태에서는 YAW-A를 켤 수 없습니다.');
+      return false;
+    }
+    const current = getEffectiveAssistState(getMode(), core).yawAssist;
+    yawAssistOverride = !current;
+    if (core) applyModeToCore(core, getMode());
+    syncControlsUI(game);
+    game?.showPopup?.(yawAssistOverride ? '🦶 헬기 자동 안티토크(YAW-A) ON' : '🦶 헬기 자동 안티토크(YAW-A) OFF (수동 페달)');
+    return yawAssistOverride;
+  }
+
   function toggleModeForGame(game) {
     const next = toggleMode();
     if (game?._helicopterCore) {
@@ -350,6 +410,7 @@
     toggleMode,
     isRealisticMode,
     getAssistFlags,
+    getEffectiveAssistState,
     applyModeToCore,
     createRealismState,
     filterInputs,
@@ -370,6 +431,8 @@
     captureForceTrim,
     clearForceTrim,
     toggleForceTrimForGame,
+    toggleSasForGame,
+    toggleYawAssistForGame,
     toggleModeForGame,
   });
 

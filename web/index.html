@@ -838,6 +838,14 @@
             <span>📌</span>
             <small>트림</small>
           </button>
+          <button id="btn-touch-heli-sas" class="touch-btn mini-action-btn hidden" title="헬기 SAS 자세 안정화 토글" aria-pressed="false" type="button" onclick="window.toggleHeliSas()">
+            <span>🧭</span>
+            <small>SAS</small>
+          </button>
+          <button id="btn-touch-heli-yaw" class="touch-btn mini-action-btn hidden" title="헬기 자동 안티토크(YAW-A) 토글" aria-pressed="false" type="button" onclick="window.toggleHeliYawAssist()">
+            <span>🦶</span>
+            <small>YAW-A</small>
+          </button>
           <button id="btn-touch-heli-mode" class="touch-btn mini-action-btn active hidden" title="헬기 현실/보조 모드 전환" type="button" onclick="window.toggleHeliRealismMode()">
             <span>🚁</span>
             <small>현실</small>
@@ -1238,6 +1246,8 @@
         <button class="icon-btn glass" type="button" onclick="window.resetCameraLook()">🎯 시선 초기화</button>
         <button class="icon-btn glass" type="button" onclick="window.toggleGyroTilt(); window.syncSettingsUI()">📱 자이로 전환</button>
         <button id="settings-heli-mode-btn" class="icon-btn glass" type="button" onclick="window.toggleHeliRealismMode()">🚁 헬기: 현실 모드 (SAS OFF)</button>
+        <button id="settings-heli-sas-btn" class="icon-btn glass" type="button" onclick="window.toggleHeliSas()">🧭 SAS: OFF</button>
+        <button id="settings-heli-yaw-btn" class="icon-btn glass" type="button" onclick="window.toggleHeliYawAssist()">🦶 YAW-A: OFF</button>
       </div>
       <label class="settings-slider-row">
         <span>💨 속도감 <strong id="settings-effect-value">35%</strong></span>
